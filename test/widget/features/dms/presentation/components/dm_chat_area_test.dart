@@ -42,8 +42,9 @@ void main() {
   ) async {
     // History stays loading so the polling that follows a load never starts.
     final repository = MockDmRepository();
-    when(() => repository.getMessages(any(), page: any(named: 'page')))
-        .thenAnswer((_) => Completer<List<Map<String, dynamic>>>().future);
+    when(
+      () => repository.getMessages(any(), page: any(named: 'page')),
+    ).thenAnswer((_) => Completer<List<Map<String, dynamic>>>().future);
     final storage = MockSecureStorageService();
     when(() => storage.readData(any())).thenAnswer((_) async => null);
 
@@ -81,8 +82,9 @@ void main() {
     'deleting a DM discards its draft, even when the composer closes',
     (tester) async {
       final repository = MockDmRepository();
-      when(() => repository.getMessages(any(), page: any(named: 'page')))
-          .thenAnswer((_) => Completer<List<Map<String, dynamic>>>().future);
+      when(
+        () => repository.getMessages(any(), page: any(named: 'page')),
+      ).thenAnswer((_) => Completer<List<Map<String, dynamic>>>().future);
       when(
         () => repository.deleteConversation(
           orgId: any(named: 'orgId'),
@@ -165,17 +167,18 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final repository = MockDmRepository();
-      when(() => repository.getMessages(any(), page: any(named: 'page')))
-          .thenAnswer(
-            (_) async => [
-              {
-                'id': 'm1',
-                'content': 'old message',
-                'user_id': 'u-2',
-                'created_at': '2026-10-17T08:00:00Z',
-              },
-            ],
-          );
+      when(
+        () => repository.getMessages(any(), page: any(named: 'page')),
+      ).thenAnswer(
+        (_) async => [
+          {
+            'id': 'm1',
+            'content': 'old message',
+            'user_id': 'u-2',
+            'created_at': '2026-10-17T08:00:00Z',
+          },
+        ],
+      );
       final storage = MockSecureStorageService();
       when(() => storage.readData(any())).thenAnswer((_) async => null);
       when(() => storage.writeData(any(), any())).thenAnswer((_) async {});
@@ -242,8 +245,9 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final repository = MockDmRepository();
-      when(() => repository.getMessages(any(), page: any(named: 'page')))
-          .thenAnswer((_) async => messages);
+      when(
+        () => repository.getMessages(any(), page: any(named: 'page')),
+      ).thenAnswer((_) async => messages);
       final storage = MockSecureStorageService();
       when(() => storage.readData(any())).thenAnswer((_) async => null);
 
@@ -318,24 +322,25 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final repository = MockDmRepository();
-      when(() => repository.getMessages(any(), page: any(named: 'page')))
-          .thenAnswer(
-            (_) async => [
-              {
-                'id': 'system-1',
-                'type': 'system',
-                'content': 'You started a conversation with yourself',
-                'created_at': '2026-10-17T08:00:00Z',
-              },
-              {
-                'id': 'note-1',
-                'type': 'user',
-                'content': 'A private note',
-                'user_id': 'user-1',
-                'created_at': '2026-10-17T08:01:00Z',
-              },
-            ],
-          );
+      when(
+        () => repository.getMessages(any(), page: any(named: 'page')),
+      ).thenAnswer(
+        (_) async => [
+          {
+            'id': 'system-1',
+            'type': 'system',
+            'content': 'You started a conversation with yourself',
+            'created_at': '2026-10-17T08:00:00Z',
+          },
+          {
+            'id': 'note-1',
+            'type': 'user',
+            'content': 'A private note',
+            'user_id': 'user-1',
+            'created_at': '2026-10-17T08:01:00Z',
+          },
+        ],
+      );
       final storage = MockSecureStorageService();
       when(() => storage.readData(any())).thenAnswer((_) async => null);
 
@@ -414,8 +419,9 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final repository = MockDmRepository();
-      when(() => repository.getMessages(any(), page: any(named: 'page')))
-          .thenAnswer((_) async => []);
+      when(
+        () => repository.getMessages(any(), page: any(named: 'page')),
+      ).thenAnswer((_) async => []);
       final storage = MockSecureStorageService();
       when(() => storage.readData(any())).thenAnswer((_) async => null);
 
@@ -569,8 +575,9 @@ void main() {
       final repository = await pumpChat(tester, [
         {...message('m1', 'their message'), 'thread_id': 'thread-1'},
       ]);
-      when(() => repository.pinMessage(threadId: 'thread-1', channelId: 'ch-1'))
-          .thenAnswer((_) async {});
+      when(
+        () => repository.pinMessage(threadId: 'thread-1', channelId: 'ch-1'),
+      ).thenAnswer((_) async {});
 
       await tester.longPress(find.text('their message', findRichText: true));
       await tester.pumpAndSettle();

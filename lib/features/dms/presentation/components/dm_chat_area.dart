@@ -354,8 +354,9 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
   }
 
   void _showActionNotice(String message) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   List<Map<String, dynamic>> _visibleMessages(List<Map<String, dynamic>> all) {
@@ -372,8 +373,9 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
     final loaded = await history.loadUntilMessage(hit.messageId);
     if (!mounted) return;
 
-    final index = _visibleMessages(history.messages)
-        .indexWhere((message) => message['id']?.toString() == hit.messageId);
+    final index = _visibleMessages(
+      history.messages,
+    ).indexWhere((message) => message['id']?.toString() == hit.messageId);
     if (!loaded || index < 0) {
       _showActionNotice("Couldn't find that message in this conversation.");
       return;
@@ -396,8 +398,9 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
 
     final index = messageId == null
         ? -1
-        : _visibleMessages(history.messages)
-              .indexWhere((message) => message['id']?.toString() == messageId);
+        : _visibleMessages(
+            history.messages,
+          ).indexWhere((message) => message['id']?.toString() == messageId);
     if (index < 0) {
       _showActionNotice("Couldn't find the first unread message.");
       return;
@@ -625,7 +628,8 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                                             historyState.loadMoreFailed)
                                           SliverToBoxAdapter(
                                             child: _HistoryLoadError(
-                                              message: "Couldn't load older messages.",
+                                              message:
+                                                  "Couldn't load older messages.",
                                               onRetry: historyState.loadMore,
                                             ),
                                           ),
