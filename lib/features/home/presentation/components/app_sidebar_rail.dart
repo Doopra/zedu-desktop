@@ -82,7 +82,9 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
       ),
       child: Column(
         children: [
-          // Scrolls in a short window; the icons below stay in place.
+          // The nav items scroll when the window is too short for the
+          // whole rail, so the bottom icons stay pinned and nothing
+          // overflows.
           Expanded(
             child: SingleChildScrollView(
               child: Column(

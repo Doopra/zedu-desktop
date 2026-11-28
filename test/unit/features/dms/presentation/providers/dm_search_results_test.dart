@@ -7,18 +7,25 @@ class _FakeDmRepository extends Fake implements DmRepository {
   List<DmConversation> Function(String orgId, int page, String? search)?
   handler;
 
+  /// How many result pages the server reports for every search.
+  int totalPages = 1;
+
   @override
-  Future<List<DmConversation>> getConversations({
+  Future<DmConversationsPage> getConversations({
     required String orgId,
     int page = 1,
     bool recentDm = false,
     String? search,
   }) async {
     calls.add((orgId: orgId, page: page, search: search));
-    if (handler != null) {
-      return handler!(orgId, page, search);
-    }
-    return [];
+    final list = handler != null
+        ? handler!(orgId, page, search)
+        : <DmConversation>[];
+    return DmConversationsPage(
+      conversations: list,
+      currentPage: page,
+      totalPages: totalPages,
+    );
   }
 }
 
@@ -87,6 +94,7 @@ void main() {
     test(
       'loadMore fetches next page with search query and appends results',
       () async {
+        repo.totalPages = 2;
         repo.handler = (orgId, page, search) {
           if (page == 1) {
             return List.generate(

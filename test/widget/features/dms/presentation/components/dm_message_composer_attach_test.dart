@@ -69,10 +69,9 @@ Future<void> pumpComposer(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Taps Attach file and lets the composer check the picked files on disk,
-/// which needs real time.
+/// Opens the More actions menu, taps Attach file and lets the composer check
+/// the picked files on disk, which needs real time.
 Future<void> attachFiles(WidgetTester tester) async {
-  // Attach file lives in the More actions tray.
   await tester.tap(find.byTooltip('More actions'));
   await tester.pump();
   await tester.runAsync(() async {

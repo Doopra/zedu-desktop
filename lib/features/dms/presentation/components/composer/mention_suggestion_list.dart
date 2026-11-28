@@ -1,11 +1,17 @@
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
-class MentionSuggestionList extends StatelessWidget {
+import 'composer_mentions.dart';
+
+class MentionSuggestionList extends StatefulWidget {
   final List<DmParticipant> suggestions;
   final String query;
   final AppPalette colors;
   final ValueChanged<DmParticipant> onSelect;
+
+  /// The row the keyboard has highlighted (Up/Down in the composer); Enter
+  /// or Tab there inserts it. Null highlights nothing.
+  final int? selectedIndex;
 
   const MentionSuggestionList({
     super.key,
@@ -13,10 +19,61 @@ class MentionSuggestionList extends StatelessWidget {
     required this.query,
     required this.colors,
     required this.onSelect,
+    this.selectedIndex,
   });
 
   @override
+  State<MentionSuggestionList> createState() => _MentionSuggestionListState();
+}
+
+class _MentionSuggestionListState extends State<MentionSuggestionList> {
+  final _scrollController = ScrollController();
+  final _selectedRowKey = GlobalKey();
+
+  @override
+  void didUpdateWidget(MentionSuggestionList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectedIndex != oldWidget.selectedIndex) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealSelected());
+    }
+  }
+
+  /// Keeps the highlighted row in view as the keyboard moves through a list
+  /// taller than the popup, including when it wraps from one end to the other.
+  void _revealSelected() {
+    if (!mounted || !_scrollController.hasClients) return;
+    final index = widget.selectedIndex;
+    if (index == null) return;
+    final position = _scrollController.position;
+    if (index == 0) {
+      position.jumpTo(position.minScrollExtent);
+    } else if (index == widget.suggestions.length - 1) {
+      position.jumpTo(position.maxScrollExtent);
+    }
+    final rowContext = _selectedRowKey.currentContext;
+    if (rowContext != null) {
+      Scrollable.ensureVisible(
+        rowContext,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      Scrollable.ensureVisible(
+        rowContext,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final suggestions = widget.suggestions;
+    final colors = widget.colors;
+    final onSelect = widget.onSelect;
     return Container(
       margin: const EdgeInsets.fromLTRB(24, 0, 24, 4),
       constraints: const BoxConstraints(maxHeight: 220),
@@ -50,48 +107,72 @@ class MentionSuggestionList extends StatelessWidget {
           ),
           Flexible(
             child: ListView.builder(
+              controller: _scrollController,
               padding: const EdgeInsets.only(bottom: 6),
               shrinkWrap: true,
               itemCount: suggestions.length,
               itemBuilder: (context, index) {
                 final p = suggestions[index];
                 final initial = avatarInitial(p.username);
+                final isSelected = index == widget.selectedIndex;
+                final isChannel = isChannelMention(p);
+                // @channel notifies everyone, so it says so instead of an
+                // email, like web.
+                final secondary = isChannel
+                    ? 'Notify everyone in this channel'
+                    : p.email;
                 // One announced, actionable item per person (Ziki #590).
                 return Semantics(
+                  key: isSelected ? _selectedRowKey : null,
                   button: true,
+                  selected: isSelected ? true : null,
                   label: 'Mention @${p.username}',
                   excludeSemantics: true,
                   onTap: () => onSelect(p),
                   child: InkWell(
                     onTap: () => onSelect(p),
                     hoverColor: colors.primary.withValues(alpha: 0.07),
-                    child: Padding(
+                    child: Container(
+                      color: isSelected
+                          ? colors.primary.withValues(alpha: 0.12)
+                          : null,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
                         vertical: 8,
                       ),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 14,
-                            backgroundColor: colors.primary,
-                            foregroundImage:
-                                p.avatarUrl != null && p.avatarUrl!.isNotEmpty
-                                ? NetworkImage(p.avatarUrl!)
-                                : null,
-                            onForegroundImageError:
-                                p.avatarUrl != null && p.avatarUrl!.isNotEmpty
-                                ? ignoreAvatarError
-                                : null,
-                            child: Text(
-                              initial,
-                              style: const TextStyle(
+                          if (isChannel)
+                            CircleAvatar(
+                              radius: 14,
+                              backgroundColor: colors.primary,
+                              child: const Icon(
+                                Icons.campaign_outlined,
+                                size: 16,
                                 color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                              ),
+                            )
+                          else
+                            CircleAvatar(
+                              radius: 14,
+                              backgroundColor: colors.primary,
+                              foregroundImage:
+                                  p.avatarUrl != null && p.avatarUrl!.isNotEmpty
+                                  ? NetworkImage(p.avatarUrl!)
+                                  : null,
+                              onForegroundImageError:
+                                  p.avatarUrl != null && p.avatarUrl!.isNotEmpty
+                                  ? ignoreAvatarError
+                                  : null,
+                              child: Text(
+                                initial,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                          ),
                           const SizedBox(width: 10),
                           // Long usernames and emails are ellipsized instead
                           // of overflowing the row.
@@ -110,9 +191,9 @@ class MentionSuggestionList extends StatelessWidget {
                                     fontSize: 13,
                                   ),
                                 ),
-                                if (p.email.isNotEmpty)
+                                if (secondary.isNotEmpty)
                                   Text(
-                                    p.email,
+                                    secondary,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(

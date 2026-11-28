@@ -26,11 +26,11 @@ Future<void> _pumpTable(WidgetTester tester, double width) async {
   addTearDown(tester.view.reset);
 
   await tester.pumpWidget(
+    // The Shared in cell loads each file's info; this file is shared nowhere.
     ProviderScope(
-      // The Shared in cell loads each file's info.
       overrides: [
         fileInfoProvider.overrideWith(
-          (ref, fileId) async => const WorkspaceFileInfo(owner: 'Ada Lovelace'),
+          (ref, fileId) async => const WorkspaceFileInfo(),
         ),
       ],
       child: MaterialApp(
