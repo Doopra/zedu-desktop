@@ -442,6 +442,9 @@ void main() {
 
     testWidgets('is hidden until a filter is set', (tester) async {
       await _pump(tester, _FakeFilesRepository());
+      // The filters only show on the Files tab.
+      await tester.tap(find.text('Files').last);
+      await tester.pumpAndSettle();
 
       expect(resetButton(), findsNothing);
 
