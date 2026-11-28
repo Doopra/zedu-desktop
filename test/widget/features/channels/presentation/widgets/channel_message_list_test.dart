@@ -893,4 +893,19 @@ void main() {
     expect(find.byType(ChannelMessageTile), findsOneWidget);
     expect(find.byType(CircleAvatar), findsOneWidget);
   });
+
+  testWidgets('marks an edited message (edited) next to its time', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page(const [
+        ChannelMessage(id: '2', senderName: 'gold', text: 'new', edited: true),
+        ChannelMessage(id: '1', senderName: 'Ada', text: 'old'),
+      ]),
+    );
+    await pumpList(tester);
+
+    expect(find.textContaining('(edited)', findRichText: true), findsOneWidget);
+  });
 }

@@ -1,3 +1,5 @@
+import 'package:zedu/core/core.dart';
+
 /// A single reaction (emoji) on a channel message, as returned by
 /// `GET /threads/channels/{channel_id}`.
 class ChannelReaction {
@@ -44,6 +46,9 @@ class ChannelMessage {
   /// for an automatic notice such as "mimi joined this channel".
   final String? type;
 
+  /// Whether the message was changed after it was sent.
+  final bool edited;
+
   const ChannelMessage({
     this.id,
     required this.senderName,
@@ -58,6 +63,7 @@ class ChannelMessage {
     this.userId,
     this.reactions = const [],
     this.type,
+    this.edited = false,
   }) : rawContent = rawContent ?? text;
 
   static List<dynamic> mediaFrom(dynamic raw) {
@@ -160,6 +166,7 @@ class ChannelMessage {
           if (entry is Map<String, dynamic>) ChannelReaction.fromJson(entry),
       ],
       type: nonEmpty(json['type']),
+      edited: messageWasEdited(json),
     );
   }
 
