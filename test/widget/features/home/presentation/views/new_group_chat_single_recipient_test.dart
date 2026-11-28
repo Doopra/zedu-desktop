@@ -19,6 +19,12 @@ class _FakeUserProfileNotifier extends UserProfileNotifier {
       UserProfileState(isLoading: false, teamMembers: _members);
 }
 
+/// No channels, so only people are suggested.
+class _NoChannelsNotifier extends ChannelNotifier {
+  @override
+  Future<List<Channel>> build() async => const [];
+}
+
 /// Serves the workspace's members to the page's member search.
 class _FakePeopleRepository implements PeopleRepository {
   _FakePeopleRepository(this._members);
@@ -72,6 +78,7 @@ void main() {
           _FakePeopleRepository([alice, bob]),
         ),
         currentOrgIdProvider.overrideWithValue('org-1'),
+        channelProvider.overrideWith(_NoChannelsNotifier.new),
         dmRepositoryProvider.overrideWithValue(dms),
       ],
     );

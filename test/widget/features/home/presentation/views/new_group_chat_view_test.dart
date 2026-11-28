@@ -25,6 +25,11 @@ class _FakeWorkspaceNotifier extends WorkspaceNotifier {
   );
 }
 
+class _NoChannelsNotifier extends ChannelNotifier {
+  @override
+  Future<List<Channel>> build() async => const [];
+}
+
 /// The workspace's members, as the new-message page loads them.
 class _FakePeopleRepository implements PeopleRepository {
   _FakePeopleRepository(this._members);
@@ -54,6 +59,7 @@ Future<void> _pumpView(WidgetTester tester, List<OrgMember> members) async {
         peopleRepositoryProvider.overrideWithValue(
           _FakePeopleRepository(members),
         ),
+        channelProvider.overrideWith(_NoChannelsNotifier.new),
         // The view filters the signed-in user out of its suggestions.
         authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
       ],
@@ -85,6 +91,7 @@ void main() {
         peopleRepositoryProvider.overrideWithValue(
           _FakePeopleRepository(members ?? testMembers),
         ),
+        channelProvider.overrideWith(_NoChannelsNotifier.new),
         authNotifierProvider.overrideWith(
           () => _FakeAuthNotifier(signedInUser),
         ),

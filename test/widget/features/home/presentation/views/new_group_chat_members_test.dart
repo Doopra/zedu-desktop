@@ -12,6 +12,12 @@ class _FakeWorkspaceNotifier extends WorkspaceNotifier {
   );
 }
 
+/// No channels, so only people are suggested.
+class _NoChannelsNotifier extends ChannelNotifier {
+  @override
+  Future<List<Channel>> build() async => const [];
+}
+
 class _FakeAuthNotifier extends AuthNotifier {
   @override
   AuthState build() => AuthState(
@@ -94,6 +100,7 @@ Future<void> _pumpView(WidgetTester tester, PeopleRepository people) async {
         workspaceProvider.overrideWith(_FakeWorkspaceNotifier.new),
         authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
         peopleRepositoryProvider.overrideWithValue(people),
+        channelProvider.overrideWith(_NoChannelsNotifier.new),
       ],
       child: buildTestMaterialApp(const Scaffold(body: NewGroupChatView())),
     ),
@@ -141,7 +148,7 @@ void main() {
     expect(find.text('Member 1'), findsNothing);
   });
 
-  testWidgets('a search matching nobody says No members found', (tester) async {
+  testWidgets('a search matching nobody says nothing matches', (tester) async {
     await _pumpView(tester, _PagedPeopleRepository());
     await tester.tap(_field);
     await tester.pumpAndSettle();
@@ -150,7 +157,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
 
-    expect(find.text('No members found'), findsOneWidget);
+    expect(
+      find.text('No people or channels match "nobody-by-this-name"'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows a loading row while members load', (tester) async {
@@ -159,12 +169,12 @@ void main() {
     await tester.tap(_field);
     await tester.pump();
 
-    expect(find.text('Loading members...'), findsOneWidget);
+    expect(find.text('Loading people and channels...'), findsOneWidget);
 
     people.hold!.complete();
     await tester.pumpAndSettle();
 
-    expect(find.text('Loading members...'), findsNothing);
+    expect(find.text('Loading people and channels...'), findsNothing);
     expect(find.text('member1@zedu.test'), findsOneWidget);
   });
 

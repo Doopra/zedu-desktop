@@ -3,6 +3,15 @@ import 'dart:async';
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
+/// One row under the recipient field: a person to add, or a channel to open.
+class _Suggestion {
+  const _Suggestion.member(TeamMember this.member) : channel = null;
+  const _Suggestion.channel(Channel this.channel) : member = null;
+
+  final TeamMember? member;
+  final Channel? channel;
+}
+
 class NewGroupChatView extends ConsumerStatefulWidget {
   const NewGroupChatView({super.key});
 
@@ -26,6 +35,10 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
   Timer? _searchDebounce;
   bool _showDropdown = false;
 
+  /// The suggestion Up/Down moved to, which Enter picks.
+  int _highlighted = 0;
+  final GlobalKey _highlightedRowKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
@@ -44,7 +57,8 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
   }
 
   void _onSearchChanged() {
-    final query = _searchController.text.trim();
+    setState(() => _highlighted = 0);
+    final query = _peopleQuery(_searchController.text);
     _searchDebounce?.cancel();
     if (query == _query) return;
     if (query.isEmpty) {
@@ -79,6 +93,78 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
     );
   }
 
+  /// The text sent to the member search: the typed text without a leading
+  /// @, or nothing for a # (channels only) search.
+  static String _peopleQuery(String text) {
+    final query = text.trim();
+    if (query.startsWith('#')) return '';
+    return query.startsWith('@') ? query.substring(1).trim() : query;
+  }
+
+  /// People (not you, not already picked) and channels matching the typed
+  /// text. A leading @ looks for people only, a leading # for channels only.
+  List<_Suggestion> _suggestions(
+    List<TeamMember> members,
+    List<Channel> channels,
+  ) {
+    var query = _searchController.text.trim().toLowerCase();
+    var wantPeople = true;
+    var wantChannels = true;
+    if (query.startsWith('@')) {
+      wantChannels = false;
+      query = query.substring(1);
+    } else if (query.startsWith('#')) {
+      wantPeople = false;
+      query = query.substring(1);
+    }
+    final currentUserId = ref.read(authNotifierProvider).user?.id;
+
+    return [
+      if (wantPeople)
+        for (final m in members)
+          // The member search already matched the typed text on the server.
+          if (m.id != currentUserId &&
+              !_selectedMembers.any((s) => s.id == m.id))
+            _Suggestion.member(m),
+      if (wantChannels)
+        for (final c in channels)
+          if (!c.archived && c.name.toLowerCase().contains(query))
+            _Suggestion.channel(c),
+    ];
+  }
+
+  void _moveHighlight(int delta, int count) {
+    if (count == 0) return;
+    setState(() {
+      _highlighted = (_highlighted + delta).clamp(0, count - 1);
+    });
+    // Keep the highlighted row inside the list's scroll view.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final rowContext = _highlightedRowKey.currentContext;
+      if (rowContext != null) {
+        Scrollable.ensureVisible(
+          rowContext,
+          alignmentPolicy: delta > 0
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+              : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        );
+      }
+    });
+  }
+
+  void _pick(_Suggestion suggestion) {
+    final member = suggestion.member;
+    if (member != null) {
+      _toggleMemberSelection(member);
+      return;
+    }
+    // A channel isn't a DM recipient, so picking one opens it.
+    final channel = suggestion.channel!;
+    ref
+        .read(activeChatProvider.notifier)
+        .selectChannel(channel.name, channelId: channel.id);
+  }
+
   void _toggleMemberSelection(TeamMember member) {
     setState(() {
       _touched = true;
@@ -88,6 +174,7 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
         _selectedMembers.add(member);
       }
       _searchController.clear();
+      _highlighted = 0;
     });
   }
 
@@ -223,6 +310,17 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
     final colors = context.colors;
     // Watched from the start so the members load as the page opens.
     final members = ref.watch(peopleListProvider(_query));
+    final channels = ref.watch(channelProvider);
+    final suggestions = _suggestions([
+      for (final m in members.value?.members ?? const <OrgMember>[])
+        _teamMemberFrom(m),
+    ], channels.value ?? const []);
+    final isLoadingSuggestions =
+        (members.isLoading && !members.hasValue) ||
+        (channels.isLoading && !channels.hasValue);
+    final highlighted = suggestions.isEmpty
+        ? -1
+        : _highlighted.clamp(0, suggestions.length - 1);
 
     return Container(
       color: colors.background,
@@ -245,7 +343,11 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Input container
-                            _buildSearchInputContainer(colors),
+                            _buildSearchInputContainer(
+                              colors,
+                              suggestions,
+                              highlighted,
+                            ),
                             const SizedBox(height: 12),
 
                             // Selected Member Chips
@@ -331,7 +433,13 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(color: colors.divider),
                                   ),
-                                  child: _buildSuggestions(colors, members),
+                                  child: _buildSuggestions(
+                                    colors,
+                                    suggestions,
+                                    highlighted,
+                                    members,
+                                    isLoading: isLoadingSuggestions,
+                                  ),
                                 ),
                               ),
                             ),
@@ -459,67 +567,6 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
     );
   }
 
-  /// Workspace members matching [_query], without yourself or anyone already
-  /// selected, paged in as the list scrolls.
-  Widget _buildSuggestions(
-    AppPalette colors,
-    AsyncValue<PeopleListState> members,
-  ) {
-    return members.when(
-      loading: () => _buildSuggestionMessage(
-        colors,
-        'Loading members...',
-        leading: SizedBox(
-          width: 16,
-          height: 16,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: colors.primary,
-          ),
-        ),
-      ),
-      error: (_, _) => _buildSuggestionMessage(
-        colors,
-        'Could not load members',
-        action: TextButton(
-          onPressed: () => ref.invalidate(peopleListProvider(_query)),
-          child: const Text('Retry'),
-        ),
-      ),
-      data: (list) {
-        final currentUserId = ref.read(authNotifierProvider).user?.id;
-        final visible = [
-          for (final m in list.members)
-            if (m.id != currentUserId &&
-                !_selectedMembers.any((s) => s.id == m.id))
-              m,
-        ];
-        final showFooter = list.hasMore || list.isLoadingMore;
-        if (visible.isEmpty && !showFooter) {
-          return _buildSuggestionMessage(colors, 'No members found');
-        }
-        return NotificationListener<ScrollNotification>(
-          onNotification: (notification) {
-            if (notification.metrics.extentAfter < 200) {
-              ref.read(peopleListProvider(_query).notifier).loadMore();
-            }
-            return false;
-          },
-          child: ListView.builder(
-            shrinkWrap: true,
-            itemCount: visible.length + (showFooter ? 1 : 0),
-            itemBuilder: (context, index) {
-              if (index == visible.length) {
-                return _buildSuggestionsFooter(colors, list);
-              }
-              return _buildMemberRow(colors, visible[index]);
-            },
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildSuggestionsFooter(AppPalette colors, PeopleListState list) {
     return Padding(
       padding: const EdgeInsets.all(12),
@@ -571,12 +618,180 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
     );
   }
 
-  Widget _buildMemberRow(AppPalette colors, OrgMember orgMember) {
-    final member = _teamMemberFrom(orgMember);
+  Widget _buildHeader(AppPalette colors) {
+    return Container(
+      height: 60,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(bottom: BorderSide(color: colors.divider)),
+      ),
+      child: Row(
+        children: [
+          Text(
+            'New message',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: colors.textPrimary,
+            ),
+          ),
+          const Spacer(),
+        ],
+      ),
+    );
+  }
+
+  /// People from the workspace member search and channels matching the
+  /// typed text, without yourself or anyone already selected. More members
+  /// page in as the list scrolls.
+  Widget _buildSuggestions(
+    AppPalette colors,
+    List<_Suggestion> suggestions,
+    int highlighted,
+    AsyncValue<PeopleListState> members, {
+    required bool isLoading,
+  }) {
+    final list = members.value;
+    final showFooter =
+        list != null &&
+        !_searchController.text.trim().startsWith('#') &&
+        (list.hasMore || list.isLoadingMore);
+    if (suggestions.isEmpty && !showFooter) {
+      if (members.hasError && !members.hasValue) {
+        return _buildSuggestionMessage(
+          colors,
+          'Could not load members',
+          action: TextButton(
+            onPressed: () => ref.invalidate(peopleListProvider(_query)),
+            child: const Text('Retry'),
+          ),
+        );
+      }
+      final query = _searchController.text.trim();
+      final String text;
+      if (isLoading) {
+        text = 'Loading people and channels...';
+      } else if (query.isEmpty) {
+        text = 'No people or channels to suggest yet';
+      } else {
+        text = 'No people or channels match "$query"';
+      }
+      return _buildSuggestionMessage(
+        colors,
+        text,
+        leading: isLoading
+            ? SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: colors.primary,
+                ),
+              )
+            : null,
+      );
+    }
+    return NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (showFooter && notification.metrics.extentAfter < 200) {
+          ref.read(peopleListProvider(_query).notifier).loadMore();
+        }
+        return false;
+      },
+      child: ListView.builder(
+        shrinkWrap: true,
+        itemCount: suggestions.length + (showFooter ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index == suggestions.length) {
+            return _buildSuggestionsFooter(colors, list!);
+          }
+          final suggestion = suggestions[index];
+          final isHighlighted = index == highlighted;
+          final member = suggestion.member;
+          final row = member != null
+              ? _buildMemberRow(colors, member, onTap: () => _pick(suggestion))
+              : _buildChannelRow(
+                  colors,
+                  suggestion.channel!,
+                  onTap: () => _pick(suggestion),
+                );
+          return Container(
+            key: isHighlighted ? _highlightedRowKey : null,
+            color: isHighlighted
+                ? colors.primary.withValues(alpha: 0.08)
+                : null,
+            child: row,
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildChannelRow(
+    AppPalette colors,
+    Channel channel, {
+    required VoidCallback onTap,
+  }) {
+    final description = channel.description.trim();
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: colors.divider, width: 0.5)),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 16,
+              backgroundColor: colors.primary.withValues(alpha: 0.1),
+              child: Icon(
+                channel.isPrivate ? Icons.lock_outline : Icons.tag,
+                size: 16,
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '#${channel.name}',
+                    style: TextStyle(
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    description.isEmpty ? 'Channel' : description,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: colors.textHint, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            // Picking a channel opens it rather than adding it.
+            Icon(Icons.arrow_forward, color: colors.primary, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMemberRow(
+    AppPalette colors,
+    TeamMember member, {
+    required VoidCallback onTap,
+  }) {
     final name = _getMemberDisplayName(member);
     final initials = _getMemberInitials(name);
     return InkWell(
-      onTap: () => _toggleMemberSelection(member),
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
@@ -629,31 +844,11 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
     );
   }
 
-  Widget _buildHeader(AppPalette colors) {
-    return Container(
-      height: 60,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(bottom: BorderSide(color: colors.divider)),
-      ),
-      child: Row(
-        children: [
-          Text(
-            'New message',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: colors.textPrimary,
-            ),
-          ),
-          const Spacer(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSearchInputContainer(AppPalette colors) {
+  Widget _buildSearchInputContainer(
+    AppPalette colors,
+    List<_Suggestion> suggestions,
+    int highlighted,
+  ) {
     return Container(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.divider, width: 1)),
@@ -670,17 +865,31 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
             ),
           ),
           Expanded(
-            child: TextField(
-              controller: _searchController,
-              focusNode: _focusNode,
-              decoration: InputDecoration(
-                hintText: '#a-channel, @somebody, or somebody',
-                hintStyle: TextStyle(color: colors.textHint),
-                border: InputBorder.none,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            // Up and Down move through the suggestions and Enter picks the
+            // highlighted one.
+            child: CallbackShortcuts(
+              bindings: {
+                const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                    _moveHighlight(1, suggestions.length),
+                const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                    _moveHighlight(-1, suggestions.length),
+                const SingleActivator(LogicalKeyboardKey.enter): () {
+                  if (highlighted >= 0) _pick(suggestions[highlighted]);
+                },
+              },
+              child: TextField(
+                controller: _searchController,
+                focusNode: _focusNode,
+                autofocus: true,
+                decoration: InputDecoration(
+                  hintText: '#a-channel, @somebody, or somebody',
+                  hintStyle: TextStyle(color: colors.textHint),
+                  border: InputBorder.none,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                ),
+                style: TextStyle(color: colors.textPrimary, fontSize: 15),
               ),
-              style: TextStyle(color: colors.textPrimary, fontSize: 15),
             ),
           ),
           const SizedBox(width: 12),
