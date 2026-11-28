@@ -1229,11 +1229,13 @@ class _MessageBubble extends ConsumerWidget {
     String text,
     TextStyle defaultStyle,
     MessageLinks links,
+    MentionHighlight mentions,
   ) => buildInlineMarkdownSpan(
     text,
     defaultStyle,
     plainText: links.span,
     link: links.link,
+    mentions: mentions,
   );
 
   /// Splits [text] around Markdown thematic breaks: a line that is exactly
@@ -1257,10 +1259,14 @@ class _MessageBubble extends ConsumerWidget {
     return parts;
   }
 
-  Widget _buildMessageText(String content, TextStyle style) {
+  Widget _buildMessageText(
+    String content,
+    TextStyle style,
+    MentionHighlight mentions,
+  ) {
     return MessageLinkScope(
       builder: (context, links) =>
-          _buildLinkedText(context, content, style, links),
+          _buildLinkedText(context, content, style, links, mentions),
     );
   }
 
@@ -1269,10 +1275,11 @@ class _MessageBubble extends ConsumerWidget {
     String content,
     TextStyle style,
     MessageLinks links,
+    MentionHighlight mentions,
   ) {
     // Registers with the list's SelectionArea so the text can be selected.
     Widget richText(String text) => RichText(
-      text: _parseRichText(text, style, links),
+      text: _parseRichText(text, style, links, mentions),
       selectionRegistrar: SelectionContainer.maybeOf(context),
       selectionColor: DefaultSelectionStyle.of(context).selectionColor,
     );
@@ -1535,6 +1542,13 @@ class _MessageBubble extends ConsumerWidget {
                         TextStyle(
                           color: isMe ? Colors.white : colors.textPrimary,
                           fontSize: 14,
+                        ),
+                        MentionHighlight(
+                          colors: colors,
+                          // Only a message with an @ needs the user.
+                          selfUsername: content.contains('@')
+                              ? ref.watch(authNotifierProvider).user?.username
+                              : null,
                         ),
                       ),
                     ),
