@@ -26,6 +26,12 @@ abstract interface class UserProfileRepository {
     int page = 1,
     int limit = 10,
   });
+
+  /// Signs out the session [sessionId] (an access token id) of [userId].
+  Future<Result<void>> revokeSession({
+    required String userId,
+    required String sessionId,
+  });
   Future<Result<void>> changePassword({
     required String currentPassword,
     required String newPassword,
