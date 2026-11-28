@@ -10,14 +10,16 @@ Future<void> _pump(WidgetTester tester, ProfileAccount account) async {
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    buildTestMaterialApp(
-      Scaffold(
-        body: SingleChildScrollView(
-          child: AccountSection(
-            account: account,
-            isSaving: false,
-            onSave: (_) {},
-            onDelete: () async {},
+    ProviderScope(
+      child: buildTestMaterialApp(
+        Scaffold(
+          body: SingleChildScrollView(
+            child: AccountSection(
+              account: account,
+              isSaving: false,
+              onSave: (_) {},
+              onDelete: () async {},
+            ),
           ),
         ),
       ),
@@ -104,26 +106,50 @@ void main() {
     expect(find.text('@adalovelace'), findsOneWidget);
   });
 
+  testWidgets('the Reduce motion switch turns it on', (tester) async {
+    await _pump(tester, account);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AccountSection)),
+    );
+    expect(container.read(reduceMotionProvider), isFalse);
+
+    final reduceMotion = find.descendant(
+      of: find.ancestor(
+        of: find.text('Reduce motion'),
+        matching: find.byType(MergeSemantics),
+      ),
+      matching: find.byType(Switch),
+    );
+    await tester.ensureVisible(reduceMotion);
+    await tester.tap(reduceMotion);
+    await tester.pump();
+
+    expect(container.read(reduceMotionProvider), isTrue);
+    expect(tester.widget<Switch>(reduceMotion).value, isTrue);
+  });
+
   testWidgets('binds handle text color to context.colors.textSecondary', (
     tester,
   ) async {
     BuildContext? sectionContext;
     await tester.pumpWidget(
-      buildTestMaterialApp(
-        Builder(
-          builder: (context) {
-            sectionContext = context;
-            return Scaffold(
-              body: SingleChildScrollView(
-                child: AccountSection(
-                  account: account.copyWith(username: 'CountessAda'),
-                  isSaving: false,
-                  onSave: (_) {},
-                  onDelete: () async {},
+      ProviderScope(
+        child: buildTestMaterialApp(
+          Builder(
+            builder: (context) {
+              sectionContext = context;
+              return Scaffold(
+                body: SingleChildScrollView(
+                  child: AccountSection(
+                    account: account.copyWith(username: 'CountessAda'),
+                    isSaving: false,
+                    onSave: (_) {},
+                    onDelete: () async {},
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -164,14 +190,16 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      buildTestMaterialApp(
-        Scaffold(
-          body: SingleChildScrollView(
-            child: AccountSection(
-              account: account.copyWith(email: email),
-              isSaving: false,
-              onSave: (_) {},
-              onDelete: () async {},
+      ProviderScope(
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: AccountSection(
+                account: account.copyWith(email: email),
+                isSaving: false,
+                onSave: (_) {},
+                onDelete: () async {},
+              ),
             ),
           ),
         ),

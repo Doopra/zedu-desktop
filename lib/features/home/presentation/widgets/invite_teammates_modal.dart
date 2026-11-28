@@ -134,8 +134,8 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
     final role = _roleFor(
       _inviteRoles(ref.read(userProfileNotifierProvider).rolesAndPermissions),
     );
-    int successCount = 0;
-    String? lastError;
+    final failed = <Map<String, String?>>[];
+    String? firstError;
 
     // Iterate over a snapshot so removing a chip mid-submit cannot
     // invalidate the loop (ConcurrentModificationError) or skip invites.
@@ -151,19 +151,20 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
         );
       } catch (_) {
         // A thrown invite must not abort the batch or leave Add loading.
-        lastError = 'Invite failed for ${invite['email']}';
+        failed.add(invite);
+        firstError ??= 'Invite failed for ${invite['email']}';
         continue;
       }
-      final state = ref.read(userProfileNotifierProvider);
-      if (state.error != null) {
-        lastError = state.error;
-      } else {
-        successCount++;
+      final error = ref.read(userProfileNotifierProvider).error;
+      if (error != null) {
+        failed.add(invite);
+        firstError ??= error;
       }
     }
 
     if (!mounted) return;
 
+    final successCount = invites.length - failed.length;
     if (successCount > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -173,17 +174,27 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
           backgroundColor: context.colors.success,
         ),
       );
-      Navigator.pop(context);
-    } else if (lastError != null) {
-      setState(() {
-        _isLoading = false;
-      });
-      AppToastService.show(
-        context,
-        type: AppToastType.error,
-        message: lastError,
-      );
     }
+    if (failed.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
+
+    // Keep only the addresses that failed, so sending again retries them.
+    setState(() {
+      _isLoading = false;
+      _invites
+        ..clear()
+        ..addAll(failed);
+    });
+    final failedEmails = failed.map((invite) => invite['email']).join(', ');
+    AppToastService.show(
+      context,
+      type: AppToastType.error,
+      message: successCount > 0
+          ? "Couldn't invite $failedEmails: $firstError"
+          : firstError!,
+    );
   }
 
   Future<void> _addEveryone() async {

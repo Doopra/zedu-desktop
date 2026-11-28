@@ -244,7 +244,9 @@ class FilesActionsNotifier extends Notifier<FilesActionsState> {
   }
 
   /// Uploads [files] one at a time, as the web app does, then shows the
-  /// Files tab at the top level, where the server puts uploads.
+  /// Files tab at the top level, where the server puts uploads. Deleted files
+  /// and Shared with me never list your own uploads, so those switch to All
+  /// files.
   Future<FilesUploadOutcome> uploadFiles(List<XFile> files) async {
     if (files.isEmpty || state.isUploading) {
       return const FilesUploadOutcome(uploaded: 0, failedNames: []);
@@ -289,10 +291,13 @@ class FilesActionsNotifier extends Notifier<FilesActionsState> {
     }
     if (!workspaceChanged && uploaded > 0) {
       final files = ref.read(filesProvider.notifier);
-      if (ref.read(filesProvider).view == FilesScope.trash) {
+      final view = ref.read(filesProvider).view;
+      if (view == FilesScope.trash) {
         // Trash has no folders, so All files is the only place uploads can
         // show; keep the open folder so the uploaded file is visible.
         files.switchViewKeepingFolder(FilesScope.all);
+      } else if (view == FilesScope.shared) {
+        files.selectView(FilesScope.all);
       }
       files
         ..setTab(FilesTab.files)
@@ -329,9 +334,16 @@ class FilesActionsNotifier extends Notifier<FilesActionsState> {
         );
     if (!ref.mounted) return null;
     state = FilesActionsState(uploadsLeft: state.uploadsLeft);
+    // The workspace changed while the folder was being created: the result
+    // belongs to the old one, so it must not change the new one's Files.
+    if (ref.read(currentOrgIdProvider) != orgId) return null;
     switch (result) {
       case Success():
-        ref.read(filesProvider.notifier).setTab(FilesTab.folders);
+        // Folders are listed newest first, so the new one is on page 1:
+        // reloading the page the user had paged to would not show it.
+        ref.read(filesProvider.notifier)
+          ..setTab(FilesTab.folders)
+          ..setFolderPage(1);
         ref.invalidate(foldersListProvider);
         return null;
       case Failure(:final error):

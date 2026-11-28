@@ -59,6 +59,12 @@ class ChatHistoryNotifier extends ChangeNotifier {
     _loadInitial();
   }
 
+  @override
+  void notifyListeners() {
+    if (_isDisposed) return;
+    super.notifyListeners();
+  }
+
   String get _currentUserId {
     final authState = ref.read(authNotifierProvider);
     return authState.user?.id ?? '';
@@ -116,9 +122,11 @@ class ChatHistoryNotifier extends ChangeNotifier {
           .read(dmHistoryClearStoreProvider)
           .clearedAt(channelId);
     } catch (_) {}
+    if (_isDisposed) return;
     try {
       final repository = ref.read(dmRepositoryProvider);
       final loaded = await repository.getMessages(channelId, page: 1);
+      if (_isDisposed) return;
       final visible = loaded.where((m) => !_isCleared(m)).toList();
       // Keep messages sent (or failing to send) while the history was missing.
       final unsent = messages.where((m) => m['status'] != null);
@@ -129,6 +137,10 @@ class ChatHistoryNotifier extends ChangeNotifier {
       page = 1;
       loadFailed = false;
       _markSeen(loaded);
+      _lastPolledIds = {
+        for (final m in loaded)
+          if (m['id'] != null) m['id'].toString(),
+      };
     } catch (e, st) {
       AppLogger.e(
         'Failed to load initial chat history for channel $channelId',
@@ -159,6 +171,10 @@ class ChatHistoryNotifier extends ChangeNotifier {
   /// Set of message IDs we have already seen. Used to detect truly-new messages
   /// so we don't re-fire a notification on every poll cycle.
   final Set<String> _seenIds = {};
+
+  /// The message ids the last poll (or the first load) listed. A message that
+  /// was listed then and is missing now was deleted by someone else.
+  Set<String> _lastPolledIds = {};
 
   /// Keep track of the polling timer so we can cancel it on dispose.
   // ignore: cancel_subscriptions
@@ -193,11 +209,13 @@ class ChatHistoryNotifier extends ChangeNotifier {
     try {
       final repository = ref.read(dmRepositoryProvider);
       final fresh = await repository.getMessages(channelId, page: 1);
+      // Reading the user and the notification service needs a live ref.
       if (_isDisposed) return;
 
       // A message edited elsewhere keeps its id, so it is not "new": replace
       // its text in place, without a notification or a second copy.
-      final changed = _applyEditedContent(fresh);
+      final changed =
+          _removeDeletedElsewhere(fresh) | _applyEditedContent(fresh);
 
       bool hadNew = false;
       for (final msg in fresh) {
@@ -255,6 +273,46 @@ class ChatHistoryNotifier extends ChangeNotifier {
     } finally {
       _pollInFlight = false;
     }
+  }
+
+  /// Drops the loaded messages that someone else deleted, and returns whether
+  /// any were. The poll only sees the newest page, and a deleted message is
+  /// simply missing from it, so a message counts as deleted only when it is
+  /// inside that newest window, the last poll listed it, and this one does
+  /// not. An empty answer proves nothing and removes nothing, and neither does
+  /// a message still sending, failed, or being edited here.
+  bool _removeDeletedElsewhere(List<Map<String, dynamic>> fresh) {
+    final freshIds = {
+      for (final m in fresh)
+        if (m['id'] != null) m['id'].toString(),
+    };
+    final previousIds = _lastPolledIds;
+    if (fresh.isEmpty) return false;
+    _lastPolledIds = freshIds;
+
+    // Where the newest page ends in the list: older messages are not judged.
+    final windowEnd = messages.indexWhere(
+      (m) => m['id']?.toString() == fresh.last['id']?.toString(),
+    );
+    if (windowEnd < 0) return false;
+
+    final kept = <Map<String, dynamic>>[];
+    for (var i = 0; i < messages.length; i++) {
+      final m = messages[i];
+      final id = m['id']?.toString();
+      final deleted =
+          i <= windowEnd &&
+          id != null &&
+          previousIds.contains(id) &&
+          !freshIds.contains(id) &&
+          m['status'] == null &&
+          !_editsInFlight.contains(id) &&
+          editingMessageId != id;
+      if (!deleted) kept.add(m);
+    }
+    if (kept.length == messages.length) return false;
+    messages = kept;
+    return true;
   }
 
   /// Merges the server's current fields onto every loaded message with the
@@ -378,6 +436,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
         channelId,
         page: nextPage,
       );
+      if (_isDisposed) return;
 
       // A message that arrived since page 1 loaded shifts the page
       // boundaries, so this page can repeat messages already loaded. Skip any
@@ -393,6 +452,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
         if (_isDeleted(m) || _isCleared(m)) continue;
         final id = m['id']?.toString();
         if (id != null && !loadedIds.add(id)) continue;
+        if (id != null) _seenIds.add(id);
         older.add(m);
       }
       messages = [...messages, ...older];
@@ -586,6 +646,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
       _outboundSends.remove(tempId);
       _cancelRetry(tempId);
       _deleteRecordings(media);
+      if (_isDisposed) return;
 
       messages = messages.map((m) {
         if (m['id'] == tempId) {
@@ -682,6 +743,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
       _outboundSends.remove(messageId);
       _cancelRetry(messageId);
       _deleteRecordings(options?.media);
+      if (_isDisposed) return;
 
       messages = messages.map((m) {
         if (m['id'] == messageId) {
@@ -817,17 +879,19 @@ class ChatHistoryNotifier extends ChangeNotifier {
     }
   }
 
-  Future<void> saveEdit(String messageId, String newContent) {
+  /// Saves an edit. Completes with false when the request failed, in which
+  /// case the message already shows its previous text again.
+  Future<bool> saveEdit(String messageId, String newContent) {
     final previous = _saveEditChains[messageId] ?? Future<void>.value();
     final task = previous.then((_) => _runSaveEdit(messageId, newContent));
-    _saveEditChains[messageId] = task.catchError((_) {});
+    _saveEditChains[messageId] = task.then<void>((_) {}).catchError((_) {});
     return task;
   }
 
-  Future<void> _runSaveEdit(String messageId, String newContent) async {
+  Future<bool> _runSaveEdit(String messageId, String newContent) async {
     if (newContent.trim().isEmpty) {
       cancelEditing();
-      return;
+      return true;
     }
 
     final original = messages.firstWhere(
@@ -859,11 +923,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
         content: newContent,
         threadId: threadId,
       );
-      // Only clear editing state once the request has finished.
-      if (editingMessageId == messageId) {
-        editingMessageId = null;
-      }
-      if (_isDisposed) return;
+      if (_isDisposed) return true;
       // Shows "(edited)" without waiting for the next refresh.
       messages = messages.map((m) {
         if (m['id'] == messageId && m['content'] == newContent) {
@@ -872,6 +932,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
         return m;
       }).toList();
       notifyListeners();
+      return true;
     } catch (e, st) {
       AppLogger.e(
         'Failed to save edit for message $messageId in channel $channelId',
@@ -879,12 +940,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
         error: e,
         stackTrace: st,
       );
-      // The edit is over either way. Left set, it would stop polling from
-      // ever refreshing this message again.
-      if (editingMessageId == messageId) {
-        editingMessageId = null;
-      }
-      if (_isDisposed) return;
+      if (_isDisposed) return false;
       messages = messages.map((m) {
         if (m['id'] == messageId && m['content'] == newContent) {
           final reverted = Map<String, dynamic>.from(m);
@@ -894,8 +950,12 @@ class ChatHistoryNotifier extends ChangeNotifier {
         return m;
       }).toList();
       notifyListeners();
+      return false;
     } finally {
       _editsInFlight.remove(messageId);
+      // The composer has already left edit mode. Keeping the message marked as
+      // being edited after a failure would make the poll skip it for good.
+      if (editingMessageId == messageId) editingMessageId = null;
     }
   }
 }

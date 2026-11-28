@@ -18,6 +18,7 @@ export 'formatting_help_dialog.dart';
 export 'quick_switcher.dart';
 export 'quick_switcher_shortcut.dart';
 export 'app_zoom_shortcut.dart';
+export 'top_bar_search_box.dart';
 export 'desktop_window_title_listener.dart';
 export 'sidebar_toggle_button.dart';
 export 'message_search_dialog.dart';

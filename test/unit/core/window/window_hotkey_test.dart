@@ -82,13 +82,13 @@ void main() {
   });
 
   group('HotkeyBinding', () {
-    test('uses Cmd+Shift+Z on macOS and Ctrl+Shift+Z elsewhere', () {
+    test('uses Cmd+Alt+Z on macOS and Ctrl+Alt+Z elsewhere', () {
       final mac = HotkeyBinding.defaultFor(TargetPlatform.macOS);
       final linux = HotkeyBinding.defaultFor(TargetPlatform.linux);
 
       expect(mac.key, LogicalKeyboardKey.keyZ);
-      expect(mac.modifiers, {HotKeyModifier.meta, HotKeyModifier.shift});
-      expect(linux.modifiers, {HotKeyModifier.control, HotKeyModifier.shift});
+      expect(mac.modifiers, {HotKeyModifier.meta, HotKeyModifier.alt});
+      expect(linux.modifiers, {HotKeyModifier.control, HotKeyModifier.alt});
     });
 
     test('requires a Cmd, Ctrl or Alt modifier', () {
@@ -151,6 +151,15 @@ void main() {
       );
 
       expect(binding.label, 'Ctrl + Shift + Z');
+    });
+
+    test('names the space bar Space', () {
+      const binding = HotkeyBinding(
+        modifiers: {HotKeyModifier.control, HotKeyModifier.shift},
+        key: LogicalKeyboardKey.space,
+      );
+
+      expect(binding.label, 'Ctrl + Shift + Space');
     });
   });
 
