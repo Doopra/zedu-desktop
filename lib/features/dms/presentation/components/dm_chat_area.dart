@@ -505,7 +505,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
           setState(() => _isDragging = false);
         },
         child: Container(
-          color: colors.onPrimary,
+          color: colors.background,
           child: Stack(
             children: [
               Row(
