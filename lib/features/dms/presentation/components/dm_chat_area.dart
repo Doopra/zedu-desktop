@@ -172,6 +172,14 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
               .clearLocalHistory();
           _showActionNotice('History cleared on this device.');
         }
+      case 'report_user':
+        await reportContent(
+          context,
+          subject: 'Report: ${conversation.displayName}',
+          details:
+              'Reported user: ${conversation.displayName}\n'
+              'User ID: ${conversation.participantId}',
+        );
       case 'delete_conversation':
         final confirmed = await _confirmConversationAction(
           title: 'Delete conversation?',
@@ -1070,19 +1078,20 @@ class _DmChatHeader extends StatelessWidget {
           CircleAvatar(
             radius: 20,
             backgroundColor: colors.primary,
-            backgroundImage: conversation.effectiveAvatarUrl != null
+            foregroundImage: conversation.effectiveAvatarUrl != null
                 ? NetworkImage(conversation.effectiveAvatarUrl!)
                 : null,
-            child: conversation.effectiveAvatarUrl == null
-                ? Text(
-                    participantInitial,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                    ),
-                  )
+            onForegroundImageError: conversation.effectiveAvatarUrl != null
+                ? ignoreAvatarError
                 : null,
+            child: Text(
+              participantInitial,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           if (isOwnSpace)
@@ -1189,6 +1198,7 @@ class _DmChatHeader extends StatelessWidget {
               menuItem('export_transcript', 'Export transcript'),
               const PopupMenuDivider(height: 1),
               menuItem('clear_history', 'Clear history'),
+              menuItem('report_user', 'Report ${conversation.displayName}'),
               menuItem(
                 'delete_conversation',
                 'Delete conversation',
@@ -1440,20 +1450,22 @@ class _MessageBubble extends ConsumerWidget {
             CircleAvatar(
               radius: 15,
               backgroundColor: colors.primary,
-              backgroundImage:
+              foregroundImage:
                   senderAvatarUrl != null && senderAvatarUrl.isNotEmpty
                   ? NetworkImage(senderAvatarUrl)
                   : null,
-              child: senderAvatarUrl == null || senderAvatarUrl.isEmpty
-                  ? Text(
-                      senderInitial,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    )
+              onForegroundImageError:
+                  senderAvatarUrl != null && senderAvatarUrl.isNotEmpty
+                  ? ignoreAvatarError
                   : null,
+              child: Text(
+                senderInitial,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+              ),
             ),
             const SizedBox(width: 12),
           ],
@@ -1526,6 +1538,13 @@ class _MessageBubble extends ConsumerWidget {
                     onDelete: isMe && status == null
                         ? () => _confirmDelete(context, ref, messageId)
                         : null,
+                    onReport: isMe
+                        ? null
+                        : () => reportContent(
+                            context,
+                            subject: 'Report: message from $senderName',
+                            details: 'Message from $senderName:\n"$content"',
+                          ),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -1801,6 +1820,7 @@ class _MessageMenu extends StatefulWidget {
     required this.onCopy,
     required this.onEdit,
     required this.onDelete,
+    this.onReport,
     required this.child,
   });
 
@@ -1816,6 +1836,9 @@ class _MessageMenu extends StatefulWidget {
   /// Null on other people's messages, which can't be edited or deleted.
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+
+  /// Null on your own messages; shown on other people's messages.
+  final VoidCallback? onReport;
   final Widget child;
 
   @override
@@ -1839,6 +1862,7 @@ class _MessageMenuState extends State<_MessageMenu> {
         'pin' => widget.onPin(),
         'edit' => widget.onEdit?.call(),
         'save' => widget.onToggleSave(),
+        'report' => widget.onReport?.call(),
         _ => widget.onDelete?.call(),
       },
       itemBuilder: (_) => [
@@ -1855,6 +1879,8 @@ class _MessageMenuState extends State<_MessageMenu> {
         ),
         if (widget.onDelete != null)
           const PopupMenuItem(value: 'delete', child: Text('Delete message')),
+        if (widget.onReport != null)
+          const PopupMenuItem(value: 'report', child: Text('Report message')),
       ],
     );
 

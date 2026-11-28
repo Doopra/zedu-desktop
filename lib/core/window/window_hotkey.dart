@@ -21,7 +21,9 @@ class HotkeyBinding {
         platform == TargetPlatform.macOS
             ? HotKeyModifier.meta
             : HotKeyModifier.control,
-        HotKeyModifier.shift,
+        // Alt rather than Shift: a system-wide Shift+Z would take Redo, and
+        // Shift+Space a few editor shortcuts, away from every other app.
+        HotKeyModifier.alt,
       },
       key: LogicalKeyboardKey.keyZ,
     );
@@ -45,7 +47,7 @@ class HotkeyBinding {
     if (modifiers.contains(HotKeyModifier.shift)) 'Shift',
     if (modifiers.contains(HotKeyModifier.meta))
       defaultTargetPlatform == TargetPlatform.macOS ? 'Cmd' : 'Win',
-    key.keyLabel,
+    key == LogicalKeyboardKey.space ? 'Space' : key.keyLabel,
   ].join(' + ');
 
   String toJson() => jsonEncode({

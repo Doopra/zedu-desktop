@@ -646,19 +646,32 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                                           final option = options.elementAt(
                                             index,
                                           );
+                                          // The row the arrow keys moved
+                                          // to, which Enter picks.
                                           final isHighlighted =
                                               AutocompleteHighlightedOption.of(
                                                 context,
                                               ) ==
                                               index;
+                                          if (isHighlighted) {
+                                            WidgetsBinding.instance
+                                                .addPostFrameCallback((_) {
+                                                  if (context.mounted) {
+                                                    Scrollable.ensureVisible(
+                                                      context,
+                                                      alignment: 0.5,
+                                                    );
+                                                  }
+                                                });
+                                          }
                                           return Semantics(
                                             selected: isHighlighted,
-                                            child: InkWell(
-                                              onTap: () => onSelected(option),
-                                              child: ColoredBox(
-                                                color: isHighlighted
-                                                    ? colors.primaryBg
-                                                    : Colors.transparent,
+                                            child: Material(
+                                              color: isHighlighted
+                                                  ? colors.primaryBg
+                                                  : Colors.transparent,
+                                              child: InkWell(
+                                                onTap: () => onSelected(option),
                                                 child: Padding(
                                                   padding:
                                                       const EdgeInsets.symmetric(

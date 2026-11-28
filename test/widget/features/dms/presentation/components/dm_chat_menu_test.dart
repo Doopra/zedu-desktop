@@ -131,6 +131,7 @@ void main() {
       'view_links',
       'view_files',
       'export_transcript',
+      'report_user',
       'clear_history',
       'delete_conversation',
     };

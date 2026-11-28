@@ -1,20 +1,50 @@
+import 'dart:math' as math;
+
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 /// The messages of a channel, newest at the bottom. Shows [empty] when the
 /// channel has no messages yet.
-class ChannelMessageList extends ConsumerWidget {
+///
+/// [unreadCount] is how many messages were unread when the channel was opened
+/// (opening it marks it read, so it is remembered here once). A divider marks
+/// where they start, and when there are [manyUnread] or more a "Jump to first
+/// unread" button scrolls to that point.
+class ChannelMessageList extends ConsumerStatefulWidget {
   const ChannelMessageList({
     super.key,
     required this.channelId,
     required this.empty,
+    this.unreadCount = 0,
   });
 
   final String channelId;
   final Widget empty;
+  final int unreadCount;
+
+  /// From this many unread messages on, the jump button is offered.
+  static const manyUnread = 10;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChannelMessageList> createState() => _ChannelMessageListState();
+}
+
+class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
+  late final int _unreadAtOpen = widget.unreadCount;
+  final _firstUnreadKey = GlobalKey();
+  final _scroll = ScrollController();
+  bool _jumped = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  String get channelId => widget.channelId;
+
+  @override
+  Widget build(BuildContext context) {
     final chatHistory = ref.watch(chatHistoryProvider(channelId));
     final pendingMessages = chatHistory.messages
         .where(
@@ -46,7 +76,7 @@ class ChannelMessageList extends ConsumerWidget {
         .when(
           loading: () => pendingMessages.isEmpty
               ? const Center(child: CircularProgressIndicator())
-              : _buildList(context, ref, pendingMessages),
+              : _buildList(context, pendingMessages, 0),
           error: (_, _) => pendingMessages.isEmpty
               ? Center(
                   child: TextButton(
@@ -55,22 +85,74 @@ class ChannelMessageList extends ConsumerWidget {
                     child: const Text("Couldn't load messages. Retry"),
                   ),
                 )
-              : _buildList(context, ref, pendingMessages),
+              : _buildList(context, pendingMessages, 0),
           data: (history) {
             final allMessages = [...pendingMessages, ...history.messages];
             return allMessages.isEmpty
-                ? empty
-                : _buildList(context, ref, allMessages, history: history);
+                ? widget.empty
+                : _buildList(
+                    context,
+                    allMessages,
+                    // Unread messages are the newest of the server's, so they
+                    // sit right after the messages still being sent.
+                    pendingMessages.length,
+                    serverCount: history.messages.length,
+                    history: history,
+                  );
           },
         );
   }
 
+  /// Where the unread run starts in [messages] (newest first), or null when
+  /// there is nothing to mark. When more messages are unread than were loaded,
+  /// the start is not on screen, so the oldest loaded one is used.
+  int? _firstUnreadIndex(int offset, int serverCount) {
+    if (_unreadAtOpen <= 0 || serverCount == 0) return null;
+    final unread = _unreadAtOpen < serverCount ? _unreadAtOpen : serverCount;
+    return offset + unread - 1;
+  }
+
+  /// Scrolls to the first unread message. It may be far from what is built,
+  /// so this steps toward the older messages until it exists, then centres it.
+  Future<void> _jump() async {
+    setState(() => _jumped = true);
+    for (var i = 0; i < 100 && _firstUnreadKey.currentContext == null; i++) {
+      if (!_scroll.hasClients) return;
+      final position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) break;
+      _scroll.jumpTo(
+        math.min(
+          position.pixels + position.viewportDimension,
+          position.maxScrollExtent,
+        ),
+      );
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    final target = _firstUnreadKey.currentContext;
+    if (target != null && target.mounted) {
+      await Scrollable.ensureVisible(
+        target,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
   Widget _buildList(
     BuildContext context,
-    WidgetRef ref,
-    List<ChannelMessage> messages, {
+    List<ChannelMessage> messages,
+    int pendingCount, {
+    int serverCount = 0,
     ChannelHistoryState? history,
   }) {
+    final firstUnread = _firstUnreadIndex(pendingCount, serverCount);
+    final offerJump =
+        firstUnread != null &&
+        !_jumped &&
+        _unreadAtOpen >= ChannelMessageList.manyUnread;
+
     // Read only when a message names its sender, so lists without sender ids
     // never touch the signed-in user.
     String? me;
@@ -88,8 +170,9 @@ class ChannelMessageList extends ConsumerWidget {
     final showFooter =
         history != null && (history.hasMore || history.loadMoreError != null);
 
-    return ListView.builder(
+    final list = ListView.builder(
       reverse: true,
+      controller: _scroll,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
       itemCount: messages.length + (showFooter ? 1 : 0),
       itemBuilder: (context, index) {
@@ -146,20 +229,79 @@ class ChannelMessageList extends ConsumerWidget {
         final time = message.createdAt;
         final isOldest = index == messages.length - 1;
         final olderTime = isOldest ? null : messages[index + 1].createdAt;
-        final startsDay =
+        final dayLabel =
             time != null &&
-            (isOldest ||
-                (olderTime != null && !DateUtils.isSameDay(time, olderTime)));
-        if (!startsDay) return tile;
+                (isOldest ||
+                    (olderTime != null &&
+                        !DateUtils.isSameDay(time, olderTime)))
+            ? channelDayLabel(time)
+            : null;
+        final startsUnread = index == firstUnread;
+        if (dayLabel == null && !startsUnread) return tile;
         return Column(
+          key: startsUnread ? _firstUnreadKey : null,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            ChannelDayDivider(label: channelDayLabel(time)),
+            if (dayLabel != null) ChannelDayDivider(label: dayLabel),
+            if (startsUnread) const _UnreadDivider(),
             tile,
           ],
         );
       },
+    );
+
+    // Always a Stack, so hiding the button never rebuilds the list underneath.
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        list,
+        if (offerJump)
+          Positioned(
+            top: 8,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: FilledButton.tonalIcon(
+                key: const ValueKey('jump-to-first-unread'),
+                onPressed: _jump,
+                icon: const Icon(Icons.arrow_upward, size: 16),
+                label: Text('Jump to first unread · $_unreadAtOpen new'),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The line shown above the first message that was unread when the channel
+/// was opened.
+class _UnreadDivider extends StatelessWidget {
+  const _UnreadDivider();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        children: [
+          Expanded(child: Divider(color: colors.error)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              'New messages',
+              style: TextStyle(
+                color: colors.error,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          Expanded(child: Divider(color: colors.error)),
+        ],
+      ),
     );
   }
 }
@@ -401,10 +543,11 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
           CircleAvatar(
             radius: 16,
             backgroundColor: colors.primary,
-            backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-            child: avatarUrl == null
-                ? Text(initial, style: TextStyle(color: colors.onPrimary))
+            foregroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
+            onForegroundImageError: avatarUrl != null
+                ? ignoreAvatarError
                 : null,
+            child: Text(initial, style: TextStyle(color: colors.onPrimary)),
           ),
           const SizedBox(width: 12),
           Expanded(

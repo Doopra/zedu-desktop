@@ -73,6 +73,18 @@ Future<void> _pumpView(WidgetTester tester, List<OrgMember> members) async {
 final _desktopPointer = TargetPlatformVariant.only(TargetPlatform.macOS);
 
 void main() {
+  // The view reaches the workspace provider, which reads AppConfig.
+  setUp(() {
+    if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
+    locator.registerSingleton<AppConfig>(
+      const AppConfig(apiBaseUrl: 'http://test', usesMockData: false),
+    );
+  });
+
+  tearDown(() {
+    if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
+  });
+
   final testMembers = [
     const OrgMember(id: 'member-1', name: '', email: 'emptyname@zedu.test'),
     const OrgMember(id: 'member-2', name: '   ', email: 'whitespace@zedu.test'),

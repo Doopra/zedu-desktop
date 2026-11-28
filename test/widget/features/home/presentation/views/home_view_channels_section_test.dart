@@ -107,13 +107,13 @@ void main() {
     await pumpHome(tester);
     final sidebar = find.byType(SidebarChannelList);
     expect(sidebar, findsOneWidget);
-    expect(find.text('View all channels'), findsOneWidget);
+    expect(find.text('Add channel'), findsOneWidget);
     expect(find.byIcon(Icons.arrow_drop_down), findsWidgets);
 
     await tester.tap(find.text('Channels'));
     await tester.pumpAndSettle();
     expect(sidebar, findsNothing);
-    expect(find.text('View all channels'), findsNothing);
+    expect(find.text('Add channel'), findsNothing);
     expect(
       find.descendant(
         of: find.ancestor(
@@ -130,7 +130,7 @@ void main() {
     await tester.tap(find.text('Channels'));
     await tester.pumpAndSettle();
     expect(sidebar, findsOneWidget);
-    expect(find.text('View all channels'), findsOneWidget);
+    expect(find.text('Add channel'), findsOneWidget);
     expect(
       find.descendant(
         of: find.ancestor(
