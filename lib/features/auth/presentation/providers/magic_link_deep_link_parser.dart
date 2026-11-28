@@ -1,6 +1,14 @@
 class MagicLinkDeepLinkParser {
   const MagicLinkDeepLinkParser._();
 
+  /// Paths under `/auth` that carry a magic-link token: the web login route
+  /// the backend puts in the email, its short alias, and the verify route.
+  static const _authPaths = {
+    '/login/magic-link',
+    '/magiclink',
+    '/magick-link/verify',
+  };
+
   /// The magic-link token in [uri], or null when [uri] is not a link the app
   /// trusts.
   ///
@@ -20,13 +28,13 @@ class MagicLinkDeepLinkParser {
     final host = uri.host.toLowerCase();
     final path = _normalizePath(uri.path);
 
-    if (scheme == 'zedu' && host == 'auth' && path == '/magick-link/verify') {
+    if (scheme == 'zedu' && host == 'auth' && _authPaths.contains(path)) {
       return true;
     }
 
     if (scheme == 'https' &&
         _isTrustedWebOrigin(uri, host, trustedWebHosts) &&
-        path.endsWith('/auth/magick-link/verify')) {
+        _authPaths.any((authPath) => path.endsWith('/auth$authPath'))) {
       return true;
     }
 
