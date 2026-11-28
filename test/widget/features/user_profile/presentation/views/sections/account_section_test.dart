@@ -190,14 +190,16 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      buildTestMaterialApp(
-        Scaffold(
-          body: SingleChildScrollView(
-            child: AccountSection(
-              account: account.copyWith(email: email),
-              isSaving: false,
-              onSave: (_) {},
-              onDelete: () async {},
+      ProviderScope(
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: AccountSection(
+                account: account.copyWith(email: email),
+                isSaving: false,
+                onSave: (_) {},
+                onDelete: () async {},
+              ),
             ),
           ),
         ),
