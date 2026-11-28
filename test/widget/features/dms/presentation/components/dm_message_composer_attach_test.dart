@@ -69,10 +69,9 @@ Future<void> pumpComposer(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-/// Taps Attach file and lets the composer check the picked files on disk,
-/// which needs real time.
+/// Opens the More actions menu, taps Attach file and lets the composer check
+/// the picked files on disk, which needs real time.
 Future<void> attachFiles(WidgetTester tester) async {
-  // Attach file lives in the More actions tray.
   await tester.tap(find.byTooltip('More actions'));
   await tester.pump();
   await tester.runAsync(() async {
@@ -93,7 +92,17 @@ void main() {
           const MethodChannel('com.llfbandit.record/messages'),
           (call) async => null,
         );
-    tempDir = Directory.systemTemp.createTempSync('zedu_attach_test');
+    // posixStyle drops the drive letter on Windows, so the files must be on
+    // the same drive as the working directory to resolve.
+    final drive = Directory.current.path.substring(0, 2).toLowerCase();
+    final base =
+        Platform.isWindows &&
+            !Directory.systemTemp.path.toLowerCase().startsWith(drive)
+        ? Directory(
+            '${Directory.current.path}${Platform.pathSeparator}.dart_tool',
+          )
+        : Directory.systemTemp;
+    tempDir = base.createTempSync('zedu_attach_test');
     final report = File('${tempDir.path}${Platform.pathSeparator}report.pdf')
       ..writeAsBytesSync([1, 2, 3, 4]);
     final notes = File('${tempDir.path}${Platform.pathSeparator}notes..v2.txt')

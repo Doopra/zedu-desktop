@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zedu/features/later/domain/saved_message.dart';
+import 'package:zedu/features/later/domain/later_message.dart';
 
 void main() {
   test('uses thread identity for saved top-level messages', () {

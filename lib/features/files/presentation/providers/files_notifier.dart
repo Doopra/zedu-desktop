@@ -79,6 +79,18 @@ class FilesNotifier extends Notifier<FilesState> {
     state = _with(search: search, page: 1);
   }
 
+  /// Clears the name search, file type and date-modified filters in one
+  /// refresh, keeping the folder, list, tab and sort (Ziki #3445).
+  void resetFilters() {
+    if (!state.hasFilters) return;
+    state = _with(
+      category: () => null,
+      dateModified: () => null,
+      search: '',
+      page: 1,
+    );
+  }
+
   void setSort(FilesSort sort) {
     if (sort == state.sort) return;
     // Reversing the order moves the oldest files to the other end of the
@@ -116,7 +128,9 @@ class FilesListNotifier extends AsyncNotifier<FilesPage> {
     final query = ref.watch(filesProvider.select((s) => s.query));
     final repository = ref.read(filesRepositoryProvider);
 
-    if (query.sort == FilesSort.newestFirst) {
+    // Only oldest-first reads the pages backwards; name order sorts each
+    // page as the server sends it (Ziki #3449).
+    if (query.sort != FilesSort.oldestFirst) {
       _seedQuery = null;
       _serverPages = null;
       return _fetch(repository, query);

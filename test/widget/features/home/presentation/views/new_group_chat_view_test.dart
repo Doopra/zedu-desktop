@@ -48,7 +48,7 @@ Future<void> _pumpView(WidgetTester tester, List<TeamMember> members) async {
         userProfileNotifierProvider.overrideWith(
           () => _FakeUserProfileNotifier(members),
         ),
-        // The view reads the signed-in user to leave them out.
+        // The view filters the signed-in user out of its suggestions.
         authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
       ],
       child: buildTestMaterialApp(const Scaffold(body: NewGroupChatView())),

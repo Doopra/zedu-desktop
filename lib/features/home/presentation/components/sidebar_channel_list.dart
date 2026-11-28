@@ -49,6 +49,8 @@ class _SidebarChannelListState extends ConsumerState<SidebarChannelList> {
       onTap: () => ref
           .read(activeChatProvider.notifier)
           .selectChannel(channel.name, channelId: channel.id),
+      onSecondaryTap: (position) =>
+          showChannelRowMenu(context, ref, channel, position),
     );
 
     return ConstrainedBox(
@@ -144,11 +146,15 @@ class _SidebarChannelItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// Called with the global position of a right-click on the row.
+  final ValueChanged<Offset> onSecondaryTap;
+
   const _SidebarChannelItem({
     required this.label,
     required this.isPrivate,
     required this.selected,
     required this.onTap,
+    required this.onSecondaryTap,
   });
 
   @override
@@ -173,6 +179,7 @@ class _SidebarChannelItem extends StatelessWidget {
           borderRadius: borderRadius,
           hoverColor: colors.onPrimary.withValues(alpha: 0.06),
           onTap: onTap,
+          onSecondaryTapUp: (details) => onSecondaryTap(details.globalPosition),
           child: Stack(
             children: [
               if (selected)

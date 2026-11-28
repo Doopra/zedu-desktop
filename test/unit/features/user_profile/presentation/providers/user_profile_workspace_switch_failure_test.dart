@@ -23,10 +23,7 @@ void main() {
     final storage = _MockStorage();
     locator.registerSingleton<SecureStorageService>(storage);
     locator.registerSingleton<AppConfig>(
-      const AppConfig(
-        apiBaseUrl: 'https://api.example.com',
-        usesMockData: false,
-      ),
+      const AppConfig(apiBaseUrl: 'https://api.test', usesMockData: false),
     );
     when(() => storage.readData(any())).thenAnswer((_) async => null);
     Future<Result<T>> failed<T>() async =>

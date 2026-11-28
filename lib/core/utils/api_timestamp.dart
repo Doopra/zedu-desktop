@@ -38,18 +38,16 @@ DateTime parseApiTimestamp(Object? value, {String field = 'timestamp'}) {
   throw FormatException('Unrecognised $field: $raw');
 }
 
-/// [parseApiTimestamp] for model fields that must not fail a whole payload,
-/// such as the sign-in response: a missing or unreadable value becomes epoch 0
-/// instead of throwing, and epoch seconds come back in local time, as the auth
-/// models have always read them.
-DateTime parseApiTimestampOrEpoch(Object? value, {String field = 'timestamp'}) {
+/// Like [parseApiTimestamp], but returns the Unix epoch (UTC) instead of
+/// throwing when [value] is missing or not a recognisable timestamp.
+///
+/// Use it for timestamps that are informational only, so a single bad field
+/// in a payload (for example a sign-in response) does not fail the whole parse.
+DateTime parseApiTimestampOrEpoch(Object? value) {
   try {
-    final parsed = parseApiTimestamp(value, field: field);
-    final isEpoch =
-        value is num || int.tryParse(value.toString().trim()) != null;
-    return isEpoch ? parsed.toLocal() : parsed;
+    return parseApiTimestamp(value);
   } on FormatException {
-    return DateTime.fromMillisecondsSinceEpoch(0);
+    return DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
   }
 }
 

@@ -197,10 +197,12 @@ class _FakeFilesRepository extends Fake implements FilesRepository {
   }
 
   Result<void> renameResult = const Success(null);
+  Object? renameException;
 
   @override
   Future<Result<void>> renameFile(String fileId, String name) async {
     renames.add((fileId, name));
+    if (renameException != null) throw renameException!;
     return renameResult;
   }
 
@@ -398,6 +400,31 @@ void main() {
     expect(find.text('2 KB'), findsOneWidget);
   });
 
+  testWidgets('Name (A–Z) in the sort menu lists files by name (Ziki #3449)', (
+    tester,
+  ) async {
+    final repository = _FakeFilesRepository()
+      ..moreFiles = [
+        WorkspaceFile(id: 'f-2', name: 'agenda.pdf', updatedAt: DateTime(2026)),
+        WorkspaceFile(id: 'f-3', name: 'Zoo.txt', updatedAt: DateTime(2026, 2)),
+      ];
+    await _pump(tester, repository);
+    await tester.tap(find.text('Files').last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Newest to oldest'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Name (A–Z)').last);
+    await tester.pumpAndSettle();
+
+    final top = {
+      for (final name in ['agenda.pdf', 'logo.png', 'Zoo.txt'])
+        name: tester.getTopLeft(find.text(name)).dy,
+    };
+    expect(top['agenda.pdf']!, lessThan(top['logo.png']!));
+    expect(top['logo.png']!, lessThan(top['Zoo.txt']!));
+  });
+
   testWidgets('a sidebar list loads that list', (tester) async {
     final repository = _FakeFilesRepository();
     await _pump(tester, repository);
@@ -408,6 +435,69 @@ void main() {
     expect(repository.folderRequests.last, (FilesScope.trash, null));
     // The title follows the list.
     expect(find.text('Deleted files'), findsNWidgets(2));
+  });
+
+  group('Reset filters (Ziki #3445)', () {
+    Finder resetButton() => find.byKey(const Key('files-reset-filters'));
+
+    testWidgets('is hidden until a filter is set', (tester) async {
+      await _pump(tester, _FakeFilesRepository());
+      // The filters only show on the Files tab.
+      await tester.tap(find.text('Files').last);
+      await tester.pumpAndSettle();
+
+      expect(resetButton(), findsNothing);
+
+      await tester.tap(find.text('File Type'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Images').last);
+      await tester.pumpAndSettle();
+
+      expect(resetButton(), findsOneWidget);
+    });
+
+    testWidgets('clears search, type and date and reloads the list', (
+      tester,
+    ) async {
+      final repository = _FakeFilesRepository();
+      await _pump(tester, repository);
+      await tester.tap(find.text('Files').last);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField).first, 'logo');
+      await tester.pump(const Duration(milliseconds: 450));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('File Type'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Images').last);
+      await tester.pumpAndSettle();
+      // The first match is the toolbar dropdown; the table also has a
+      // Date Modified column.
+      await tester.tap(find.text('Date Modified').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Today').last);
+      await tester.pumpAndSettle();
+      expect(repository.queries.last.search, 'logo');
+      expect(repository.queries.last.category, FileCategory.images);
+      expect(repository.queries.last.dateModified, DateModifiedFilter.today);
+
+      await tester.tap(resetButton());
+      await tester.pumpAndSettle();
+
+      final query = repository.queries.last;
+      expect(query.search, '');
+      expect(query.category, isNull);
+      expect(query.dateModified, isNull);
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        '',
+      );
+      expect(find.text('File Type'), findsOneWidget);
+      expect(find.text('Today'), findsNothing);
+      expect(resetButton(), findsNothing);
+      // Still on the Files tab.
+      expect(find.text('logo.png'), findsOneWidget);
+    });
   });
 
   testWidgets('opening a folder shows its files and a way back', (
@@ -842,6 +932,32 @@ void main() {
     );
     expect(find.text('logo.png'), findsOneWidget);
   });
+
+  testWidgets(
+    'an unhandled exception during rename displays error message and re-enables submit button',
+    (tester) async {
+      final repository = _FakeFilesRepository()
+        ..renameException = Exception('Network connection reset');
+      await _pump(tester, repository);
+      await openFilesTab(tester);
+
+      await chooseInMenu(tester, 'Rename');
+      expect(find.text('Rename file'), findsOneWidget);
+      await tester.enterText(renameField(), 'brand.png');
+      await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Rename file'), findsOneWidget);
+      expect(
+        find.text('Failed to rename file. Please check your connection.'),
+        findsOneWidget,
+      );
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'Rename'),
+      );
+      expect(button.onPressed, isNotNull);
+    },
+  );
 
   testWidgets('deleted files cannot be renamed', (tester) async {
     await _pump(tester, _FakeFilesRepository());

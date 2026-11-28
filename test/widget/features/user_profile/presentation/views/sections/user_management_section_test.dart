@@ -344,76 +344,183 @@ void main() {
   });
 
   group('UserManagementSection pagination page-jump (Ziki #240)', () {
-    testWidgets('renders page jump input and navigates directly to requested page', (
+    testWidgets(
+      'renders page jump input and navigates directly to requested page',
+      (tester) async {
+        final members = List.generate(
+          25,
+          (i) => TeamMember(
+            id: '$i',
+            email: 'member$i@example.com',
+            name: 'Member $i',
+            role: 'User',
+            dateJoined: 'Oct 1, 2026',
+            status: TeamMemberStatus.active,
+          ),
+        );
+
+        // The footer shows the page number and " of N" as separate texts.
+        String? currentPage() => tester
+            .widget<Text>(find.byKey(const Key('user_management_page_number')))
+            .data;
+
+        await tester.pumpWidget(buildUnderTest(members));
+        await tester.pumpAndSettle();
+
+        // Initial state on page 1 of 3
+        expect(find.text('1'), findsWidgets);
+        expect(find.text(' of 3'), findsOneWidget);
+        expect(
+          find.byKey(const Key('user_management_page_jump_input')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('user_management_page_jump_button')),
+          findsOneWidget,
+        );
+        expect(find.text('member0@example.com'), findsOneWidget);
+        expect(find.text('member9@example.com'), findsOneWidget);
+        expect(find.text('member10@example.com'), findsNothing);
+
+        // Jump to page 3 via Go button
+        final jumpInput = find.byKey(
+          const Key('user_management_page_jump_input'),
+        );
+        // The footer sits below the fold of the 800x600 test window.
+        await tester.ensureVisible(jumpInput);
+        await tester.enterText(jumpInput, '3');
+        await tester.tap(
+          find.byKey(const Key('user_management_page_jump_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(currentPage(), '3');
+        expect(find.text(' of 3'), findsOneWidget);
+        expect(find.text('member20@example.com'), findsOneWidget);
+        expect(find.text('member0@example.com'), findsNothing);
+
+        // Jump to page 2 via Enter key
+        await tester.enterText(jumpInput, '2');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pumpAndSettle();
+
+        expect(currentPage(), '2');
+        expect(find.text(' of 3'), findsOneWidget);
+        expect(find.text('member10@example.com'), findsOneWidget);
+
+        // Out of bounds input clamps to valid range
+        await tester.enterText(jumpInput, '99');
+        await tester.tap(
+          find.byKey(const Key('user_management_page_jump_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(currentPage(), '3');
+        expect(find.text(' of 3'), findsOneWidget);
+        expect(find.text('member20@example.com'), findsOneWidget);
+      },
+    );
+  });
+  group('UserManagementSection table layout and overflow (#204)', () {
+    testWidgets('renders long email, long role, and long date without overflow', (
       tester,
     ) async {
-      final members = List.generate(
-        25,
-        (i) => TeamMember(
-          id: '$i',
-          email: 'member$i@example.com',
-          name: 'Member $i',
-          role: 'User',
-          dateJoined: 'Oct 1, 2026',
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final members = [
+        const TeamMember(
+          id: 'long-member-1',
+          email:
+              'verylongemailaddressthatcouldcauseoverflow@organizationdomain.com',
+          role: '019fcd17-4b53-72d3-bac3-4586dc029b5a',
+          dateJoined: 'November 28, 2026, 11:59 PM',
           status: TeamMemberStatus.active,
         ),
-      );
+      ];
 
       await tester.pumpWidget(buildUnderTest(members));
       await tester.pumpAndSettle();
 
-      // Initial state on page 1 of 3
-      expect(find.text('1'), findsWidgets);
-      expect(find.text(' of 3'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       expect(
-        find.byKey(const Key('user_management_page_jump_input')),
+        find.text(
+          'verylongemailaddressthatcouldcauseoverflow@organizationdomain.com',
+        ),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const Key('user_management_page_jump_button')),
-        findsOneWidget,
-      );
-      expect(find.text('member0@example.com'), findsOneWidget);
-      expect(find.text('member9@example.com'), findsOneWidget);
-      expect(find.text('member10@example.com'), findsNothing);
-
-      // Jump to page 3 via Go button
-      final jumpInput = find.byKey(
-        const Key('user_management_page_jump_input'),
-      );
-      await tester.enterText(jumpInput, '3');
-      final jumpButton = find.byKey(
-        const Key('user_management_page_jump_button'),
-      );
-      await tester.ensureVisible(jumpButton);
-      await tester.pumpAndSettle();
-      await tester.tap(jumpButton);
-      await tester.pumpAndSettle();
-
-      // The page number and ' of 3' are separate texts; the rows show the page.
-      expect(find.text(' of 3'), findsOneWidget);
-      expect(find.text('member20@example.com'), findsOneWidget);
-      expect(find.text('member0@example.com'), findsNothing);
-
-      // Jump to page 2 via Enter key
-      await tester.enterText(jumpInput, '2');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
-      await tester.pumpAndSettle();
-
-      // The page number and ' of 3' are separate texts; the rows show the page.
-      expect(find.text(' of 3'), findsOneWidget);
-      expect(find.text('member10@example.com'), findsOneWidget);
-
-      // Out of bounds input clamps to valid range
-      await tester.enterText(jumpInput, '99');
-      await tester.ensureVisible(jumpButton);
-      await tester.pumpAndSettle();
-      await tester.tap(jumpButton);
-      await tester.pumpAndSettle();
-
-      // The page number and ' of 3' are separate texts; the rows show the page.
-      expect(find.text(' of 3'), findsOneWidget);
-      expect(find.text('member20@example.com'), findsOneWidget);
+      expect(find.text('019fcd17-4b53-72d3-bac3-4586dc029b5a'), findsOneWidget);
+      expect(find.text('November 28, 2026, 11:59 PM'), findsOneWidget);
     });
+
+    testWidgets('renders without overflow on narrow window dimensions', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(600, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(buildUnderTest(createMembers(5)));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('member0@example.com'), findsOneWidget);
+    });
+
+    testWidgets(
+      'search and filter toolbar stacks responsively at reduced window widths without overflow',
+      (tester) async {
+        // Window width where fixed-width 300px + dropdown previously threw 35px overflow
+        tester.view.physicalSize = const Size(440, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(buildUnderTest(createMembers(3)));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(find.text('All Roles'), findsOneWidget);
+
+        // Verify search input still functions when stacked
+        await tester.enterText(find.byType(TextField), 'member1');
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('member1@example.com'), findsOneWidget);
+        expect(find.text('member0@example.com'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'table columns and action buttons remain accessible via horizontal scroll at reduced widths',
+      (tester) async {
+        tester.view.physicalSize = const Size(500, 700);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(buildUnderTest(createMembers(2)));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+
+        // Check horizontal scrollbar is present
+        expect(find.byType(Scrollbar), findsOneWidget);
+
+        // Scroll horizontally to ensure the rightmost Actions column is fully reached
+        final scrollableFinder = find.byType(SingleChildScrollView).last;
+        await tester.drag(scrollableFinder, const Offset(-300, 0));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.byIcon(Icons.edit_outlined), findsWidgets);
+        expect(find.byIcon(Icons.delete_outline), findsWidgets);
+      },
+    );
   });
 }

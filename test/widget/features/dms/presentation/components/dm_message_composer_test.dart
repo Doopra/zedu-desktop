@@ -720,7 +720,6 @@ void main() {
         AppPalette.light.textHint.withValues(alpha: 0.55),
       );
 
-      // Voice message lives in the More actions tray.
       await tester.tap(find.byTooltip('More actions'));
       await tester.pump();
       await tester.tap(find.byTooltip('Voice message'));

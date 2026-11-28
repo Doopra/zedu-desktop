@@ -79,6 +79,50 @@ void main() {
       expect(find.byType(Image), findsNothing);
     });
   }
+
+  testWidgets('copy button copies file name to clipboard and shows toast', (
+    tester,
+  ) async {
+    const file = WorkspaceFile(
+      id: 'copy-test',
+      name: 'quarterly_results.xlsx',
+      fileType: 'xlsx',
+    );
+    await showFile(tester, file);
+    await tester.pumpAndSettle();
+
+    expect(find.text('quarterly_results.xlsx'), findsOneWidget);
+    final copyBtn = find.byTooltip('Copy file name');
+    expect(copyBtn, findsOneWidget);
+
+    // The test binding has no clipboard, so Clipboard.setData would never
+    // complete. Answer the platform channel with an in-memory clipboard.
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        } else if (call.method == 'Clipboard.getData') {
+          return <String, Object?>{'text': copied ?? ''};
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+
+    await tester.tap(copyBtn);
+    await tester.pumpAndSettle();
+
+    final data = await Clipboard.getData(Clipboard.kTextPlain);
+    expect(data?.text, 'quarterly_results.xlsx');
+    expect(find.text('File name copied'), findsOneWidget);
+  });
 }
 
 final _svgBytes = utf8.encode(

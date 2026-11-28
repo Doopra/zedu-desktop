@@ -15,8 +15,8 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
   bool _isLoading = false;
   String? _errorMessage;
 
-  /// True once the user has picked or removed someone. Until then the member
-  /// hint is plain guidance, not an error.
+  /// Set once the person changes the selection, so the helper stays neutral
+  /// until then and only turns red for an incomplete selection afterwards.
   bool _touched = false;
 
   // Filtered members list
