@@ -19,6 +19,26 @@ class _FakeUserProfileNotifier extends UserProfileNotifier {
       UserProfileState(isLoading: false, teamMembers: _members);
 }
 
+/// Serves the workspace's members to the page's member search.
+class _FakePeopleRepository implements PeopleRepository {
+  _FakePeopleRepository(this._members);
+  final List<TeamMember> _members;
+
+  @override
+  Future<Result<MembersPage>> fetchMembers({
+    required String orgId,
+    int page = 1,
+    String search = '',
+  }) async => Success(
+    MembersPage(
+      members: [
+        for (final m in _members)
+          OrgMember(id: m.id, email: m.email, name: m.name ?? ''),
+      ],
+    ),
+  );
+}
+
 TeamMember _member(String id, String name) => TeamMember(
   id: id,
   email: '${name.toLowerCase()}@zedu.chat',
@@ -47,6 +67,10 @@ void main() {
           () => _FakeUserProfileNotifier([alice, bob]),
         ),
         authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+        // The page searches the workspace's members itself.
+        peopleRepositoryProvider.overrideWithValue(
+          _FakePeopleRepository([alice, bob]),
+        ),
         currentOrgIdProvider.overrideWithValue('org-1'),
         dmRepositoryProvider.overrideWithValue(dms),
       ],
