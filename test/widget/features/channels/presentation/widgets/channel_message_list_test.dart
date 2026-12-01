@@ -704,6 +704,31 @@ void main() {
       ).thenAnswer((_) async => const Success(null));
     });
 
+    testWidgets('a received message offers forwarding and no edit actions', (
+      tester,
+    ) async {
+      await pumpList(
+        tester,
+        const Success([
+          ChannelMessage(
+            id: 'received-id',
+            senderName: 'Ada',
+            text: 'A message to forward',
+            media: [
+              {'file_name': 'notes.pdf', 'url': 'https://files.test/notes.pdf'},
+            ],
+          ),
+        ]),
+      );
+
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      expect(find.text('Forward message'), findsOneWidget);
+      expect(find.text('Forward notes.pdf'), findsOneWidget);
+      expect(find.text('Edit message'), findsNothing);
+      expect(find.text('Delete message'), findsNothing);
+    });
+
     testWidgets('only your own messages get the actions menu', (tester) async {
       await pumpList(tester, const Success([mine, theirs]));
 

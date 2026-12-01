@@ -18,6 +18,7 @@ export 'presentation/providers/channel_history_provider.dart';
 export 'presentation/widgets/archived_channel_list.dart';
 export 'presentation/widgets/channel_export_dialog.dart';
 export 'presentation/widgets/channel_message_list.dart';
+export 'presentation/widgets/forward_content_dialog.dart';
 export 'presentation/widgets/channel_notification_dialog.dart';
 export 'presentation/widgets/channel_row_actions.dart';
 export 'presentation/widgets/channel_system_notice.dart';

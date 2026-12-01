@@ -34,6 +34,7 @@ class ChannelMessage {
   final DateTime? createdAt;
   final String? status;
   final List<dynamic> media;
+  final List<dynamic> mentions;
 
   /// The message's thread id, which the edit and delete routes take.
   final String? threadId;
@@ -59,6 +60,7 @@ class ChannelMessage {
     this.status,
 
     this.media = const [],
+    this.mentions = const [],
     this.threadId,
     this.userId,
     this.reactions = const [],
@@ -159,6 +161,7 @@ class ChannelMessage {
       )?.toLocal(),
       status: json['status']?.toString(),
       media: mediaFrom(json['media'] ?? json['files'] ?? json['attachments']),
+      mentions: mediaFrom(json['mentions']),
       threadId: nonEmpty(json['thread_id']) ?? nonEmpty(json['id']),
       userId: nonEmpty(json['user_id']),
       reactions: [
