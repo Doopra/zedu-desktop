@@ -92,6 +92,20 @@ class NotificationService {
     );
   }
 
+  /// Reads the sender id from [message] (`user_id`, then `userId`).
+  ///
+  /// Returns `null` when neither key holds a non-blank value, so callers
+  /// never treat a missing author as the literal string "null".
+  static String? senderIdOf(Map<String, dynamic> message) {
+    for (final key in const ['user_id', 'userId']) {
+      final value = message[key];
+      if (value == null) continue;
+      final id = value.toString().trim();
+      if (id.isNotEmpty) return id;
+    }
+    return null;
+  }
+
   /// Handles an incoming message and shows a desktop notification.
   ///
   /// When [forceShow] is `true` the focus-check and per-sender throttle are
@@ -106,7 +120,10 @@ class NotificationService {
     final authState = _ref.read(authNotifierProvider);
     final currentUserId = authState.user?.id ?? '';
 
-    final senderId = (message['user_id'] ?? message['userId']).toString();
+    final rawSenderId = senderIdOf(message);
+    // System, event and other id-less entries are not a DM from anyone.
+    if (rawSenderId == null && !forceShow) return;
+    final senderId = rawSenderId ?? '';
 
     // Never notify about our own messages (unless forced for testing).
     if (!forceShow && (senderId == currentUserId || senderId == 'me')) return;
