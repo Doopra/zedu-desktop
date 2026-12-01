@@ -311,8 +311,40 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                 icon: Icons.settings_outlined,
                 label: 'Preferences…',
                 onTap: () {
+                  final notifier = ref.read(
+                    userProfileNotifierProvider.notifier,
+                  );
                   Navigator.pop(context);
+                  notifier.selectSection(UserProfileSection.appearance);
                   if (context.mounted) context.go(AppRouter.profile);
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.manage_accounts_outlined,
+                label: 'Account settings',
+                onTap: () {
+                  final notifier = ref.read(
+                    userProfileNotifierProvider.notifier,
+                  );
+                  Navigator.pop(context);
+                  notifier.selectSection(UserProfileSection.account);
+                  if (context.mounted) context.go(AppRouter.profile);
+                },
+              ),
+              const SizedBox(height: 8),
+              Divider(height: 0, color: colors.divider),
+              const SizedBox(height: 8),
+
+              // ── Invite, credits and help ───────────────────────────────────
+              _MenuItemButton(
+                icon: Icons.person_add_alt_1_outlined,
+                label: 'Invite your cohort',
+                onTap: () {
+                  Navigator.pop(context);
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => const InviteTeammatesModal(),
+                  );
                 },
               ),
               _MenuItemButton(
@@ -322,6 +354,31 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                 onTap: () {
                   Navigator.pop(context);
                   if (context.mounted) context.go(AppRouter.buyCredits);
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.keyboard_outlined,
+                label: 'Keyboard shortcuts',
+                onTap: () {
+                  Navigator.pop(context);
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => const KeyboardShortcutsDialog(),
+                  );
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.flag_outlined,
+                label: 'Report a problem',
+                onTap: () async {
+                  Navigator.pop(context);
+                  if (context.mounted) {
+                    await reportContent(
+                      context,
+                      subject: 'Report a problem in Zedu',
+                      details: 'Describe the person, message or problem:',
+                    );
+                  }
                 },
               ),
               const SizedBox(height: 8),
