@@ -617,23 +617,16 @@ class HomeChatArea extends ConsumerWidget {
           ),
           _HeaderAction(icon: Icons.headphones_outlined, label: 'Start Buzz'),
           const SizedBox(width: 12),
-          // The same count the channel directory shows, so the two agree.
           if (channel != null)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.person_outline,
-                  size: 18,
-                  color: colors.textSecondary,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  channel.membersCount.countLabel('member'),
-                  key: const ValueKey('channel_header_member_count'),
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
-                ),
-              ],
+            TextButton.icon(
+              onPressed: channel.hasAccess
+                  ? () => _showChannelMembers(context, channel)
+                  : null,
+              icon: const Icon(Icons.person_outline, size: 18),
+              label: Text(
+                channel.membersCount.countLabel('member'),
+                key: const ValueKey('channel_header_member_count'),
+              ),
             )
           else
             Icon(Icons.person_outline, size: 20, color: colors.textHint),
@@ -643,6 +636,70 @@ class HomeChatArea extends ConsumerWidget {
           else
             _ChannelHeaderMenu(channel: channel),
         ],
+      ),
+    );
+  }
+
+  void _showChannelMembers(BuildContext context, Channel channel) {
+    final container = ProviderScope.containerOf(context);
+    final workspaceId = container.read(currentOrgIdProvider);
+    showDialog<void>(
+      context: context,
+      builder: (context) => Consumer(
+        builder: (context, ref, _) {
+          final inWorkspace = ref.watch(currentOrgIdProvider) == workspaceId;
+          final members = inWorkspace
+              ? ref.watch(channelMembersProvider(channel.id))
+              : null;
+          return AlertDialog(
+            title: Text('Members of #${channel.name}'),
+            content: SizedBox(
+              width: 360,
+              height: 300,
+              child: members == null
+                  ? const Center(child: Text('The workspace has changed.'))
+                  : members.when(
+                      loading: () =>
+                          const Center(child: CircularProgressIndicator()),
+                      error: (_, _) => Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text('Could not load channel members.'),
+                          TextButton(
+                            onPressed: () => ref.invalidate(
+                              channelMembersProvider(channel.id),
+                            ),
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                      data: (items) => items.isEmpty
+                          ? const Center(child: Text('No members to display.'))
+                          : ListView.builder(
+                              itemCount: items.length,
+                              itemBuilder: (context, index) {
+                                final member = items[index];
+                                return ListTile(
+                                  title: Text(
+                                    member.username.isNotEmpty
+                                        ? member.username
+                                        : member.email.isNotEmpty
+                                        ? member.email
+                                        : 'Unknown member',
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Close'),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

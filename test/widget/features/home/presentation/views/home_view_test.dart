@@ -257,6 +257,15 @@ void main() {
       );
       expect(find.text('12 members'), findsOneWidget);
 
+      await tester.tap(
+        find.byKey(const ValueKey('channel_header_member_count')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Members of #general'), findsOneWidget);
+      expect(find.text('ada'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('random'));
       await tester.pumpAndSettle();
 
