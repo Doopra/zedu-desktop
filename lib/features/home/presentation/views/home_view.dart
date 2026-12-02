@@ -9,6 +9,10 @@ class HomeView extends ConsumerStatefulWidget {
 }
 
 class _HomeViewState extends ConsumerState<HomeView> {
+  /// Office stays loaded once opened, so going back to it is instant and
+  /// keeps the person where they were in the building.
+  bool _officeOpened = false;
+
   @override
   void initState() {
     super.initState();
@@ -32,6 +36,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final colors = context.colors;
     final showProfile = ref.watch(personalProfilePanelProvider);
     final sidebarVisible = ref.watch(sidebarVisibilityProvider);
+    final sidebarType = ref.watch(homeSidebarProvider);
+    final showOffice = sidebarType == HomeSidebarType.office;
+    if (showOffice) _officeOpened = true;
 
     return CallbackShortcuts(
       bindings: {
@@ -54,30 +61,71 @@ class _HomeViewState extends ConsumerState<HomeView> {
               Expanded(
                 child: Row(
                   children: [
-                    AppSidebarRail(activeType: ref.watch(homeSidebarProvider)),
-                    // Buzz is a full-width page, as on the web. The sidebar
-                    // stays mounted so it keeps the width the user dragged it to.
-                    Visibility(
-                      visible:
-                          ref.watch(homeSidebarProvider) !=
-                          HomeSidebarType.buzz,
-                      maintainState: true,
-                      child: sidebarVisible
-                          ? const ResizableSidebar(
-                              child: _MainSidebarSwitcher(),
-                            )
-                          : const SizedBox(width: 0),
-                    ),
+                    AppSidebarRail(activeType: sidebarType),
                     Expanded(
                       child: Stack(
                         children: [
-                          const Positioned.fill(child: _ChatAreaSwitcher()),
-                          if (showProfile)
-                            const Positioned(
-                              right: 0,
-                              top: 0,
-                              bottom: 0,
-                              child: PersonalProfilePanel(),
+                          // Office covers the rest of the window; the usual
+                          // layout stays mounted under it and keeps its state.
+                          Offstage(
+                            offstage: showOffice,
+                            child: Row(
+                              children: [
+                                // Buzz is a full-width page, as on the web.
+                                // The sidebar stays mounted so it keeps the
+                                // width the user dragged it to.
+                                Visibility(
+                                  visible: sidebarType != HomeSidebarType.buzz,
+                                  maintainState: true,
+                                  child: sidebarVisible
+                                      ? ResizableSidebar(
+                                          // Read, not watched: the sidebar
+                                          // owns its width while mounted and
+                                          // reports each drag back, so a
+                                          // remount (after Settings, say)
+                                          // restores it.
+                                          initialWidth:
+                                              ref.read(sidebarWidthProvider) ??
+                                              ResizableSidebar
+                                                  .defaultInitialWidth,
+                                          onWidthChanged: ref
+                                              .read(
+                                                sidebarWidthProvider.notifier,
+                                              )
+                                              .setWidth,
+                                          child: const _MainSidebarSwitcher(),
+                                        )
+                                      : const SizedBox(width: 0),
+                                ),
+                                Expanded(
+                                  child: Stack(
+                                    children: [
+                                      const Positioned.fill(
+                                        child: _ChatAreaSwitcher(),
+                                      ),
+                                      if (showProfile)
+                                        const Positioned(
+                                          right: 0,
+                                          top: 0,
+                                          bottom: 0,
+                                          child: PersonalProfilePanel(),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_officeOpened)
+                            Offstage(
+                              offstage: !showOffice,
+                              child: OfficeView(
+                                // A new workspace signs Office in afresh.
+                                key: ValueKey(ref.watch(creditsOrgIdProvider)),
+                                onExit: () => ref
+                                    .read(homeSidebarProvider.notifier)
+                                    .setType(HomeSidebarType.home),
+                              ),
                             ),
                         ],
                       ),
@@ -240,11 +288,18 @@ class _ChatAreaSwitcher extends ConsumerWidget {
   }
 }
 
-class _MainSidebar extends ConsumerWidget {
+class _MainSidebar extends ConsumerStatefulWidget {
   const _MainSidebar();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MainSidebar> createState() => _MainSidebarState();
+}
+
+class _MainSidebarState extends ConsumerState<_MainSidebar> {
+  bool _channelsExpanded = true;
+
+  @override
+  Widget build(BuildContext context) {
     final colors = context.colors;
 
     return Container(
@@ -259,75 +314,46 @@ class _MainSidebar extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.arrow_drop_down,
-                          color: colors.onPrimary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Channels',
-                          style: TextStyle(
-                            color: colors.onPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SidebarChannelList(),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: Material(
-                      color: colors.onPrimary.withValues(alpha: 0.12),
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(
-                          color: colors.onPrimary.withValues(alpha: 0.45),
-                        ),
-                        borderRadius: BorderRadius.circular(6),
+                  // Tapping the heading collapses or expands the section.
+                  Semantics(
+                    button: true,
+                    expanded: _channelsExpanded,
+                    child: InkWell(
+                      onTap: () => setState(
+                        () => _channelsExpanded = !_channelsExpanded,
                       ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        hoverColor: colors.onPrimary.withValues(alpha: 0.2),
-                        onTap: () => ref
-                            .read(activeChatProvider.notifier)
-                            .selectChannelDirectory(),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'View all channels',
-                                  style: TextStyle(
-                                    color: colors.onPrimary,
-                                    fontSize: 13,
-                                  ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 8, 8),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _channelsExpanded
+                                  ? Icons.arrow_drop_down
+                                  : Icons.arrow_right,
+                              color: colors.onPrimary,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Channels',
+                                style: TextStyle(
+                                  color: colors.onPrimary,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
                                 ),
                               ),
-                              Icon(
-                                Icons.chevron_right,
-                                color: colors.onPrimary,
-                                size: 16,
-                              ),
-                            ],
-                          ),
+                            ),
+                            const _ChannelsMenu(),
+                          ],
                         ),
                       ),
                     ),
                   ),
-                  const _AddChannelButton(),
+                  if (_channelsExpanded) ...[
+                    const SidebarChannelList(),
+                    const _AddChannelButton(),
+                  ],
                   const SidebarDmSection(),
                   const SizedBox(height: 20),
                   Padding(
@@ -357,6 +383,49 @@ class _MainSidebar extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+enum _ChannelsMenuAction { create, browse }
+
+class _ChannelsMenu extends ConsumerWidget {
+  const _ChannelsMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
+
+    return PopupMenuButton<_ChannelsMenuAction>(
+      tooltip: 'Channel actions',
+      iconSize: 18,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 180),
+      icon: Icon(
+        Icons.more_horiz,
+        color: colors.onPrimary.withValues(alpha: 0.7),
+      ),
+      onSelected: (action) {
+        switch (action) {
+          case _ChannelsMenuAction.create:
+            showDialog<void>(
+              context: context,
+              builder: (_) => const CreateChannelModal(),
+            );
+          case _ChannelsMenuAction.browse:
+            ref.read(activeChatProvider.notifier).selectChannelDirectory();
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: _ChannelsMenuAction.create,
+          child: Text('Create a channel'),
+        ),
+        PopupMenuItem(
+          value: _ChannelsMenuAction.browse,
+          child: Text('Browse channels'),
+        ),
+      ],
     );
   }
 }
@@ -473,6 +542,7 @@ class HomeChatArea extends ConsumerWidget {
                   key: ValueKey(channelId),
                   channelId: channelId,
                   empty: welcome,
+                  unreadCount: selected?.unreadCount ?? 0,
                 ),
         ),
         if (selected?.archived == true)
@@ -660,6 +730,9 @@ class _ChannelHeaderMenu extends ConsumerWidget {
         if (value == 'search') {
           ref.read(channelSearchProvider.notifier).open(channel.id);
         }
+        if (value == 'notifications') {
+          ChannelNotificationDialog.show(context, channel);
+        }
         if (value == 'links') _showLinks(context, ref);
         if (value == 'export') {
           showDialog<void>(
@@ -683,6 +756,26 @@ class _ChannelHeaderMenu extends ConsumerWidget {
               Flexible(
                 child: Text(
                   'Search in channel',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.textPrimary),
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'notifications',
+          child: Row(
+            children: [
+              Icon(
+                Icons.notifications_outlined,
+                size: 18,
+                color: colors.textPrimary,
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  'Notification settings',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: colors.textPrimary),
                 ),

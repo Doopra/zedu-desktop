@@ -43,7 +43,7 @@ void main() {
     tester,
   ) async {
     var saved = false;
-    await openDialog(tester, (_, _) async {
+    await openDialog(tester, (_) async {
       saved = true;
       return null;
     });
@@ -62,7 +62,7 @@ void main() {
     tester,
   ) async {
     ProfileAccount? saved;
-    await openDialog(tester, (account, _) async {
+    await openDialog(tester, (account) async {
       saved = account;
       return null;
     });
@@ -79,7 +79,7 @@ void main() {
     tester,
   ) async {
     ProfileAccount? saved;
-    await openDialog(tester, (account, _) async {
+    await openDialog(tester, (account) async {
       saved = account;
       return null;
     });
@@ -96,11 +96,60 @@ void main() {
     expect(saved?.country, 'Nigeria');
   });
 
+  testWidgets(
+    'the arrow keys visibly move the highlighted country, and Enter picks it (Ziki #2781)',
+    (tester) async {
+      ProfileAccount? saved;
+      await openDialog(tester, (account) async {
+        saved = account;
+        return null;
+      });
+
+      final countryField = find.byType(TextFormField).last;
+      await tester.tap(countryField);
+      await tester.enterText(countryField, 'Nige');
+      await tester.pumpAndSettle();
+
+      Color? fillOf(String country) => tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: find.text(country).last,
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color;
+      void expectSelected(String country, bool selected) => expect(
+        tester.getSemantics(find.text(country).last),
+        isSemantics(isSelected: selected),
+      );
+
+      final highlight = AppPalette.light.primaryBg;
+      expect(fillOf('Niger'), highlight);
+      expectSelected('Niger', true);
+      expect(fillOf('Nigeria'), isNot(highlight));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(fillOf('Nigeria'), highlight);
+      expectSelected('Nigeria', true);
+      expect(fillOf('Niger'), isNot(highlight));
+      expectSelected('Niger', false);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(saved?.country, 'Nigeria');
+    },
+  );
+
   testWidgets('highlights the country selected with the keyboard', (
     tester,
   ) async {
     final semantics = tester.ensureSemantics();
-    await openDialog(tester, (_, _) async => null);
+    await openDialog(tester, (_) async => null);
 
     final countryField = find.byType(TextFormField).last;
     await tester.ensureVisible(countryField);
@@ -108,11 +157,11 @@ void main() {
     await tester.enterText(countryField, 'United');
     await tester.pumpAndSettle();
 
-    Color optionColor(String country) {
-      final coloredBox = find
-          .ancestor(of: find.text(country), matching: find.byType(ColoredBox))
+    Color? optionColor(String country) {
+      final material = find
+          .ancestor(of: find.text(country), matching: find.byType(Material))
           .first;
-      return tester.widget<ColoredBox>(coloredBox).color;
+      return tester.widget<Material>(material).color;
     }
 
     bool optionIsSelected(String country) {
@@ -147,7 +196,7 @@ void main() {
     tester,
   ) async {
     ProfileAccount? saved;
-    await openDialog(tester, (account, _) async {
+    await openDialog(tester, (account) async {
       saved = account;
       return null;
     });
@@ -163,7 +212,7 @@ void main() {
   testWidgets('displays the friendly label for the saved IANA timezone', (
     tester,
   ) async {
-    await openDialog(tester, (_, _) async => null);
+    await openDialog(tester, (_) async => null);
 
     expect(find.text('(UTC+01:00) West Central Africa'), findsOneWidget);
   });
@@ -172,7 +221,7 @@ void main() {
     'preserves existing valid IANA value when saved without changing timezone',
     (tester) async {
       ProfileAccount? saved;
-      await openDialog(tester, (account, _) async {
+      await openDialog(tester, (account) async {
         saved = account;
         return null;
       });
@@ -188,7 +237,7 @@ void main() {
     'selecting a timezone persists an IANA identifier, not the dropdown label',
     (tester) async {
       ProfileAccount? saved;
-      await openDialog(tester, (account, _) async {
+      await openDialog(tester, (account) async {
         saved = account;
         return null;
       });
@@ -216,7 +265,7 @@ void main() {
     'maps an older saved display label to its IANA identifier on save',
     (tester) async {
       ProfileAccount? saved;
-      await openDialog(tester, (account, _) async {
+      await openDialog(tester, (account) async {
         saved = account;
         return null;
       }, account.copyWith(timezone: '(UTC+01:00) West Central Africa'));
@@ -234,7 +283,7 @@ void main() {
     tester,
   ) async {
     ProfileAccount? saved;
-    await openDialog(tester, (account, _) async {
+    await openDialog(tester, (account) async {
       saved = account;
       return null;
     }, account.copyWith(timezone: 'Africa/Accra'));
@@ -258,7 +307,7 @@ void main() {
       tester,
     ) async {
       final result = Completer<String?>();
-      await openDialog(tester, (_, _) => result.future);
+      await openDialog(tester, (_) => result.future);
 
       await tester.tap(find.text('Save changes'));
       await tester.pump();
@@ -277,7 +326,7 @@ void main() {
     ) async {
       var calls = 0;
       final result = Completer<String?>();
-      await openDialog(tester, (_, _) {
+      await openDialog(tester, (_) {
         calls++;
         return result.future;
       });
@@ -296,7 +345,7 @@ void main() {
       tester,
     ) async {
       var calls = 0;
-      await openDialog(tester, (_, _) async {
+      await openDialog(tester, (_) async {
         calls++;
         return calls == 1 ? 'Network error. Please try again.' : null;
       });
@@ -322,7 +371,7 @@ void main() {
     testWidgets('Cancel on a changed form asks before discarding', (
       tester,
     ) async {
-      await openDialog(tester, (_, _) async => null);
+      await openDialog(tester, (_) async => null);
 
       await tester.enterText(find.byType(TextFormField).first, 'Ada B');
       await tester.pump();
@@ -356,7 +405,7 @@ void main() {
     testWidgets('Cancel on an unchanged form closes straight away', (
       tester,
     ) async {
-      await openDialog(tester, (_, _) async => null);
+      await openDialog(tester, (_) async => null);
 
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
@@ -366,7 +415,7 @@ void main() {
     });
 
     testWidgets('the header close button asks too', (tester) async {
-      await openDialog(tester, (_, _) async => null);
+      await openDialog(tester, (_) async => null);
 
       await tester.enterText(find.byType(TextFormField).first, 'Changed');
       await tester.pump();
@@ -378,7 +427,7 @@ void main() {
     });
 
     testWidgets('a scrim tap asks before discarding', (tester) async {
-      await openDialog(tester, (_, _) async => null);
+      await openDialog(tester, (_) async => null);
 
       await tester.enterText(find.byType(TextFormField).first, 'Changed');
       await tester.pump();
@@ -390,7 +439,7 @@ void main() {
     });
 
     testWidgets('a scrim tap still closes an unchanged form', (tester) async {
-      await openDialog(tester, (_, _) async => null);
+      await openDialog(tester, (_) async => null);
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
@@ -400,20 +449,27 @@ void main() {
     });
   });
 
-  testWidgets('photo buttons are enabled now that upload works (Ziki #12421)', (
+  testWidgets('photo buttons are disabled without a photo save handler', (
     tester,
   ) async {
-    // The account has no photo, so only Upload photo shows; Remove photo
-    // appears once there is a photo (edit_profile_dialog_photo_test.dart).
-    await openDialog(tester, (_, _) async => null);
+    await openDialog(tester, (_) async => null);
 
-    final upload = find.ancestor(
-      of: find.text('Upload photo'),
-      matching: find.byWidgetPredicate((w) => w is TextButton),
-    );
-    expect(upload, findsOneWidget);
-    expect(tester.widget<TextButton>(upload).onPressed, isNotNull);
-    expect(find.text('Remove photo'), findsNothing);
-    expect(find.byTooltip('Coming soon'), findsNothing);
+    for (final label in ['Upload photo', 'Remove photo']) {
+      final button = find.ancestor(
+        of: find.text(label),
+        matching: find.byWidgetPredicate((w) => w is TextButton),
+      );
+      expect(button, findsOneWidget, reason: label);
+      expect(
+        tester.widget<TextButton>(button).onPressed,
+        isNull,
+        reason: '$label should be disabled',
+      );
+    }
+
+    // Tapping a disabled button keeps the dialog open and does nothing.
+    await tester.tap(find.text('Upload photo'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget);
   });
 }

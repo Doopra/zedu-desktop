@@ -5,6 +5,7 @@ import '../../../../../helpers/helpers.dart';
 Channel _channel(
   String name, {
   bool archived = false,
+  bool isPrivate = false,
   bool hasAccess = true,
   String org = 'org-1',
 }) => Channel(
@@ -14,6 +15,7 @@ Channel _channel(
   organisationId: org,
   ownerId: 'user-1',
   archived: archived,
+  isPrivate: isPrivate,
   hasAccess: hasAccess,
 );
 
@@ -24,6 +26,16 @@ class FakeChannelNotifier extends ChannelNotifier {
     _channel('random'),
     _channel('old', archived: true),
     _channel('left-channel', hasAccess: false),
+  ];
+}
+
+class FakeMixedChannelNotifier extends ChannelNotifier {
+  @override
+  Future<List<Channel>> build() async => [
+    _channel('general'),
+    _channel('secret', isPrivate: true),
+    _channel('random'),
+    _channel('leads', isPrivate: true),
   ];
 }
 
@@ -57,7 +69,89 @@ class SwitchingChannelNotifier extends ChannelNotifier {
   }
 }
 
+class _MockChannelRepository extends Mock implements ChannelRepository {}
+
 void main() {
+  group('SidebarChannelList unread badges', () {
+    late ProviderContainer container;
+
+    // The real ChannelNotifier, so opening a channel clears its count the
+    // way it does in the app.
+    Future<void> pumpUnread(WidgetTester tester) async {
+      final repository = _MockChannelRepository();
+      when(() => repository.fetchChannels(any())).thenAnswer(
+        (_) async => Success<List<Channel>>([
+          _channel('general').copyWith(unreadCount: 4),
+          _channel('random').copyWith(unreadCount: 3),
+          _channel('busy').copyWith(unreadCount: 150),
+          _channel('quiet'),
+        ]),
+      );
+      container = ProviderContainer(
+        overrides: [
+          channelRepositoryProvider.overrideWithValue(repository),
+          workspaceProvider.overrideWith(FakeWorkspaceNotifier.new),
+        ],
+      );
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: buildTestMaterialApp(
+            const Scaffold(body: SidebarChannelList()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Finder badgeOf(String name) => find.descendant(
+      of: find.ancestor(of: find.text(name), matching: find.byType(Row)),
+      matching: find.byKey(const Key('sidebar-channel-unread-badge')),
+    );
+
+    testWidgets('shows the count on channels with unread messages only', (
+      tester,
+    ) async {
+      await pumpUnread(tester);
+
+      expect(find.text('3'), findsOneWidget);
+      expect(badgeOf('random'), findsOneWidget);
+      expect(find.text('99+'), findsOneWidget);
+      expect(badgeOf('quiet'), findsNothing);
+      // general is open on start, so it has been read.
+      expect(badgeOf('general'), findsNothing);
+      expect(find.text('4'), findsNothing);
+      expect(
+        tester.widget<Text>(find.text('random')).style?.fontWeight,
+        FontWeight.w600,
+      );
+      expect(tester.widget<Text>(find.text('quiet')).style?.fontWeight, isNull);
+    });
+
+    testWidgets('opening a channel clears its badge for good', (tester) async {
+      await pumpUnread(tester);
+      expect(badgeOf('random'), findsOneWidget);
+
+      await tester.tap(find.text('random'));
+      await tester.pumpAndSettle();
+      expect(badgeOf('random'), findsNothing);
+
+      await tester.tap(find.text('quiet'));
+      await tester.pumpAndSettle();
+      expect(badgeOf('random'), findsNothing);
+      expect(
+        container
+            .read(channelProvider)
+            .value!
+            .firstWhere((c) => c.name == 'random')
+            .unreadCount,
+        0,
+      );
+      expect(badgeOf('busy'), findsOneWidget);
+    });
+  });
+
   group('SidebarChannelList', () {
     late ProviderContainer container;
 
@@ -123,7 +217,9 @@ void main() {
         expect(find.text('a-only'), findsNothing);
       });
 
-      testWidgets('shows no channels when the new load fails', (tester) async {
+      testWidgets('shows an error and retries after the new load fails', (
+        tester,
+      ) async {
         await pumpList(tester, channels: SwitchingChannelNotifier.new);
         expect(find.text('a-only'), findsOneWidget);
 
@@ -135,6 +231,17 @@ void main() {
 
         expect(find.text('a-only'), findsNothing);
         expect(find.text('b-only'), findsNothing);
+        expect(find.text('Unable to load channels.'), findsOneWidget);
+        expect(find.text('Retry'), findsOneWidget);
+
+        SwitchingChannelNotifier.failB = false;
+        await tester.tap(find.text('Retry'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Unable to load channels.'), findsNothing);
+        expect(find.text('Retry'), findsNothing);
+        expect(find.text('b-only'), findsOneWidget);
+        expect(find.text('a-only'), findsNothing);
       });
     });
 
@@ -215,6 +322,76 @@ void main() {
           channelId: 'channel-random',
         ),
       );
+    });
+
+    group('private channels', () {
+      Finder heading() => find.text('Private');
+
+      double top(WidgetTester tester, String text) =>
+          tester.getTopLeft(find.text(text)).dy;
+
+      Finder lockBeside(String name) => find.descendant(
+        of: find.ancestor(of: find.text(name), matching: find.byType(Row)),
+        matching: find.byIcon(Icons.lock_outline),
+      );
+
+      testWidgets('are listed under a Private heading with a lock', (
+        tester,
+      ) async {
+        await pumpList(tester, channels: FakeMixedChannelNotifier.new);
+
+        expect(heading(), findsOneWidget);
+        for (final name in ['secret', 'leads']) {
+          expect(top(tester, name), greaterThan(top(tester, 'Private')));
+          expect(lockBeside(name), findsOneWidget);
+        }
+        for (final name in ['general', 'random']) {
+          expect(top(tester, name), lessThan(top(tester, 'Private')));
+          expect(lockBeside(name), findsNothing);
+        }
+      });
+
+      testWidgets('collapse and expand from the heading', (tester) async {
+        await pumpList(tester, channels: FakeMixedChannelNotifier.new);
+
+        await tester.tap(heading());
+        await tester.pump();
+        expect(find.text('secret'), findsNothing);
+        expect(find.text('leads'), findsNothing);
+        expect(find.text('general'), findsOneWidget);
+        expect(find.text('random'), findsOneWidget);
+
+        await tester.tap(heading());
+        await tester.pump();
+        expect(find.text('secret'), findsOneWidget);
+        expect(find.text('leads'), findsOneWidget);
+      });
+
+      testWidgets('open the same channel as before when selected', (
+        tester,
+      ) async {
+        await pumpList(tester, channels: FakeMixedChannelNotifier.new);
+
+        await tester.tap(find.text('secret'));
+        await tester.pump();
+
+        expect(
+          container.read(activeChatProvider),
+          const ActiveChatState(
+            type: ActiveChatType.channel,
+            id: 'secret',
+            channelId: 'channel-secret',
+          ),
+        );
+      });
+
+      testWidgets('no Private heading when every channel is public', (
+        tester,
+      ) async {
+        await pumpList(tester, channels: FakeChannelNotifier.new);
+
+        expect(heading(), findsNothing);
+      });
     });
   });
 }

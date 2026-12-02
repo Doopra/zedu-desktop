@@ -203,6 +203,9 @@ class _FakeDmListNotifier extends AsyncNotifier<List<DmConversation>>
   bool get hasMore => false;
 
   @override
+  bool get loadMoreFailed => false;
+
+  @override
   Future<List<DmConversation>> build() async => _items;
 
   @override
@@ -212,4 +215,7 @@ class _FakeDmListNotifier extends AsyncNotifier<List<DmConversation>>
   Future<void> refresh() async {
     state = AsyncData(_items);
   }
+
+  @override
+  void recordIncomingMessage(String channelId, Map<String, dynamic> message) {}
 }

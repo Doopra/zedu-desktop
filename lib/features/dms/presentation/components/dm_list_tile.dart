@@ -6,7 +6,15 @@ import 'package:zedu/features/features.dart';
 class DmListTile extends ConsumerWidget {
   final DmConversation conversation;
 
-  const DmListTile({super.key, required this.conversation});
+  /// Whether this is the user's own space (a DM with themselves), shown with
+  /// a "(you)" after the name.
+  final bool isOwnSpace;
+
+  const DmListTile({
+    super.key,
+    required this.conversation,
+    this.isOwnSpace = false,
+  });
 
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
@@ -109,19 +117,20 @@ class DmListTile extends ConsumerWidget {
         CircleAvatar(
           radius: 18,
           backgroundColor: colors.primary,
-          backgroundImage: conversation.effectiveAvatarUrl != null
+          foregroundImage: conversation.effectiveAvatarUrl != null
               ? NetworkImage(conversation.effectiveAvatarUrl!)
               : null,
-          child: conversation.effectiveAvatarUrl == null
-              ? Text(
-                  avatarInitial(conversation.displayName),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                )
+          onForegroundImageError: conversation.effectiveAvatarUrl != null
+              ? ignoreAvatarError
               : null,
+          child: Text(
+            avatarInitial(conversation.displayName),
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -129,7 +138,9 @@ class DmListTile extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                conversation.displayName,
+                isOwnSpace
+                    ? '${conversation.displayName} (you)'
+                    : conversation.displayName,
                 style: TextStyle(
                   color: colors.onPrimary,
                   fontSize: 13,
@@ -179,7 +190,7 @@ class DmListTile extends ConsumerWidget {
                 )
               else
                 Text(
-                  conversation.previewMessage,
+                  previewText(conversation.previewMessage),
                   style: TextStyle(
                     color: hasUnread
                         ? colors.onPrimary
@@ -233,4 +244,10 @@ class DmListTile extends ConsumerWidget {
       ],
     );
   }
+
+  /// Previews arrive as message HTML (`<p>Hi</p>`), so the row shows the
+  /// text on one line, without tags or entities.
+  @visibleForTesting
+  static String previewText(String message) =>
+      htmlMessageToPlainText(message).replaceAll('\n', ' ');
 }

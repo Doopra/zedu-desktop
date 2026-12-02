@@ -113,7 +113,7 @@ class PeopleActionsNotifier extends Notifier<String?> {
   /// Opens (or creates) the DM with [member] and shows it in the DMs tab.
   /// Returns false when it could not be opened.
   Future<bool> openChat(OrgMember member) async {
-    if (state != null) return false;
+    if (state != null || member.deactivated) return false;
     final orgId = ref.read(currentOrgIdProvider);
     if (orgId.isEmpty) return false;
     state = member.id;
@@ -122,6 +122,9 @@ class PeopleActionsNotifier extends Notifier<String?> {
           .read(dmRepositoryProvider)
           .openConversation(orgId: orgId, participantId: member.id);
       if (!ref.mounted) return false;
+      // The workspace changed while the DM was opening: it belongs to the old
+      // one, so it must not be selected or switch the new one to DMs.
+      if (ref.read(currentOrgIdProvider) != orgId) return false;
       ref
           .read(selectedDmProvider.notifier)
           .select(
@@ -147,4 +150,15 @@ class PeopleActionsNotifier extends Notifier<String?> {
       if (ref.mounted) state = null;
     }
   }
+}
+
+/// What the People tab is searching for; '' lists everyone.
+class PeopleSearchNotifier extends Notifier<String> {
+  @override
+  String build() {
+    ref.watch(currentOrgIdProvider);
+    return '';
+  }
+
+  void set(String value) => state = value.trim();
 }

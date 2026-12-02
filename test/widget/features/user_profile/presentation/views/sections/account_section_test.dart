@@ -16,7 +16,7 @@ Future<void> _pump(WidgetTester tester, ProfileAccount account) async {
           child: AccountSection(
             account: account,
             isSaving: false,
-            onSave: (_, _) async => null,
+            onSave: (_) async => null,
             onDelete: () async {},
           ),
         ),
@@ -119,7 +119,7 @@ void main() {
                 child: AccountSection(
                   account: account.copyWith(username: 'CountessAda'),
                   isSaving: false,
-                  onSave: (_, _) async => null,
+                  onSave: (_) async => null,
                   onDelete: () async {},
                 ),
               ),
@@ -175,7 +175,7 @@ void main() {
               child: AccountSection(
                 account: profile ?? account,
                 isSaving: false,
-                onSave: (_, _) async => null,
+                onSave: (_) async => null,
                 onDelete: () async {},
                 status: status,
                 onEditStatus: onEditStatus,

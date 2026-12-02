@@ -62,6 +62,26 @@ class DmConversation {
     return lastReadAt ?? DateTime.fromMillisecondsSinceEpoch(0);
   }
 
+  /// This conversation with [thread] as its newest message, so its preview
+  /// and [lastActivityAt] show it.
+  DmConversation withLatestMessage(DmPreviewThread thread) => DmConversation(
+    channelId: channelId,
+    username: username,
+    participantId: participantId,
+    participantEmail: participantEmail,
+    avatarUrl: avatarUrl,
+    defaultAvatarUrl: defaultAvatarUrl,
+    channelType: channelType,
+    isFavourite: isFavourite,
+    threadCount: threadCount,
+    lastThreadId: lastThreadId,
+    lastReadAt: lastReadAt,
+    previewMessage: thread.message.isEmpty ? previewMessage : thread.message,
+    previewThreads: [thread, ...previewThreads],
+    participants: participants,
+    unreadCount: unreadCount,
+  );
+
   factory DmConversation.fromJson(Map<String, dynamic> json) {
     final rawThreads = json['preview_thread'];
     final threads = (rawThreads is List ? rawThreads : const <dynamic>[])
@@ -135,11 +155,14 @@ class DmPreviewThread {
       message: json['message'] as String? ?? '',
       userId: json['user_id'] as String? ?? '',
       username: json['username'] as String? ?? '',
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String).toLocal()
-          : DateTime.now(),
+      createdAt: _parseCreatedAt(json['created_at']),
       messageCount: json['message_count'] as int? ?? 0,
     );
+  }
+
+  static DateTime _parseCreatedAt(dynamic value) {
+    if (value is! String) return DateTime.now();
+    return DateTime.tryParse(value)?.toLocal() ?? DateTime.now();
   }
 }
 

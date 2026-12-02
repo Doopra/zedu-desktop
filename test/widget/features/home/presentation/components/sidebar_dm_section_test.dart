@@ -109,6 +109,18 @@ Future<ProviderContainer> _pump(
 }
 
 void main() {
+  // The widgets reach the auth and workspace providers, which read AppConfig.
+  setUp(() {
+    if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
+    locator.registerSingleton<AppConfig>(
+      const AppConfig(apiBaseUrl: 'http://test', usesMockData: false),
+    );
+  });
+
+  tearDown(() {
+    if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
+  });
+
   final older = DateTime(2026, 11, 1);
   final newer = DateTime(2026, 11, 3);
 
@@ -254,5 +266,34 @@ void main() {
       expect(container.read(selectedDmProvider)?.channelId, 'c-1');
       expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
     });
+  });
+
+  testWidgets('a new message moves its conversation to the top (#12395)', (
+    tester,
+  ) async {
+    final container = await _pump(
+      tester,
+      dms: () => _FakeDmListNotifier([
+        _dm('c-1', 'Ada Okafor', lastReadAt: newer),
+        _dm('c-2', 'Bola Ige', lastReadAt: older),
+      ]),
+    );
+    expect(
+      tester.getTopLeft(find.text('Ada Okafor')).dy,
+      lessThan(tester.getTopLeft(find.text('Bola Ige')).dy),
+    );
+
+    container.read(dmListProvider.notifier).recordIncomingMessage('c-2', {
+      'id': 'm1',
+      'user_id': 'user-c-2',
+      'content': 'Are you there?',
+      'created_at': DateTime(2026, 11, 4).toUtc().toIso8601String(),
+    });
+    await tester.pump();
+
+    expect(
+      tester.getTopLeft(find.text('Bola Ige')).dy,
+      lessThan(tester.getTopLeft(find.text('Ada Okafor')).dy),
+    );
   });
 }

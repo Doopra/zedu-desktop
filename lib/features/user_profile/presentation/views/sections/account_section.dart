@@ -12,6 +12,7 @@ class AccountSection extends StatelessWidget {
     required this.isSaving,
     required this.onSave,
     required this.onDelete,
+    this.onSaveAvatar,
     this.status,
     this.onEditStatus,
   });
@@ -19,8 +20,11 @@ class AccountSection extends StatelessWidget {
   final ProfileAccount account;
   final bool isSaving;
 
-  /// Saves the Edit profile dialog: the edited fields and the photo change.
+  /// Saves the Edit profile dialog's fields.
   final EditProfileSave onSave;
+
+  /// Saves a photo chosen or removed in the Edit profile dialog.
+  final EditProfileAvatarSave? onSaveAvatar;
   final Future<void> Function() onDelete;
 
   /// The signed-in user's custom status, shown in the Status row.
@@ -44,8 +48,12 @@ class AccountSection extends StatelessWidget {
       ? _username
       : account.name.replaceAll(' ', '').toLowerCase();
 
-  void _openEditor(BuildContext context) =>
-      showEditProfileDialog(context, account, onSave);
+  void _openEditor(BuildContext context) => showEditProfileDialog(
+    context,
+    account,
+    onSave,
+    onSaveAvatar: onSaveAvatar,
+  );
 
   String _statusText(UserStatus status) => [
     status.emoji,
@@ -143,7 +151,7 @@ class AccountSection extends StatelessWidget {
                 _DetailRow(
                   label: 'Time zone',
                   labelWidth: _rowLabelWidth,
-                  value: profileTimezoneLabel(account.timezone),
+                  value: _timezoneLabel(account.timezone),
                   actionLabel: 'Edit',
                   actionTooltip: 'Edit time zone',
                   onAction: () => _openEditor(context),
@@ -526,4 +534,12 @@ class _DeleteAccountRow extends StatelessWidget {
       },
     );
   }
+}
+
+/// The label shown for a saved timezone ("(UTC+01:00) West Central Africa"),
+/// the saved value itself when it isn't one of the listed zones, or an empty
+/// string when none is saved.
+String _timezoneLabel(String saved) {
+  if (saved.trim().isEmpty) return '';
+  return kProfileTimezones[normalizeProfileTimezone(saved)] ?? saved.trim();
 }

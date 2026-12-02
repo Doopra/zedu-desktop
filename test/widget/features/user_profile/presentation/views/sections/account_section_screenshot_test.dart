@@ -89,7 +89,7 @@ Widget _buildAccountSection() {
             username: 'adaeze',
           ),
           isSaving: false,
-          onSave: (_, _) async => null,
+          onSave: (_) async => null,
           onDelete: () async {},
         ),
       ),

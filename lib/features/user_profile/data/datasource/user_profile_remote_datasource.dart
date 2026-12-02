@@ -7,11 +7,8 @@ abstract interface class UserProfileRemoteDataSource {
   Future<ProfileAccountModel> getAccount();
   Future<ProfileAccountModel> updateAccount(ProfileAccount account);
 
-  /// Uploads [filePath] as the profile photo.
-  Future<void> uploadAvatar(String filePath);
-
-  /// Removes the profile photo.
-  Future<void> removeAvatar();
+  /// Uploads a new profile photo or removes the current one.
+  Future<void> updateAvatar(ProfileAvatarChange change);
   Future<void> deleteAccount();
   Future<NotificationPreferencesModel> getNotificationPreferences({
     required String? orgId,
@@ -22,6 +19,15 @@ abstract interface class UserProfileRemoteDataSource {
   });
   Future<List<SecuritySessionModel>> getSecuritySessions({
     required String userId,
+  });
+  Future<LoginAuditPage> getLoginAudit({
+    required String userId,
+    int page = 1,
+    int limit = 10,
+  });
+  Future<void> revokeSession({
+    required String userId,
+    required String sessionId,
   });
   Future<void> changePassword({
     required String currentPassword,
@@ -44,7 +50,13 @@ abstract interface class UserProfileRemoteDataSource {
     required String role,
     required String orgId,
   });
-  Future<TeamMemberModel> updateMember(TeamMember member);
+
+  /// Gives [member] the organisation role [roleId] in organisation [orgId].
+  Future<TeamMemberModel> updateMember(
+    TeamMember member, {
+    required String roleId,
+    required String orgId,
+  });
   Future<void> removeMember(String memberId);
   Future<List<RolePermissionModel>> getRolesAndPermissions({String? orgId});
   Future<BillingInfoModel> getBillingInfo();
@@ -110,26 +122,26 @@ class UserProfileRemoteDataSourceImpl implements UserProfileRemoteDataSource {
   }
 
   @override
-  Future<void> uploadAvatar(String filePath) async {
+  Future<void> updateAvatar(ProfileAvatarChange change) async {
     if (_config.usesMockData) return;
-    // Same multipart part as Zedu web's Edit profile (`avatar_file` on
-    // PATCH /profile). The other fields are left out so they aren't changed.
-    final fileName = filePath.split(RegExp(r'[\\/]')).last;
+    if (change.isRemoval) {
+      await _apiBaseService.delete<Map<String, dynamic>>(
+        path: '/profile/image',
+      );
+      return;
+    }
+    // zedu-be reads the photo from the `avatar_file` part of PATCH /profile
+    // and ignores it unless the part's type is image/png or image/jpeg.
     await _apiBaseService.patch<Map<String, dynamic>>(
       path: '/profile',
       data: FormData.fromMap({
-        'avatar_file': await MultipartFile.fromFile(
-          filePath,
-          filename: fileName,
+        'avatar_file': MultipartFile.fromBytes(
+          change.bytes!,
+          filename: change.fileName,
+          contentType: DioMediaType.parse(change.mimeType),
         ),
       }),
     );
-  }
-
-  @override
-  Future<void> removeAvatar() async {
-    if (_config.usesMockData) return;
-    await _apiBaseService.delete<Map<String, dynamic>>(path: '/profile/image');
   }
 
   @override
@@ -323,6 +335,59 @@ class UserProfileRemoteDataSourceImpl implements UserProfileRemoteDataSource {
   }
 
   @override
+  Future<LoginAuditPage> getLoginAudit({
+    required String userId,
+    int page = 1,
+    int limit = 10,
+  }) async {
+    if (_config.usesMockData) return const LoginAuditPage.empty();
+    final response = await _apiBaseService.get<Map<String, dynamic>>(
+      path: '/users/$userId/login-audit',
+      queryParameters: {'page': page, 'limit': limit},
+    );
+    final body = response.data;
+    final data = body['data'];
+    final entries = data is List
+        ? data
+              .whereType<Map<dynamic, dynamic>>()
+              .map(
+                (entry) => LoginAuditEntryModel.fromJson(
+                  entry.cast<String, dynamic>(),
+                ),
+              )
+              .toList()
+        : const <LoginAuditEntry>[];
+    final pagination = body['pagination'];
+    int? readInt(String key) {
+      if (pagination is! Map) return null;
+      final value = pagination[key];
+      if (value is num) return value.toInt();
+      return value is String ? int.tryParse(value) : null;
+    }
+
+    return LoginAuditPage(
+      entries: entries,
+      currentPage: readInt('current_page') ?? page,
+      totalPages: readInt('total_pages_count') ?? (entries.isEmpty ? 0 : page),
+    );
+  }
+
+  @override
+  Future<void> revokeSession({
+    required String userId,
+    required String sessionId,
+  }) async {
+    if (_config.usesMockData) return;
+    // zedu-be signs a session out with PUT /users/revoke-session. Without
+    // access_token_id it would revoke the caller's own session instead, so
+    // the id is always sent.
+    await _apiBaseService.put<dynamic>(
+      path: '/users/revoke-session',
+      data: {'user_id': userId, 'access_token_id': sessionId},
+    );
+  }
+
+  @override
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
@@ -491,29 +556,28 @@ class UserProfileRemoteDataSourceImpl implements UserProfileRemoteDataSource {
     // back to another organisation's members (Ziki #1452).
     if (orgId == null || orgId.isEmpty) return [];
 
-    try {
-      final response = await _apiBaseService.get<Map<String, dynamic>>(
-        path: '/organisations/$orgId/users',
-      );
-      final data = response.data['data'] as List<dynamic>?;
-      if (data == null) return [];
+    // A failed request is reported (ApiBaseService throws an ApiFailure)
+    // rather than turned into an empty team, so the screen can tell "no
+    // members" apart from "couldn't load them" (Ziki #2918).
+    final response = await _apiBaseService.get<Map<String, dynamic>>(
+      path: '/organisations/$orgId/users',
+    );
+    final data = response.data['data'] as List<dynamic>?;
+    if (data == null) return [];
 
-      return data.cast<Map<String, dynamic>>().map((user) {
-        // Map backend user to TeamMemberModel
-        return TeamMemberModel(
-          id: user['id'] as String? ?? '',
-          email: user['email'] as String? ?? '',
-          role: user['role'] as String? ?? 'User',
-          dateJoined: user['created_at'] as String? ?? '',
-          // Pending invites and deactivated members come back here too.
-          status: TeamMemberModel.statusFromJson(user),
-          name: _displayName(user),
-          avatarUrl: user['avatar_url'] as String?,
-        );
-      }).toList();
-    } catch (e) {
-      return [];
-    }
+    return data.cast<Map<String, dynamic>>().map((user) {
+      // Map backend user to TeamMemberModel
+      return TeamMemberModel(
+        id: user['id'] as String? ?? '',
+        email: user['email'] as String? ?? '',
+        role: user['role'] as String? ?? 'User',
+        dateJoined: user['created_at'] as String? ?? '',
+        // Pending invites and deactivated members come back here too.
+        status: TeamMemberModel.statusFromJson(user),
+        name: _displayName(user),
+        avatarUrl: user['avatar_url'] as String?,
+      );
+    }).toList();
   }
 
   @override
@@ -542,7 +606,10 @@ class UserProfileRemoteDataSourceImpl implements UserProfileRemoteDataSource {
       // zedu-be builds the emailed link as Referer + 'accept_org_invitation?..'.
       headers: {'Referer': '${_config.webBaseUrl}/'},
     );
-    final data = response.data['data'] as Map<String, dynamic>;
+    final body = response.data['data'];
+    final data = body is Map<String, dynamic>
+        ? body
+        : const <String, dynamic>{};
     final invites = data['invitations'] as List<dynamic>? ?? [];
     if (invites.isNotEmpty) {
       final invite = invites.first as Map<String, dynamic>;
@@ -559,35 +626,49 @@ class UserProfileRemoteDataSourceImpl implements UserProfileRemoteDataSource {
         name: email.split('@').first,
       );
     }
-    // A successful HTTP response can still contain rejected/duplicate emails.
-    // Only announce an invitation when the server confirms it in invitations.
-    throw const ApiFailure(
-      message:
-          'The server did not confirm this invitation. Refresh invitations before retrying.',
-      kind: ApiFailureKind.client,
+    // zedu-be answers 201 with only `errors`: one message for each email it
+    // could not invite (and a 400 when it could invite nobody). This email
+    // is invited unless one of those messages names it.
+    final errors = data['errors'] as List<dynamic>? ?? const [];
+    if (errors.any((error) => error.toString().contains(email))) {
+      throw ApiFailure(
+        message: 'Could not invite $email. Please try again.',
+        kind: ApiFailureKind.client,
+      );
+    }
+    return TeamMemberModel(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      email: email,
+      role: role,
+      dateJoined: 'Pending',
+      status: TeamMemberStatus.pending,
+      name: email.split('@').first,
     );
   }
 
   @override
-  Future<TeamMemberModel> updateMember(TeamMember member) async {
-    if (_config.usesMockData) {
-      return TeamMemberModel(
-        id: member.id,
-        email: member.email,
-        role: member.role,
-        dateJoined: member.dateJoined,
-        status: member.status,
-        name: member.name,
-        avatarUrl: member.avatarUrl,
-      );
-    }
-    final response = await _apiBaseService.patch<Map<String, dynamic>>(
-      path: '/profile/organization/members/${member.id}',
-      data: {'email': member.email, 'role': member.role},
+  Future<TeamMemberModel> updateMember(
+    TeamMember member, {
+    required String roleId,
+    required String orgId,
+  }) async {
+    final updated = TeamMemberModel(
+      id: member.id,
+      email: member.email,
+      role: member.role,
+      dateJoined: member.dateJoined,
+      status: member.status,
+      name: member.name,
+      avatarUrl: member.avatarUrl,
     );
-    return TeamMemberModel.fromJson(
-      response.data['data'] as Map<String, dynamic>,
+    if (_config.usesMockData) return updated;
+    // zedu-be: PATCH /organisations/:org_id/users/:user_id/role with
+    // UpdateMemberRoleRequest {role_id}. The response carries no member data.
+    await _apiBaseService.patch<Map<String, dynamic>>(
+      path: '/organisations/$orgId/users/${member.id}/role',
+      data: {'role_id': roleId},
     );
+    return updated;
   }
 
   @override
@@ -655,6 +736,7 @@ const _organization = {
 
 const _sessions = [
   {
+    'id': 'session-mock-1',
     'device': 'Chrome',
     'location': 'Lagos',
     'date': 'May 8, 2026 1:07 PM',
@@ -662,6 +744,7 @@ const _sessions = [
     'status': 'Active',
   },
   {
+    'id': 'session-mock-2',
     'device': 'Chrome',
     'location': 'Abuja',
     'date': 'May 8, 2026 1:07 PM',
@@ -669,6 +752,7 @@ const _sessions = [
     'status': 'Active',
   },
   {
+    'id': 'session-mock-3',
     'device': 'Chrome',
     'location': 'Uyo',
     'date': 'May 8, 2026 1:07 PM',
@@ -786,6 +870,6 @@ const _roles = [
 const _billing = {
   'plan': 'Zedu Free',
   'description':
-      'You are enjoying the full Zedu experience with ability to add as many users to your organisation.',
+      'You are enjoying the full Zedu experience with the ability to add as many users to your organisation.',
   'payment_history': <Map<String, dynamic>>[],
 };

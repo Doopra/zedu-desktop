@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Directory, File, Platform;
 
 import 'package:audioplayers/audioplayers.dart'
     show AudioPlayer, DeviceFileSource;
@@ -469,9 +470,20 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
         // A channel message is a thread: the DM edit route can't change it.
         _saveChannelEdit(_editingMessageId!, text);
       } else {
-        ref
-            .read(chatHistoryProvider(widget.channelId))
-            .saveEdit(_editingMessageId!, text);
+        unawaited(
+          ref
+              .read(chatHistoryProvider(widget.channelId))
+              .saveEdit(_editingMessageId!, text)
+              .then((saved) {
+                if (saved || !mounted) return;
+                AppToastService.show(
+                  context,
+                  type: AppToastType.error,
+                  message:
+                      'Could not save your edit. The message keeps its previous text.',
+                );
+              }),
+        );
       }
       // An edit sends nothing new: the unsent reply and its draft come back,
       // and a waiting voice note or file is kept.
@@ -1088,11 +1100,8 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
     }
   }
 
-  String _formatSeconds(int total) {
-    final minutes = total ~/ 60;
-    final seconds = (total % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
-  }
+  String _formatSeconds(int total) =>
+      formatClockDuration(Duration(seconds: total));
 
   Widget _buildRecordingBar(AppPalette colors) {
     return Padding(
@@ -1250,6 +1259,27 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
         .map((PlatformFile f) => XFile(f.path!, name: f.name))
         .toList();
     await addFiles(picked);
+  }
+
+  /// Attaches the drawn doodle as `Doodle.png` without sending it, so the user
+  /// can add a caption or remove it.
+  Future<void> _openDoodle() async {
+    final png = await showDoodleDialog(context);
+    if (png == null || !mounted) return;
+    // On desktop, XFile.fromData ignores `name` and reports an empty one, so
+    // the doodle is written to its own temp folder to keep `Doodle.png`.
+    XFile file;
+    try {
+      final dir = await Directory.systemTemp.createTemp('zedu_doodle_');
+      final path = '${dir.path}${Platform.pathSeparator}Doodle.png';
+      await File(path).writeAsBytes(png);
+      file = XFile(path, name: 'Doodle.png', mimeType: 'image/png');
+    } catch (_) {
+      file = XFile.fromData(png, name: 'Doodle.png', mimeType: 'image/png');
+    }
+    if (!mounted) return;
+    await addFiles([file]);
+    if (mounted) _focusNode.requestFocus();
   }
 
   void _removeFile(int index) {
@@ -1531,7 +1561,7 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                                   'Message ${widget.recipientName} · '
                                       'Enter to send, Shift+Enter for a new line',
                         hintStyle: TextStyle(
-                          color: colors.textHint.withValues(alpha: 0.75),
+                          color: colors.textHint,
                           fontSize: 12,
                         ),
                         border: InputBorder.none,
@@ -1593,6 +1623,12 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                           onTap: () => _runMoreAction(_pickFiles),
                           colors: colors,
                           isActive: _pendingFiles.isNotEmpty,
+                        ),
+                        ToolbarButton(
+                          icon: Icons.draw_outlined,
+                          tooltip: 'Draw a doodle',
+                          onTap: () => _runMoreAction(_openDoodle),
+                          colors: colors,
                         ),
                         ToolbarButton(
                           icon: _isRecording

@@ -5,6 +5,7 @@ import 'package:zedu/features/features.dart';
 
 class MockChannelRepository extends Mock implements ChannelRepository {}
 
+/// The signed-in user; reaction pills highlight the ones they reacted with.
 class _FakeAuthNotifier extends AuthNotifier {
   @override
   AuthState build() => AuthState(
@@ -90,6 +91,7 @@ void main() {
     WidgetTester tester, [
     Result<List<ChannelMessage>>? legacy,
     FakeChatHistoryNotifier? chatNotifier,
+    int unreadCount = 0,
   ]) async {
     if (legacy != null) {
       stubPage(1, switch (legacy) {
@@ -112,10 +114,11 @@ void main() {
         ],
         retry: (_, _) => null,
         child: buildTestMaterialApp(
-          const Scaffold(
+          Scaffold(
             body: ChannelMessageList(
               channelId: 'ch-1',
-              empty: Text('Welcome to #general'),
+              empty: const Text('Welcome to #general'),
+              unreadCount: unreadCount,
             ),
           ),
         ),
@@ -283,6 +286,85 @@ void main() {
       expect(fakeChatHistory.retriedMessageId, 'failed-msg-1');
     },
   );
+
+  group('unread messages', () {
+    // Newest first, as the server sends them: 'msg N' is the newest.
+    Success<List<ChannelMessage>> messages(int n) => Success([
+      for (var i = n; i >= 1; i--)
+        ChannelMessage(senderName: 'Ada', text: 'msg $i'),
+    ]);
+
+    Future<void> pumpUnread(
+      WidgetTester tester,
+      Result<List<ChannelMessage>> r, {
+      int unreadCount = 0,
+    }) => pumpList(tester, r, null, unreadCount);
+
+    const divider = 'New messages';
+    final jump = find.byKey(const ValueKey('jump-to-first-unread'));
+
+    testWidgets('marks where the unread messages start', (tester) async {
+      await pumpUnread(tester, messages(5), unreadCount: 3);
+
+      // Unread: msg 5, msg 4, msg 3. The divider sits between msg 2 and msg 3.
+      expect(find.text(divider), findsOneWidget);
+      final dividerY = tester.getTopLeft(find.text(divider)).dy;
+      expect(tester.getTopLeft(find.text('msg 2')).dy, lessThan(dividerY));
+      expect(dividerY, lessThan(tester.getTopLeft(find.text('msg 3')).dy));
+    });
+
+    testWidgets('shows no divider when nothing was unread', (tester) async {
+      await pumpUnread(tester, messages(5));
+
+      expect(find.text(divider), findsNothing);
+      expect(jump, findsNothing);
+    });
+
+    testWidgets('a few unread messages get the divider but no jump button', (
+      tester,
+    ) async {
+      await pumpUnread(tester, messages(30), unreadCount: 3);
+
+      expect(find.text(divider), findsOneWidget);
+      expect(jump, findsNothing);
+    });
+
+    testWidgets('many unread messages offer a jump to the first one', (
+      tester,
+    ) async {
+      await pumpUnread(tester, messages(40), unreadCount: 25);
+
+      // The first unread message is msg 16, far above what is on screen.
+      expect(jump, findsOneWidget);
+      expect(find.text('Jump to first unread · 25 new'), findsOneWidget);
+      final viewportHeight = tester.view.physicalSize.height;
+      expect(
+        find.text('msg 16'),
+        findsNothing,
+        reason: 'the first unread message is far above what is on screen',
+      );
+
+      await tester.tap(jump);
+      await tester.pumpAndSettle();
+
+      final y = tester.getTopLeft(find.text('msg 16')).dy;
+      expect(y, inInclusiveRange(0, viewportHeight));
+      expect(jump, findsNothing);
+      expect(find.text(divider), findsOneWidget);
+    });
+
+    testWidgets('more unread than loaded puts the divider at the very top', (
+      tester,
+    ) async {
+      await pumpUnread(tester, messages(5), unreadCount: 50);
+
+      expect(find.text(divider), findsOneWidget);
+      expect(jump, findsOneWidget);
+      // Nothing is above the divider: it is above the oldest loaded message.
+      final dividerY = tester.getTopLeft(find.text(divider)).dy;
+      expect(dividerY, lessThan(tester.getTopLeft(find.text('msg 1')).dy));
+    });
+  });
 
   group('attachments rendering (#2681)', () {
     testWidgets('renders file attachment chip in channel message', (
@@ -860,5 +942,73 @@ void main() {
 
     expect(find.text('Optimistic message'), findsOneWidget);
     expect(find.byIcon(Icons.add_reaction_outlined), findsNothing);
+  });
+
+  testWidgets('shows a system notice as a slim line without an avatar', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page([
+        ChannelMessage.fromJson({
+          'thread_id': 't-2',
+          'type': 'system',
+          'full_name': 'mimi',
+          'message':
+              '<p><span class="mention" data-type="mention" data-id="u-1" '
+              'data-label="mimi">@mimi</span> joined this channel</p>',
+        }),
+        const ChannelMessage(id: 't-1', senderName: 'Ada', text: 'hello'),
+      ]),
+    );
+    await pumpList(tester);
+
+    final notice = find.byType(ChannelSystemNotice);
+    expect(notice, findsOneWidget);
+    expect(find.text('mimi joined this channel'), findsOneWidget);
+    expect(find.textContaining('@mimi'), findsNothing);
+    expect(
+      find.descendant(of: notice, matching: find.byType(CircleAvatar)),
+      findsNothing,
+    );
+    // The normal message still gets the full tile.
+    expect(find.byType(ChannelMessageTile), findsOneWidget);
+    expect(find.byType(CircleAvatar), findsOneWidget);
+  });
+
+  testWidgets('marks an edited message (edited) next to its time', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page(const [
+        ChannelMessage(id: '2', senderName: 'gold', text: 'new', edited: true),
+        ChannelMessage(id: '1', senderName: 'Ada', text: 'old'),
+      ]),
+    );
+    await pumpList(tester);
+
+    expect(find.textContaining('(edited)', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('highlights @mentions in a channel message', (tester) async {
+    stubPage(
+      1,
+      _page(const [
+        ChannelMessage(id: '1', senderName: 'Ada', text: 'hey @channel look'),
+      ]),
+    );
+    await pumpList(tester);
+
+    final text = tester.widget<SelectableText>(find.byType(SelectableText));
+    TextSpan? mention;
+    text.textSpan!.visitChildren((span) {
+      if (span is TextSpan && span.text == '@channel') mention = span;
+      return mention == null;
+    });
+    expect(
+      mention?.style?.backgroundColor,
+      AppPalette.light.mentionHighlightBg,
+    );
   });
 }

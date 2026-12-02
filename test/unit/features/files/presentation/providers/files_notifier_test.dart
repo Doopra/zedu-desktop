@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:zedu/core/core.dart';
@@ -12,6 +13,28 @@ const _drafts = FileFolder(id: 'drafts', name: 'drafts');
 /// path, split on the platform's separator, so the path must use it.
 XFile _file(String name) =>
     XFile('${Directory.systemTemp.path}${Platform.pathSeparator}$name');
+
+/// The open workspace, switchable mid-test.
+class _Org extends Notifier<String> {
+  @override
+  String build() => 'org-a';
+
+  void select(String id) => state = id;
+}
+
+final _orgProvider = NotifierProvider<_Org, String>(_Org.new);
+
+/// Creates folders when [done] completes.
+class _SlowFolderRepository extends _UploadRepository {
+  final done = Completer<Result<void>>();
+
+  @override
+  Future<Result<void>> createFolder({
+    required String name,
+    required String orgId,
+    String? parentId,
+  }) => done.future;
+}
 
 void main() {
   late ProviderContainer container;
@@ -307,6 +330,109 @@ void main() {
         expect(state.tab, FilesTab.files);
       },
     );
+
+    test('an upload from Shared with me shows it in All files', () async {
+      uploads.read(filesProvider.notifier).selectView(FilesScope.shared);
+
+      await uploads.read(filesActionsProvider.notifier).uploadFiles([
+        _file('a.png'),
+      ]);
+
+      expect(uploads.read(filesProvider).view, FilesScope.all);
+    });
+
+    test('an upload from My files stays in My files', () async {
+      uploads.read(filesProvider.notifier).selectView(FilesScope.mine);
+
+      await uploads.read(filesActionsProvider.notifier).uploadFiles([
+        _file('a.png'),
+      ]);
+
+      expect(uploads.read(filesProvider).view, FilesScope.mine);
+    });
+  });
+
+  group('createFolder', () {
+    late ProviderContainer container;
+    late _SlowFolderRepository repository;
+
+    setUp(() {
+      repository = _SlowFolderRepository();
+      container = ProviderContainer(
+        overrides: [
+          currentOrgIdProvider.overrideWith((ref) => ref.watch(_orgProvider)),
+          filesRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+      container.read(filesProvider.notifier).setTab(FilesTab.files);
+    });
+
+    test(
+      'a result that lands after a workspace switch changes nothing',
+      () async {
+        final pending = container
+            .read(filesActionsProvider.notifier)
+            .createFolder('Plans');
+        expect(container.read(filesActionsProvider).isCreatingFolder, isTrue);
+
+        container.read(_orgProvider.notifier).select('org-b');
+        container.read(filesProvider.notifier).setTab(FilesTab.files);
+        repository.done.complete(const Success(null));
+
+        expect(await pending, isNull);
+        expect(container.read(filesProvider).tab, FilesTab.files);
+        expect(container.read(filesActionsProvider).isCreatingFolder, isFalse);
+      },
+    );
+
+    test('a result in the same workspace shows the folders', () async {
+      final pending = container
+          .read(filesActionsProvider.notifier)
+          .createFolder('Plans');
+      repository.done.complete(const Success(null));
+
+      expect(await pending, isNull);
+      expect(container.read(filesProvider).tab, FilesTab.folders);
+    });
+
+    test(
+      'a folder created from a later page goes back to page 1, where it is',
+      () async {
+        container.read(filesProvider.notifier)
+          ..setTab(FilesTab.folders)
+          ..setFolderPage(3);
+
+        final pending = container
+            .read(filesActionsProvider.notifier)
+            .createFolder('Plans');
+        repository.done.complete(const Success(null));
+
+        expect(await pending, isNull);
+        expect(container.read(filesProvider).folderPage, 1);
+      },
+    );
+
+    test('a failed create leaves the folders page alone', () async {
+      container.read(filesProvider.notifier)
+        ..setTab(FilesTab.folders)
+        ..setFolderPage(3);
+
+      final pending = container
+          .read(filesActionsProvider.notifier)
+          .createFolder('Plans');
+      repository.done.complete(
+        const Failure(
+          ApiFailure(
+            message: 'Folder name already exists',
+            kind: ApiFailureKind.client,
+          ),
+        ),
+      );
+
+      expect(await pending, 'Folder name already exists');
+      expect(container.read(filesProvider).folderPage, 3);
+    });
   });
 }
 
