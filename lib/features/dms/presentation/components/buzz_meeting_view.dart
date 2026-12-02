@@ -11,6 +11,22 @@ class BuzzMeetingView extends ConsumerStatefulWidget {
 class _BuzzMeetingViewState extends ConsumerState<BuzzMeetingView> {
   bool _isHandRaised = false;
 
+  Future<void> _muteParticipants() async {
+    final result = await ref
+        .read(activeCallProvider.notifier)
+        .muteParticipants();
+    if (!mounted || result == null) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          result
+              ? 'Mute request sent'
+              : 'Could not mute participants. Try again.',
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -137,6 +153,16 @@ class _BuzzMeetingViewState extends ConsumerState<BuzzMeetingView> {
                             .toggleMicrophone(),
                         small: true,
                       ),
+                      if (activeCall.canMuteParticipants) ...[
+                        const SizedBox(width: 8),
+                        _buildControlButton(
+                          icon: Icons.group_off_outlined,
+                          tooltip: 'Mute participants',
+                          color: colors.primary.withValues(alpha: 0.2),
+                          onTap: _muteParticipants,
+                          small: true,
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       _buildControlButton(
                         icon: isVideoOff ? Icons.videocam_off : Icons.videocam,
@@ -270,6 +296,16 @@ class _BuzzMeetingViewState extends ConsumerState<BuzzMeetingView> {
                       ref.read(activeCallProvider.notifier).toggleMicrophone(),
                   small: false,
                 ),
+                if (activeCall.canMuteParticipants) ...[
+                  const SizedBox(width: 16),
+                  _buildControlButton(
+                    icon: Icons.group_off_outlined,
+                    tooltip: 'Mute participants',
+                    color: colors.primary.withValues(alpha: 0.2),
+                    onTap: _muteParticipants,
+                    small: false,
+                  ),
+                ],
                 const SizedBox(width: 16),
                 _buildControlButton(
                   icon: isSharingScreen

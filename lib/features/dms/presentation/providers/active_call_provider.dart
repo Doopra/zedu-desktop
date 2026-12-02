@@ -225,6 +225,8 @@ class ActiveCallNotifier extends ChangeNotifier {
   Timer? _ringTimer;
   StreamSubscription<CallSignal>? _signalSub;
   StreamSubscription<BuzzCallEvent>? _mediaSub;
+  StreamSubscription<String>? _muteSub;
+  Object? _muteRequest;
 
   /// The media service while a call holds it, so every exit can release it.
   BuzzCallService? _media;
@@ -493,13 +495,38 @@ class ActiveCallNotifier extends ChangeNotifier {
 
   Future<void> setMicrophoneMuted(bool muted) async {
     if (_disposed || !_state.isInCall || _media == null) return;
+    final attempt = _attempt;
     final previous = _state.isMicMuted;
     _set(_state.copyWith(isMicMuted: muted));
     try {
       await _media!.setMicrophoneMuted(muted);
     } catch (error) {
       AppLogger.w('Could not change the microphone', error: error);
-      _set(_state.copyWith(isMicMuted: previous));
+      if (_isCurrent(attempt) && _state.isMicMuted == muted) {
+        _set(_state.copyWith(isMicMuted: previous));
+      }
+    }
+  }
+
+  bool get canMuteParticipants =>
+      _state.status == CallStatus.active &&
+      _myUserId.isNotEmpty &&
+      _state.hostId == _myUserId &&
+      (_state.buzzId?.isNotEmpty ?? false);
+
+  /// Null means this action no longer applies to the current call.
+  Future<bool?> muteParticipants() async {
+    if (_disposed || !canMuteParticipants || _muteRequest != null) return null;
+    final attempt = _attempt;
+    final request = Object();
+    _muteRequest = request;
+    try {
+      final result = await _repo.muteParticipants(_state.buzzId!);
+      return _isCurrent(attempt) && canMuteParticipants
+          ? result is Success<void>
+          : null;
+    } finally {
+      if (identical(_muteRequest, request)) _muteRequest = null;
     }
   }
 
@@ -615,6 +642,19 @@ class ActiveCallNotifier extends ChangeNotifier {
         token: session.agora.token,
       ),
     );
+    final channel = session.channelId.isNotEmpty
+        ? session.channelId
+        : _state.channelId ?? session.buzzCode;
+    if (channel.isNotEmpty) {
+      _muteSub = _ref.read(buzzMuteSignalsProvider)(channel).listen((buzzId) {
+        if (_isCurrent(attempt) &&
+            buzzId == _state.buzzId &&
+            _state.hostId != _myUserId &&
+            !_state.isMicMuted) {
+          unawaited(setMicrophoneMuted(true));
+        }
+      });
+    }
     _media = media;
     _mediaSub = media.events.listen((event) => _onMediaEvent(attempt, event));
     try {
@@ -918,7 +958,11 @@ class ActiveCallNotifier extends ChangeNotifier {
     _media = null;
     final sub = _mediaSub;
     _mediaSub = null;
+    final muteSub = _muteSub;
+    _muteSub = null;
+    _muteRequest = null;
     await sub?.cancel();
+    await muteSub?.cancel();
     if (media == null) return;
     try {
       await media.dispose();
@@ -960,6 +1004,8 @@ class ActiveCallNotifier extends ChangeNotifier {
     _signalSub = null;
     final media = _media;
     _media = null;
+    unawaited(_muteSub?.cancel());
+    _muteSub = null;
     unawaited(_mediaSub?.cancel());
     _mediaSub = null;
     if (media != null) unawaited(media.dispose());

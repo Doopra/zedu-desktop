@@ -11,11 +11,13 @@ void main() {
   late FakeBuzzCallService media;
   late FakeCallSignaling signaling;
   late ProviderContainer container;
+  late StreamController<String> muteSignals;
 
   ProviderContainer build({Duration ringTimeout = kBuzzRingTimeout}) {
     final c = ProviderContainer(
       overrides: [
         buzzRepositoryProvider.overrideWithValue(repo),
+        buzzMuteSignalsProvider.overrideWithValue((_) => muteSignals.stream),
         buzzCallServiceProvider.overrideWithValue(media),
         callSignalingProvider.overrideWithValue(signaling),
         callRingtoneProvider.overrideWithValue(FakeRingtone()),
@@ -59,11 +61,52 @@ void main() {
   }
 
   setUp(() {
+    muteSignals = StreamController<String>.broadcast();
+    addTearDown(muteSignals.close);
     repo = FakeBuzzCallRepository();
     media = FakeBuzzCallService();
     signaling = FakeCallSignaling();
     container = build();
   });
+
+  test(
+    'the active host can mute participants without muting locally',
+    () async {
+      await startCall();
+      expect(await calls().muteParticipants(), isNull);
+      await bobJoins();
+
+      expect(await calls().muteParticipants(), isTrue);
+      expect(repo.calls, contains('mute-participants:$kTestBuzzId'));
+      muteSignals.add(kTestBuzzId);
+      await settle();
+      expect(state().isMicMuted, isFalse);
+    },
+  );
+
+  test(
+    'an attendee cannot send mute and only handles events for its call',
+    () async {
+      repo.joinResult = Success(testSession(hostId: 'bob'));
+      await ringIn();
+      await calls().acceptCall();
+      media.emit(const BuzzJoined(BuzzChannel.call));
+      await bobJoins();
+
+      expect(await calls().muteParticipants(), isNull);
+      expect(repo.calls, isNot(contains('mute-participants:$kTestBuzzId')));
+      muteSignals.add('another-buzz');
+      await settle();
+      expect(state().isMicMuted, isFalse);
+
+      muteSignals.add(kTestBuzzId);
+      await settle();
+      expect(state().isMicMuted, isTrue);
+      expect(media.calls, contains('mic-muted:true'));
+      await calls().toggleMicrophone();
+      expect(state().isMicMuted, isFalse);
+    },
+  );
 
   group('outgoing call', () {
     test('creates the call, joins with the buzz code and rings', () async {

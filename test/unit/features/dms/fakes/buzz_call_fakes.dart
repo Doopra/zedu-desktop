@@ -7,10 +7,13 @@ const kTestUserId = 'me';
 const kTestBuzzId = 'buzz-1';
 const kTestBuzzCode = 'CODE1';
 
-BuzzSession testSession({String buzzId = kTestBuzzId}) => BuzzSession(
+BuzzSession testSession({
+  String buzzId = kTestBuzzId,
+  String hostId = kTestUserId,
+}) => BuzzSession(
   buzzId: buzzId,
   buzzCode: kTestBuzzCode,
-  hostId: kTestUserId,
+  hostId: hostId,
   agora: BuzzAgoraCredentials(
     token: 'rtc-token',
     appId: 'app-id',
