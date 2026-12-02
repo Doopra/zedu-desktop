@@ -10,14 +10,17 @@ Future<void> _pump(WidgetTester tester, ProfileAccount account) async {
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    buildTestMaterialApp(
-      Scaffold(
-        body: SingleChildScrollView(
-          child: AccountSection(
-            account: account,
-            isSaving: false,
-            onSave: (_) async => null,
-            onDelete: () async {},
+    // The section's Reduce motion card reads its setting.
+    ProviderScope(
+      child: buildTestMaterialApp(
+        Scaffold(
+          body: SingleChildScrollView(
+            child: AccountSection(
+              account: account,
+              isSaving: false,
+              onSave: (_) async => null,
+              onDelete: () async {},
+            ),
           ),
         ),
       ),
@@ -110,21 +113,23 @@ void main() {
   ) async {
     BuildContext? sectionContext;
     await tester.pumpWidget(
-      buildTestMaterialApp(
-        Builder(
-          builder: (context) {
-            sectionContext = context;
-            return Scaffold(
-              body: SingleChildScrollView(
-                child: AccountSection(
-                  account: account.copyWith(username: 'CountessAda'),
-                  isSaving: false,
-                  onSave: (_) async => null,
-                  onDelete: () async {},
+      ProviderScope(
+        child: buildTestMaterialApp(
+          Builder(
+            builder: (context) {
+              sectionContext = context;
+              return Scaffold(
+                body: SingleChildScrollView(
+                  child: AccountSection(
+                    account: account.copyWith(username: 'CountessAda'),
+                    isSaving: false,
+                    onSave: (_) async => null,
+                    onDelete: () async {},
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -168,23 +173,50 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(
-        buildTestMaterialApp(
-          Scaffold(
-            body: SingleChildScrollView(
-              padding: const EdgeInsets.all(16),
-              child: AccountSection(
-                account: profile ?? account,
-                isSaving: false,
-                onSave: (_) async => null,
-                onDelete: () async {},
-                status: status,
-                onEditStatus: onEditStatus,
+        ProviderScope(
+          child: buildTestMaterialApp(
+            Scaffold(
+              body: SingleChildScrollView(
+                padding: const EdgeInsets.all(16),
+                child: AccountSection(
+                  account: profile ?? account,
+                  isSaving: false,
+                  onSave: (_) async => null,
+                  onDelete: () async {},
+                  status: status,
+                  onEditStatus: onEditStatus,
+                ),
               ),
             ),
           ),
         ),
       );
     }
+
+    testWidgets('keeps the Reduce motion switch, and it turns it on', (
+      tester,
+    ) async {
+      await pumpFull(tester);
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(AccountSection)),
+      );
+      expect(find.text('Accessibility'), findsOneWidget);
+      expect(container.read(reduceMotionProvider), isFalse);
+
+      final reduceMotion = find.descendant(
+        of: find.ancestor(
+          of: find.text('Reduce motion'),
+          matching: find.byType(MergeSemantics),
+        ),
+        matching: find.byType(Switch),
+      );
+      await tester.ensureVisible(reduceMotion);
+      await tester.tap(reduceMotion);
+      await tester.pump();
+
+      expect(container.read(reduceMotionProvider), isTrue);
+      expect(tester.widget<Switch>(reduceMotion).value, isTrue);
+    });
 
     testWidgets('shows the header, profile card and Personal details rows', (
       tester,

@@ -161,6 +161,9 @@ class AccountSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        // Kept from the previous Account page (Reduce motion, #ziki-2557).
+        const _AccessibilityCard(),
+        const SizedBox(height: 16),
         const LaunchAtLoginTile(),
         const SizedBox(height: 16),
         _AccountCard(
@@ -542,4 +545,61 @@ class _DeleteAccountRow extends StatelessWidget {
 String _timezoneLabel(String saved) {
   if (saved.trim().isEmpty) return '';
   return kProfileTimezones[normalizeProfileTimezone(saved)] ?? saved.trim();
+}
+
+/// The Reduce motion switch: turns off non-essential animations on this
+/// computer. Unchanged from the previous Account page, in this page's card.
+class _AccessibilityCard extends ConsumerWidget {
+  const _AccessibilityCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reduceMotion = ref.watch(reduceMotionProvider);
+    final colors = context.colors;
+
+    return _AccountCard(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const ProfileFieldLabel('Accessibility'),
+          const SizedBox(height: 8),
+          MergeSemantics(
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Reduce motion',
+                        style: context.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Turn off non-essential animations and transitions '
+                        'on this computer.',
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Switch(
+                  value: reduceMotion,
+                  activeThumbColor: colors.onPrimary,
+                  activeTrackColor: colors.primary,
+                  onChanged: ref.read(reduceMotionProvider.notifier).set,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
