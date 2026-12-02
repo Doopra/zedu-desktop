@@ -231,7 +231,7 @@ class _MainSidebarSwitcher extends ConsumerWidget {
     if (state == HomeSidebarType.files) {
       return const FilesSidebar();
     }
-    return const _MainSidebar();
+    return const WorkspaceNavigationSidebar();
   }
 }
 
@@ -288,14 +288,18 @@ class _ChatAreaSwitcher extends ConsumerWidget {
   }
 }
 
-class _MainSidebar extends ConsumerStatefulWidget {
-  const _MainSidebar();
+class WorkspaceNavigationSidebar extends ConsumerStatefulWidget {
+  const WorkspaceNavigationSidebar({super.key, this.onNavigate});
+
+  final VoidCallback? onNavigate;
 
   @override
-  ConsumerState<_MainSidebar> createState() => _MainSidebarState();
+  ConsumerState<WorkspaceNavigationSidebar> createState() =>
+      _WorkspaceNavigationSidebarState();
 }
 
-class _MainSidebarState extends ConsumerState<_MainSidebar> {
+class _WorkspaceNavigationSidebarState
+    extends ConsumerState<WorkspaceNavigationSidebar> {
   bool _channelsExpanded = true;
 
   @override
@@ -344,17 +348,26 @@ class _MainSidebarState extends ConsumerState<_MainSidebar> {
                                 ),
                               ),
                             ),
-                            const _ChannelsMenu(),
+                            _ChannelsMenu(onNavigate: widget.onNavigate),
                           ],
                         ),
                       ),
                     ),
                   ),
                   if (_channelsExpanded) ...[
-                    const SidebarChannelList(),
+                    SidebarChannelList(
+                      onNavigate: widget.onNavigate == null
+                          ? null
+                          : () {
+                              ref
+                                  .read(homeSidebarProvider.notifier)
+                                  .setType(HomeSidebarType.home);
+                              widget.onNavigate!();
+                            },
+                    ),
                     const _AddChannelButton(),
                   ],
-                  const SidebarDmSection(),
+                  SidebarDmSection(onNavigate: widget.onNavigate),
                   const SizedBox(height: 20),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -390,7 +403,9 @@ class _MainSidebarState extends ConsumerState<_MainSidebar> {
 enum _ChannelsMenuAction { create, browse }
 
 class _ChannelsMenu extends ConsumerWidget {
-  const _ChannelsMenu();
+  const _ChannelsMenu({this.onNavigate});
+
+  final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -414,6 +429,12 @@ class _ChannelsMenu extends ConsumerWidget {
             );
           case _ChannelsMenuAction.browse:
             ref.read(activeChatProvider.notifier).selectChannelDirectory();
+            if (onNavigate != null) {
+              ref
+                  .read(homeSidebarProvider.notifier)
+                  .setType(HomeSidebarType.home);
+              onNavigate!();
+            }
         }
       },
       itemBuilder: (_) => const [

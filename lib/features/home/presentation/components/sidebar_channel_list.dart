@@ -5,7 +5,9 @@ import 'package:zedu/features/features.dart';
 /// Private channels are listed apart, under a "Private" heading that can be
 /// collapsed.
 class SidebarChannelList extends ConsumerStatefulWidget {
-  const SidebarChannelList({super.key});
+  const SidebarChannelList({super.key, this.onNavigate});
+
+  final VoidCallback? onNavigate;
 
   @override
   ConsumerState<SidebarChannelList> createState() => _SidebarChannelListState();
@@ -47,9 +49,12 @@ class _SidebarChannelListState extends ConsumerState<SidebarChannelList> {
           activeChat.type == ActiveChatType.channel &&
           (activeChat.channelId == channel.id ||
               (activeChat.channelId == null && activeChat.id == channel.name)),
-      onTap: () => ref
-          .read(activeChatProvider.notifier)
-          .selectChannel(channel.name, channelId: channel.id),
+      onTap: () {
+        ref
+            .read(activeChatProvider.notifier)
+            .selectChannel(channel.name, channelId: channel.id);
+        widget.onNavigate?.call();
+      },
       onSecondaryTap: (position) =>
           showChannelRowMenu(context, ref, channel, position),
     );

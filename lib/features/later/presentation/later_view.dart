@@ -16,7 +16,14 @@ class LaterView extends ConsumerWidget {
               context.go(AppRouter.home);
             },
           ),
-          const Expanded(child: LaterBody()),
+          Expanded(
+            child: LaterBody(
+              key: ValueKey((
+                ref.watch(workspaceProvider).selectedWorkspace?.id,
+                ref.watch(authNotifierProvider).user?.id,
+              )),
+            ),
+          ),
         ],
       ),
     ),
@@ -31,6 +38,7 @@ class LaterBody extends ConsumerStatefulWidget {
 
 class _LaterBodyState extends ConsumerState<LaterBody> {
   final _pending = <String>{};
+  String? _selectedId;
   Future<void> _remove(LaterMessage item) async {
     final org = ref.read(workspaceProvider).selectedWorkspace?.id;
     if (org == null || !_pending.add(item.id)) return;
@@ -54,28 +62,36 @@ class _LaterBodyState extends ConsumerState<LaterBody> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text('Later', style: context.textTheme.headlineSmall),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final split = constraints.maxWidth >= 640;
+      final saved = ref.watch(savedMessagesProvider);
+      LaterMessage? selected;
+      for (final item in saved.value ?? const <LaterMessage>[]) {
+        if (item.id == _selectedId) selected = item;
+      }
+      final selection = selected;
+      final orgId = ref.watch(workspaceProvider).selectedWorkspace?.id;
+      final list = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('Later', style: context.textTheme.headlineSmall),
+                ),
+                IconButton(
+                  tooltip: 'Refresh saved messages',
+                  onPressed: () => ref.invalidate(savedMessagesProvider),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: 'Refresh saved messages',
-              onPressed: () => ref.invalidate(savedMessagesProvider),
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-      ),
-      Expanded(
-        child: ref
-            .watch(savedMessagesProvider)
-            .when(
+          ),
+          Expanded(
+            child: saved.when(
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (_, _) => Center(
                 child: Column(
@@ -118,18 +134,22 @@ class _LaterBodyState extends ConsumerState<LaterBody> {
                               maxLines: 3,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            onTap: item.channelId.isEmpty
+                            selected: split && item.id == _selectedId,
+                            onTap: item.channelId.isEmpty || orgId == null
                                 ? null
-                                : () => showDialog<void>(
-                                    context: context,
-                                    builder: (_) => _SavedMessageDialog(
-                                      item: item,
-                                      orgId: ref
-                                          .read(workspaceProvider)
-                                          .selectedWorkspace!
-                                          .id,
-                                    ),
-                                  ),
+                                : () {
+                                    if (split) {
+                                      setState(() => _selectedId = item.id);
+                                      return;
+                                    }
+                                    showDialog<void>(
+                                      context: context,
+                                      builder: (_) => _SavedMessageDetail(
+                                        item: item,
+                                        orgId: orgId,
+                                      ),
+                                    );
+                                  },
                             trailing: IconButton(
                               tooltip: 'Remove from Later',
                               onPressed: _pending.contains(item.id)
@@ -142,21 +162,47 @@ class _LaterBodyState extends ConsumerState<LaterBody> {
                       },
                     ),
             ),
-      ),
-    ],
+          ),
+        ],
+      );
+      if (!split) return list;
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: 320, child: list),
+          const VerticalDivider(width: 1),
+          Expanded(
+            child: selection == null || orgId == null
+                ? const Center(child: Text('Select a saved message'))
+                : _SavedMessageDetail(
+                    key: ValueKey(selection.id),
+                    item: selection,
+                    orgId: orgId,
+                    inline: true,
+                  ),
+          ),
+        ],
+      );
+    },
   );
 }
 
-class _SavedMessageDialog extends ConsumerStatefulWidget {
-  const _SavedMessageDialog({required this.item, required this.orgId});
+class _SavedMessageDetail extends ConsumerStatefulWidget {
+  const _SavedMessageDetail({
+    super.key,
+    required this.item,
+    required this.orgId,
+    this.inline = false,
+  });
   final LaterMessage item;
   final String orgId;
+  final bool inline;
   @override
-  ConsumerState<_SavedMessageDialog> createState() =>
-      _SavedMessageDialogState();
+  ConsumerState<_SavedMessageDetail> createState() =>
+      _SavedMessageDetailState();
 }
 
-class _SavedMessageDialogState extends ConsumerState<_SavedMessageDialog> {
+class _SavedMessageDetailState extends ConsumerState<_SavedMessageDetail> {
   late Future<Map<String, dynamic>?> _message;
   late final String? _userId;
   @override
@@ -180,111 +226,133 @@ class _SavedMessageDialogState extends ConsumerState<_SavedMessageDialog> {
     final changed =
         ref.watch(workspaceProvider).selectedWorkspace?.id != widget.orgId ||
         ref.watch(authNotifierProvider).user?.id != _userId;
-    return AlertDialog(
-      title: Text(
-        widget.item.channelName.isEmpty
-            ? 'Saved message'
-            : widget.item.channelName,
-      ),
-      content: SizedBox(
-        width: 560,
-        child: changed
-            ? const Text(
-                'Workspace changed. Reopen Later in the selected workspace.',
-              )
-            : FutureBuilder<Map<String, dynamic>?>(
-                future: _message,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState != ConnectionState.done) {
-                    return const SizedBox(
-                      height: 80,
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text(
-                          'Could not load the original message. It may be inaccessible, or the history search limit was reached.',
-                        ),
-                        TextButton(
-                          onPressed: () => setState(_load),
-                          child: const Text('Retry'),
-                        ),
-                      ],
-                    );
-                  }
-                  final message = snapshot.data;
-                  if (message == null) {
-                    return const Text(
-                      'This message is no longer available in the conversation. You can remove it from Later.',
-                    );
-                  }
-                  return SingleChildScrollView(
-                    child: SelectableText(
-                      threadText(
-                        (message['message'] ?? message['content'] ?? '')
-                            .toString(),
-                      ),
+    final title = Text(
+      widget.item.channelName.isEmpty
+          ? 'Saved message'
+          : widget.item.channelName,
+    );
+    final content = changed
+        ? const Text(
+            'Workspace changed. Reopen Later in the selected workspace.',
+          )
+        : FutureBuilder<Map<String, dynamic>?>(
+            future: _message,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const SizedBox(
+                  height: 80,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+              if (snapshot.hasError) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Could not load the original message. It may be inaccessible, or the history search limit was reached.',
                     ),
-                  );
-                },
-              ),
-      ),
-      actions: [
+                    TextButton(
+                      onPressed: () => setState(_load),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                );
+              }
+              final message = snapshot.data;
+              if (message == null) {
+                return const Text(
+                  'This message is no longer available in the conversation. You can remove it from Later.',
+                );
+              }
+              return SingleChildScrollView(
+                child: SelectableText(
+                  threadText(
+                    (message['message'] ?? message['content'] ?? '').toString(),
+                  ),
+                ),
+              );
+            },
+          );
+    final actions = [
+      if (!widget.inline)
         TextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
         ),
-        if (!changed)
-          TextButton(
-            onPressed: () {
-              final conversations =
-                  ref.read(dmListProvider).value ?? const <DmConversation>[];
-              final matching = conversations.where(
-                (c) => c.channelId == widget.item.channelId,
-              );
-              if (matching.isNotEmpty) {
-                final dm = matching.first;
-                ref
-                    .read(homeSidebarProvider.notifier)
-                    .setType(HomeSidebarType.dms);
-                if (dm.channelType.toLowerCase().contains('group')) {
-                  ref
-                      .read(activeChatProvider.notifier)
-                      .selectGroupDm(dm.channelId);
-                } else {
-                  ref
-                      .read(activeChatProvider.notifier)
-                      .selectDirectMessage(dm.participantId);
-                }
-              } else if (widget.item.isDm) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Conversation unavailable. Refresh your DM list.',
-                    ),
-                  ),
-                );
-                return;
-              } else {
-                ref
-                    .read(homeSidebarProvider.notifier)
-                    .setType(HomeSidebarType.home);
+      if (!changed)
+        TextButton(
+          onPressed: () {
+            final conversations =
+                ref.read(dmListProvider).value ?? const <DmConversation>[];
+            final matching = conversations.where(
+              (c) => c.channelId == widget.item.channelId,
+            );
+            if (matching.isNotEmpty) {
+              final dm = matching.first;
+              ref
+                  .read(homeSidebarProvider.notifier)
+                  .setType(HomeSidebarType.dms);
+              if (dm.channelType.toLowerCase().contains('group')) {
                 ref
                     .read(activeChatProvider.notifier)
-                    .selectChannel(
-                      widget.item.channelName,
-                      channelId: widget.item.channelId,
-                    );
+                    .selectGroupDm(dm.channelId);
+              } else {
+                ref
+                    .read(activeChatProvider.notifier)
+                    .selectDirectMessage(dm.participantId);
               }
-              Navigator.pop(context);
-              context.go(AppRouter.home);
-            },
-            child: const Text('Open conversation'),
+            } else if (widget.item.isDm) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Conversation unavailable. Refresh your DM list.',
+                  ),
+                ),
+              );
+              return;
+            } else {
+              ref
+                  .read(homeSidebarProvider.notifier)
+                  .setType(HomeSidebarType.home);
+              ref
+                  .read(activeChatProvider.notifier)
+                  .selectChannel(
+                    widget.item.channelName,
+                    channelId: widget.item.channelId,
+                  );
+            }
+            if (!widget.inline) Navigator.pop(context);
+            context.go(AppRouter.home);
+          },
+          child: const Text('Open conversation'),
+        ),
+    ];
+    if (!widget.inline) {
+      return AlertDialog(
+        title: title,
+        content: SizedBox(width: 560, child: content),
+        actions: actions,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DefaultTextStyle(
+            style: context.textTheme.headlineSmall!,
+            child: title,
           ),
-      ],
+          const SizedBox(height: 16),
+          Expanded(
+            child: Align(alignment: Alignment.topLeft, child: content),
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(children: actions),
+          ),
+        ],
+      ),
     );
   }
 }

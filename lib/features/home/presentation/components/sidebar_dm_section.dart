@@ -6,7 +6,9 @@ import 'package:zedu/features/features.dart';
 /// conversations in the same order as the DMs tab. Selecting one opens it in
 /// the DMs tab.
 class SidebarDmSection extends ConsumerWidget {
-  const SidebarDmSection({super.key});
+  const SidebarDmSection({super.key, this.onNavigate});
+
+  final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,6 +41,7 @@ class SidebarDmSection extends ConsumerWidget {
                 onPressed: () {
                   ref.read(selectedDmProvider.notifier).select(null);
                   ref.read(activeChatProvider.notifier).selectNewGroupChat();
+                  onNavigate?.call();
                 },
                 icon: Icon(
                   Icons.edit_note,
@@ -52,7 +55,7 @@ class SidebarDmSection extends ConsumerWidget {
             ],
           ),
         ),
-        const SidebarDmList(),
+        SidebarDmList(onNavigate: onNavigate),
       ],
     );
   }
@@ -83,7 +86,9 @@ List<DmConversation> homeSidebarDmOrder(
 
 /// The conversations under the Direct messages heading.
 class SidebarDmList extends ConsumerWidget {
-  const SidebarDmList({super.key});
+  const SidebarDmList({super.key, this.onNavigate});
+
+  final VoidCallback? onNavigate;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -141,6 +146,7 @@ class SidebarDmList extends ConsumerWidget {
                   ref
                       .read(homeSidebarProvider.notifier)
                       .setType(HomeSidebarType.dms);
+                  onNavigate?.call();
                 },
                 onSecondaryTap: (position) =>
                     showDmRowMenu(context, ref, conversation, position),

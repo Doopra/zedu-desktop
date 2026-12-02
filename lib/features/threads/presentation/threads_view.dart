@@ -5,23 +5,37 @@ import 'package:zedu/features/features.dart';
 class ThreadsView extends ConsumerWidget {
   const ThreadsView({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    body: SafeArea(
-      child: Row(
-        children: [
-          AppSidebarRail(
-            activeType: null,
-            threadsSelected: true,
-            onTypeSelected: (type) {
-              ref.read(homeSidebarProvider.notifier).setType(type);
-              context.go(AppRouter.home);
-            },
-          ),
-          const Expanded(child: ThreadsInboxBody()),
-        ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      body: SafeArea(
+        child: Row(
+          children: [
+            AppSidebarRail(
+              activeType: null,
+              threadsSelected: true,
+              onTypeSelected: (type) {
+                ref.read(homeSidebarProvider.notifier).setType(type);
+                context.go(AppRouter.home);
+              },
+            ),
+            if (MediaQuery.sizeOf(context).width >= 720)
+              ResizableSidebar(
+                initialWidth:
+                    ref.read(sidebarWidthProvider) ??
+                    ResizableSidebar.defaultInitialWidth,
+                onWidthChanged: ref
+                    .read(sidebarWidthProvider.notifier)
+                    .setWidth,
+                child: WorkspaceNavigationSidebar(
+                  onNavigate: () => context.go(AppRouter.home),
+                ),
+              ),
+            const Expanded(child: ThreadsInboxBody()),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ThreadsInboxBody extends ConsumerWidget {
