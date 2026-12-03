@@ -1092,10 +1092,26 @@ class _DmChatHeader extends StatelessWidget {
       ),
       child: Row(
         children: [
-          AppAvatar(
-            size: AppSizes.avatar24,
-            initials: participantInitial,
-            imageUrl: conversation.effectiveAvatarUrl,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AppAvatar(
+                size: AppSizes.avatar24,
+                initials: participantInitial,
+                imageUrl: conversation.effectiveAvatarUrl,
+              ),
+              if (!isOwnSpace &&
+                  !conversation.isGroupConversation &&
+                  !conversation.participantDeactivated)
+                Positioned(
+                  right: -3,
+                  bottom: -3,
+                  child: PresenceDot(
+                    online: conversation.participantOnline,
+                    size: 10,
+                  ),
+                ),
+            ],
           ),
           const SizedBox(width: AppSpacing.s8),
           Expanded(
@@ -1139,11 +1155,84 @@ class _DmChatHeader extends StatelessWidget {
                     style: AppTextStyles.meta.copyWith(
                       color: colors.textSecondary.withValues(alpha: 0.7),
                     ),
+                  )
+                else if (!isOwnSpace)
+                  Text(
+                    conversation.participantDeactivated
+                        ? 'Deactivated'
+                        : conversation.participantOnline
+                        ? 'Active'
+                        : 'Inactive',
+                    style: AppTextStyles.meta.copyWith(
+                      color:
+                          conversation.participantOnline &&
+                              !conversation.participantDeactivated
+                          ? colors.presenceActive
+                          : colors.textSecondary.withValues(alpha: 0.7),
+                    ),
                   ),
               ],
             ),
           ),
           const SizedBox(width: 8),
+          if (conversation.isGroupConversation) ...[
+            IconButton(
+              tooltip: 'Group members',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(
+                width: AppSizes.hit28,
+                height: AppSizes.hit28,
+              ),
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: Icon(
+                Icons.group_outlined,
+                size: AppSizes.icon16,
+                color: colors.textPrimary,
+              ),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Group members'),
+                  content: SizedBox(
+                    width: 360,
+                    child: conversation.participants.isEmpty
+                        ? const Text('No member information available.')
+                        : ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final member in conversation.participants)
+                                ListTile(
+                                  title: Text(
+                                    member.username.isNotEmpty
+                                        ? member.username
+                                        : member.email.isNotEmpty
+                                        ? member.email
+                                        : 'Unknown member',
+                                  ),
+                                  subtitle: Text(
+                                    member.deactivated
+                                        ? 'Deactivated'
+                                        : member.online
+                                        ? 'Active'
+                                        : 'Inactive',
+                                  ),
+                                ),
+                            ],
+                          ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
           Consumer(
             builder: (context, ref, child) {
               return InkWell(
