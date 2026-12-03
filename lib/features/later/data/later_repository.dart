@@ -63,12 +63,17 @@ class LaterRepository {
     for (var page = 1; page <= 100; page++) {
       final response = await api.get<Map<String, dynamic>>(
         path: isDm
-            ? '/channels/${item.channelId}/messages'
+            ? '/dms/channels/${item.channelId}/threads'
             : '/threads/channels/${item.channelId}',
         queryParameters: {'page': page, 'limit': 50},
       );
       final data = response.data['messages'] ?? response.data['data'];
-      final list = data is Map ? data['messages'] ?? data['data'] : data;
+      final envelope = data is Map ? data : response.data;
+      final list = envelope['messages'] ?? envelope['data'];
+      if (list == null &&
+          (envelope.containsKey('messages') || envelope.containsKey('data'))) {
+        return null;
+      }
       if (list is! List) {
         throw const ApiFailure(
           message: 'Could not read the original conversation.',
