@@ -33,6 +33,7 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
     final status = authUser?.status ?? UserStatus.empty;
     final isOnline = status.online;
     final pausedUntil = settings.isDndActive ? settings.dndUntil : null;
+    final menuHighlight = colors.menuHighlight;
 
     // Sit the card just outside the rail and keep it inside the window: it
     // grows to [_maxCardWidth] and shrinks on windows too narrow for that.
@@ -163,9 +164,8 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                 padding: const EdgeInsets.symmetric(
                   horizontal: _cardHorizontalPadding,
                 ),
-                child: InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  borderRadius: BorderRadius.circular(8),
+                child: _HighlightedInkWell(
+                  highlightColor: menuHighlight,
                   onTap: () async {
                     Navigator.pop(context);
                     await showDialog<void>(
@@ -173,14 +173,18 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                       builder: (_) => const SetStatusDialog(),
                     );
                   },
-                  child: Container(
+                  builder: (active) => Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      border: Border.all(color: colors.divider),
+                      border: Border.all(
+                        color: active
+                            ? colors.onPrimary.withValues(alpha: 0.35)
+                            : colors.divider,
+                      ),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Row(
@@ -193,7 +197,7 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                         else
                           Icon(
                             Icons.sentiment_satisfied_alt_outlined,
-                            color: colors.textHint,
+                            color: active ? colors.onPrimary : colors.textHint,
                             size: 20,
                           ),
                         const SizedBox(width: 10),
@@ -203,9 +207,11 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                                 ? (status.text ?? 'Status set')
                                 : 'Update your status',
                             style: TextStyle(
-                              color: status.hasCustomStatus
-                                  ? colors.textPrimary
-                                  : colors.textHint,
+                              color: active
+                                  ? colors.onPrimary
+                                  : (status.hasCustomStatus
+                                        ? colors.textPrimary
+                                        : colors.textHint),
                               fontSize: 13,
                             ),
                             maxLines: 1,
@@ -280,10 +286,10 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                 _MenuItemButton(
                   icon: Icons.notifications_off_outlined,
                   label: 'Pause notifications',
-                  trailing: Icon(
+                  trailingBuilder: (active) => Icon(
                     _showPauseOptions ? Icons.expand_less : Icons.expand_more,
                     size: 18,
-                    color: colors.textHint,
+                    color: active ? colors.onPrimary : colors.textHint,
                   ),
                   onTap: () =>
                       setState(() => _showPauseOptions = !_showPauseOptions),
@@ -356,13 +362,62 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
   }
 }
 
+/// Draws the purple highlight itself, rather than relying on InkWell's
+/// themed hover colour, so the profile menu looks the same on every desktop.
+class _HighlightedInkWell extends StatefulWidget {
+  const _HighlightedInkWell({
+    required this.builder,
+    required this.onTap,
+    required this.highlightColor,
+    this.borderRadius = const BorderRadius.all(Radius.circular(8)),
+  });
+
+  final Widget Function(bool active) builder;
+  final VoidCallback onTap;
+  final Color highlightColor;
+  final BorderRadius borderRadius;
+
+  @override
+  State<_HighlightedInkWell> createState() => _HighlightedInkWellState();
+}
+
+class _HighlightedInkWellState extends State<_HighlightedInkWell> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = _hovered || _focused;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        decoration: BoxDecoration(
+          color: active ? widget.highlightColor : Colors.transparent,
+          borderRadius: widget.borderRadius,
+        ),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: widget.borderRadius,
+          hoverColor: Colors.transparent,
+          focusColor: Colors.transparent,
+          onFocusChange: (focused) => setState(() => _focused = focused),
+          onTap: widget.onTap,
+          child: widget.builder(active),
+        ),
+      ),
+    );
+  }
+}
+
 // ── Internal helper widget ─────────────────────────────────────────────────────
 
 class _MenuItemButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? subtitle;
-  final Widget? trailing;
+  final Widget Function(bool active)? trailingBuilder;
   final VoidCallback onTap;
   final Color? iconColor;
   final bool isHighlight;
@@ -373,7 +428,7 @@ class _MenuItemButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.subtitle,
-    this.trailing,
+    this.trailingBuilder,
     this.iconColor,
     this.isHighlight = false,
     this.isError = false,
@@ -382,51 +437,66 @@ class _MenuItemButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final itemColor = isError
-        ? colors.error
-        : (isHighlight ? colors.accent : colors.textPrimary);
-    final resolvedIconColor = iconColor ?? itemColor;
 
-    return InkWell(
-      mouseCursor: SystemMouseCursors.click,
+    return _HighlightedInkWell(
+      highlightColor: colors.menuHighlight,
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: _cardHorizontalPadding,
-          vertical: 8,
-        ),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: resolvedIconColor),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: itemColor,
-                      fontSize: 13,
-                      fontWeight: isHighlight || isError
-                          ? FontWeight.w500
-                          : FontWeight.normal,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 2),
+      builder: (active) {
+        final itemColor = active
+            ? colors.onPrimary
+            : (isError
+                  ? colors.error
+                  : (isHighlight ? colors.accent : colors.textPrimary));
+        final resolvedIconColor = active
+            ? colors.onPrimary
+            : (iconColor ?? itemColor);
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: _cardHorizontalPadding,
+            vertical: 8,
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: resolvedIconColor),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      subtitle!,
-                      style: TextStyle(color: colors.textHint, fontSize: 11),
+                      label,
+                      style: TextStyle(
+                        color: itemColor,
+                        fontSize: 13,
+                        fontWeight: isHighlight || isError
+                            ? FontWeight.w500
+                            : FontWeight.normal,
+                      ),
                     ),
+                    if (subtitle != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle!,
+                        style: TextStyle(
+                          color: active
+                              ? colors.onPrimary.withValues(alpha: 0.75)
+                              : colors.textHint,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-          ],
-        ),
-      ),
+              if (trailingBuilder != null) ...[
+                const SizedBox(width: 8),
+                trailingBuilder!(active),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }
@@ -485,21 +555,28 @@ class _PauseDurationOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return InkWell(
-      mouseCursor: SystemMouseCursors.click,
+    return _HighlightedInkWell(
+      highlightColor: colors.menuHighlight,
       borderRadius: BorderRadius.circular(6),
       onTap: onTap,
-      child: Padding(
+      builder: (active) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
             Expanded(
               child: Text(
                 label,
-                style: TextStyle(color: colors.textPrimary, fontSize: 13),
+                style: TextStyle(
+                  color: active ? colors.onPrimary : colors.textPrimary,
+                  fontSize: 13,
+                ),
               ),
             ),
-            Icon(Icons.chevron_right, size: 16, color: colors.textHint),
+            Icon(
+              Icons.chevron_right,
+              size: 16,
+              color: active ? colors.onPrimary : colors.textHint,
+            ),
           ],
         ),
       ),

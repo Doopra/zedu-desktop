@@ -18,6 +18,9 @@ class AppPalette {
   final Color errorBg;
   final Color primaryBg;
 
+  /// Hover/focus background for profile-menu rows.
+  final Color menuHighlight;
+
   /// Green dot — user is active/online.
   final Color presenceActive;
 
@@ -51,6 +54,7 @@ class AppPalette {
     required this.error,
     required this.errorBg,
     required this.primaryBg,
+    required this.menuHighlight,
     required this.presenceActive,
     required this.presenceAway,
     required this.mention,
@@ -76,6 +80,7 @@ class AppPalette {
     error: Color(0xFFEF4444),
     errorBg: Color(0xFFFFF1F1),
     primaryBg: Color(0xFFF3EFFF),
+    menuHighlight: Color(0xFF371C4B),
     presenceActive: Color(0xFF22C55E),
     presenceAway: Color(0x661E1E1E),
     mention: Color(0xFF1264A3),
@@ -101,6 +106,7 @@ class AppPalette {
     error: Color(0xFFF87171),
     errorBg: Color(0xFF3B1A1A),
     primaryBg: Color(0xFF2A2650),
+    menuHighlight: Color(0xFF371C4B),
     presenceActive: Color(0xFF22C55E),
     presenceAway: Color(0x99FFFFFF),
     mention: Color(0xFF6CB6FF),
