@@ -170,6 +170,17 @@ Check that:
 
 ---
 
+## UI and styling
+
+All UI work follows the [style guide](docs/STYLE_GUIDE.md): exact font sizes, weights, spacing, radii, row heights and component specs, measured from the references in `tests/reference_images/`.
+
+- Use the guide's tokens and `AppPalette` colours, not literal numbers or `Color(0x…)` values.
+- A PR that changes UI attaches a screenshot of the changed screen at 100% OS scaling and zoom (Ctrl+0), next to the matching reference.
+- A value within ±1 px of the guide passes review.
+- If you need a value the guide doesn't have, add it to the guide in the same PR and say why.
+
+---
+
 ## Protected files
 
 These are owned by the reviewers. The **Protected files** check fails any PR that changes them, unless a reviewer has agreed it first and added the `config-change-approved` label:
