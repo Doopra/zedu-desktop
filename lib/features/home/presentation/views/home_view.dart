@@ -2,7 +2,9 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class HomeView extends ConsumerStatefulWidget {
-  const HomeView({super.key});
+  const HomeView({super.key, this.initialTab});
+
+  final HomeSidebarType? initialTab;
 
   @override
   ConsumerState<HomeView> createState() => _HomeViewState();
@@ -17,6 +19,11 @@ class _HomeViewState extends ConsumerState<HomeView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final initialTab = widget.initialTab;
+      if (initialTab != null) {
+        ref.read(homeSidebarProvider.notifier).setType(initialTab);
+      }
       _loadCredits(ref.read(creditsOrgIdProvider));
     });
   }
@@ -71,11 +78,13 @@ class _HomeViewState extends ConsumerState<HomeView> {
                             offstage: showOffice,
                             child: Row(
                               children: [
-                                // Buzz is a full-width page, as on the web.
+                                // Buzz and Later use the full content area.
                                 // The sidebar stays mounted so it keeps the
                                 // width the user dragged it to.
                                 Visibility(
-                                  visible: sidebarType != HomeSidebarType.buzz,
+                                  visible:
+                                      sidebarType != HomeSidebarType.buzz &&
+                                      sidebarType != HomeSidebarType.later,
                                   maintainState: true,
                                   child: sidebarVisible
                                       ? ResizableSidebar(
@@ -231,7 +240,13 @@ class _MainSidebarSwitcher extends ConsumerWidget {
     if (state == HomeSidebarType.files) {
       return const FilesSidebar();
     }
-    return const _MainSidebar();
+    return WorkspaceNavigationSidebar(
+      onNavigate: state == HomeSidebarType.threads
+          ? () => ref
+                .read(homeSidebarProvider.notifier)
+                .setType(HomeSidebarType.home)
+          : null,
+    );
   }
 }
 
@@ -281,6 +296,17 @@ class _ChatAreaSwitcher extends ConsumerWidget {
     if (state == HomeSidebarType.files) {
       return const FilesView();
     }
+    if (state == HomeSidebarType.threads) {
+      return const ThreadsInboxBody();
+    }
+    if (state == HomeSidebarType.later) {
+      return LaterBody(
+        key: ValueKey((
+          ref.watch(workspaceProvider).selectedWorkspace?.id,
+          ref.watch(authNotifierProvider).user?.id,
+        )),
+      );
+    }
     if (state == HomeSidebarType.buzz) {
       return const BuzzView();
     }
@@ -288,14 +314,18 @@ class _ChatAreaSwitcher extends ConsumerWidget {
   }
 }
 
-class _MainSidebar extends ConsumerStatefulWidget {
-  const _MainSidebar();
+class WorkspaceNavigationSidebar extends ConsumerStatefulWidget {
+  const WorkspaceNavigationSidebar({super.key, this.onNavigate});
+
+  final VoidCallback? onNavigate;
 
   @override
-  ConsumerState<_MainSidebar> createState() => _MainSidebarState();
+  ConsumerState<WorkspaceNavigationSidebar> createState() =>
+      _WorkspaceNavigationSidebarState();
 }
 
-class _MainSidebarState extends ConsumerState<_MainSidebar> {
+class _WorkspaceNavigationSidebarState
+    extends ConsumerState<WorkspaceNavigationSidebar> {
   bool _channelsExpanded = true;
 
   @override
@@ -358,7 +388,7 @@ class _MainSidebarState extends ConsumerState<_MainSidebar> {
                     ),
                   ),
                   if (_channelsExpanded) ...[
-                    const SidebarChannelList(),
+                    SidebarChannelList(onNavigate: widget.onNavigate),
                     const _AddChannelButton(),
                   ],
                   const SidebarDmSection(),
