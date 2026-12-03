@@ -729,6 +729,25 @@ void main() {
       expect(find.text('Delete message'), findsNothing);
     });
 
+    testWidgets('a loaded message the server marks "success" still offers '
+        'forwarding', (tester) async {
+      await pumpList(
+        tester,
+        Success([
+          ChannelMessage.fromJson({
+            'thread_id': 'loaded-id',
+            'full_name': 'Ada',
+            'message': 'Loaded from the server',
+            'status': 'success',
+          }),
+        ]),
+      );
+
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      expect(find.text('Forward message'), findsOneWidget);
+    });
+
     testWidgets('only your own messages get the actions menu', (tester) async {
       await pumpList(tester, const Success([mine, theirs]));
 

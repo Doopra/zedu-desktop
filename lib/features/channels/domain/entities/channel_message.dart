@@ -159,7 +159,8 @@ class ChannelMessage {
       createdAt: DateTime.tryParse(
         json['created_at']?.toString() ?? '',
       )?.toLocal(),
-      status: json['status']?.toString(),
+      // The server's `status` (always "success") is not the local send state,
+      // which only pending messages carry; a loaded message has been sent.
       media: mediaFrom(json['media'] ?? json['files'] ?? json['attachments']),
       mentions: mediaFrom(json['mentions']),
       threadId: nonEmpty(json['thread_id']) ?? nonEmpty(json['id']),
