@@ -171,10 +171,7 @@ class MessageSearchTarget {
 
 class MessageSearchTargetNotifier extends Notifier<MessageSearchTarget?> {
   @override
-  MessageSearchTarget? build() {
-    ref.watch(currentOrgIdProvider);
-    return null;
-  }
+  MessageSearchTarget? build() => null;
 
   void open(String channelId, String messageId) {
     state = MessageSearchTarget(channelId, messageId);
