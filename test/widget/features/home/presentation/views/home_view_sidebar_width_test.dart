@@ -84,6 +84,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          savedMessagesProvider.overrideWith((ref) async => []),
           authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
           creditsNotifierProvider.overrideWith(_FakeCreditsNotifier.new),
           channelProvider.overrideWith(_FakeChannelNotifier.new),
@@ -125,5 +126,35 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.getSize(sidebar).width, dragged);
+  });
+  testWidgets('Threads and Later switch tabs within the desktop shell', (
+    tester,
+  ) async {
+    final container = await pumpHome(tester);
+    final shell = tester.element(find.byType(HomeView));
+    final search = find.byKey(const Key('home-search-messages'));
+    final sidebar = find.byKey(const ValueKey('resizable-sidebar'));
+
+    await tester.tap(find.text('Threads'));
+    await tester.pumpAndSettle();
+    expect(container.read(homeSidebarProvider), HomeSidebarType.threads);
+    expect(find.byType(ThreadsInboxBody), findsOneWidget);
+    expect(sidebar, findsOneWidget);
+    expect(search, findsOneWidget);
+    expect(tester.element(find.byType(HomeView)), same(shell));
+
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+    expect(container.read(homeSidebarProvider), HomeSidebarType.later);
+    expect(find.byType(LaterBody), findsOneWidget);
+    expect(sidebar, findsNothing);
+    expect(search, findsOneWidget);
+    expect(tester.element(find.byType(HomeView)), same(shell));
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+    expect(sidebar, findsOneWidget);
+    expect(tester.element(find.byType(HomeView)), same(shell));
   });
 }

@@ -1,35 +1,6 @@
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
-class LaterView extends ConsumerWidget {
-  const LaterView({super.key});
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    body: SafeArea(
-      child: Row(
-        children: [
-          AppSidebarRail(
-            activeType: null,
-            laterSelected: true,
-            onTypeSelected: (type) {
-              ref.read(homeSidebarProvider.notifier).setType(type);
-              context.go(AppRouter.home);
-            },
-          ),
-          Expanded(
-            child: LaterBody(
-              key: ValueKey((
-                ref.watch(workspaceProvider).selectedWorkspace?.id,
-                ref.watch(authNotifierProvider).user?.id,
-              )),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 class LaterBody extends ConsumerStatefulWidget {
   const LaterBody({super.key});
   @override
