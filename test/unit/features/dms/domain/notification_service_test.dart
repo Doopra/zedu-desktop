@@ -217,5 +217,9 @@ class _FakeDmListNotifier extends AsyncNotifier<List<DmConversation>>
   }
 
   @override
-  void recordIncomingMessage(String channelId, Map<String, dynamic> message) {}
+  void recordIncomingMessage(
+    String channelId,
+    Map<String, dynamic> message, {
+    bool countUnread = false,
+  }) {}
 }
