@@ -127,6 +127,11 @@ class ChatHistoryNotifier extends ChangeNotifier {
       final repository = ref.read(dmRepositoryProvider);
       final loaded = await repository.getMessages(channelId, page: 1);
       if (_isDisposed) return;
+      // The DM threads endpoint marks this conversation read on the server.
+      if (ref.exists(dmListProvider) &&
+          ref.read(selectedDmProvider)?.channelId == channelId) {
+        ref.read(dmListProvider.notifier).clearUnread(channelId);
+      }
       final visible = loaded.where((m) => !_isCleared(m)).toList();
       // Keep messages sent (or failing to send) while the history was missing.
       final unsent = messages.where((m) => m['status'] != null);

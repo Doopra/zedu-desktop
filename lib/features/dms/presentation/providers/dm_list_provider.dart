@@ -24,7 +24,13 @@ class SelectedDmNotifier extends Notifier<DmConversation?> {
   }
 
   void select(DmConversation? conversation) {
+    // Preserve the selected snapshot for the chat's jump-to-unread marker.
     state = conversation;
+    if (conversation != null &&
+        conversation.channelId.isNotEmpty &&
+        ref.exists(dmListProvider)) {
+      ref.read(dmListProvider.notifier).clearUnread(conversation.channelId);
+    }
   }
 }
 
@@ -257,6 +263,20 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     state = AsyncValue.data([
       for (var i = 0; i < current.length; i++)
         i == index ? conversation.withLatestMessage(thread) : current[i],
+    ]);
+  }
+
+  void clearUnread(String channelId) {
+    final conversations = state.asData?.value;
+    if (conversations == null ||
+        !conversations.any(
+          (item) => item.channelId == channelId && item.isUnread,
+        )) {
+      return;
+    }
+    state = AsyncData([
+      for (final item in conversations)
+        item.channelId == channelId ? item.withoutUnread() : item,
     ]);
   }
 

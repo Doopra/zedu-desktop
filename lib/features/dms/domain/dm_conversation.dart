@@ -64,23 +64,34 @@ class DmConversation {
 
   /// This conversation with [thread] as its newest message, so its preview
   /// and [lastActivityAt] show it.
-  DmConversation withLatestMessage(DmPreviewThread thread) => DmConversation(
-    channelId: channelId,
-    username: username,
-    participantId: participantId,
-    participantEmail: participantEmail,
-    avatarUrl: avatarUrl,
-    defaultAvatarUrl: defaultAvatarUrl,
-    channelType: channelType,
-    isFavourite: isFavourite,
-    threadCount: threadCount,
-    lastThreadId: lastThreadId,
-    lastReadAt: lastReadAt,
-    previewMessage: thread.message.isEmpty ? previewMessage : thread.message,
-    previewThreads: [thread, ...previewThreads],
-    participants: participants,
-    unreadCount: unreadCount,
-  );
+  DmConversation withLatestMessage(DmPreviewThread thread) =>
+      _copy(thread: thread);
+
+  DmConversation withoutUnread() =>
+      unreadCount == 0 ? this : _copy(unreadCount: 0);
+
+  DmConversation _copy({DmPreviewThread? thread, int? unreadCount}) =>
+      DmConversation(
+        channelId: channelId,
+        username: username,
+        participantId: participantId,
+        participantEmail: participantEmail,
+        avatarUrl: avatarUrl,
+        defaultAvatarUrl: defaultAvatarUrl,
+        channelType: channelType,
+        isFavourite: isFavourite,
+        threadCount: threadCount,
+        lastThreadId: lastThreadId,
+        lastReadAt: lastReadAt,
+        previewMessage: thread == null || thread.message.isEmpty
+            ? previewMessage
+            : thread.message,
+        previewThreads: thread == null
+            ? previewThreads
+            : [thread, ...previewThreads],
+        participants: participants,
+        unreadCount: unreadCount ?? this.unreadCount,
+      );
 
   factory DmConversation.fromJson(Map<String, dynamic> json) {
     final rawThreads = json['preview_thread'];
