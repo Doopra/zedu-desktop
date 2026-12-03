@@ -1468,20 +1468,32 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
           ),
 
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: _isEditMode ? colors.primary : colors.primary,
-                width: 1.5,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s20,
+            0,
+            AppSpacing.s20,
+            AppSpacing.s20,
+          ),
+          child: ListenableBuilder(
+            listenable: _focusNode,
+            builder: (context, child) => Container(
+              decoration: BoxDecoration(
+                color: colors.background,
+                border: Border.all(
+                  color: _isEditMode || _focusNode.hasFocus
+                      ? colors.primary
+                      : colors.borderOutline,
+                ),
+                borderRadius: BorderRadius.circular(AppRadii.r8),
               ),
-              borderRadius: BorderRadius.circular(8),
+              child: child,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                Container(
+                  height: 36,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Row(
                     children: [
                       ToolbarButton(
@@ -1535,7 +1547,7 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                     ],
                   ),
                 ),
-                Divider(height: 12, color: colors.divider),
+                Divider(height: 1, thickness: 1, color: colors.divider),
                 if (_isRecording) _buildRecordingBar(colors),
                 if (_voiceNote != null && !_isRecording)
                   _buildVoicePreviewBar(colors),
@@ -1546,7 +1558,9 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                     colors: colors,
                   ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s12,
+                  ),
                   child: Focus(
                     onKeyEvent: _handleKeyEvent,
                     child: TextField(
@@ -1560,24 +1574,24 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                             : widget.hintText ??
                                   'Message ${widget.recipientName} · '
                                       'Enter to send, Shift+Enter for a new line',
-                        hintStyle: TextStyle(
+                        hintStyle: AppTextStyles.body.copyWith(
                           color: colors.textHint,
-                          fontSize: 12,
                         ),
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.s8,
+                        ),
                       ),
-                      style: TextStyle(
+                      style: AppTextStyles.body.copyWith(
                         color: colors.textPrimary,
-                        fontSize: 13,
-                        height: 1.5,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Row(
                     children: [
                       ToolbarButton(
@@ -1606,7 +1620,6 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                         },
                         colors: colors,
                       ),
-                      const SizedBox(width: 2),
                       ToolbarButton(
                         icon: _showMoreActions ? Icons.close : Icons.add,
                         tooltip: _showMoreActions
@@ -1659,12 +1672,23 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                         message: 'Send message',
                         child: GestureDetector(
                           onTap: hasSendableContent ? _handleSend : null,
-                          child: Icon(
-                            Icons.send_rounded,
-                            color: hasSendableContent
-                                ? colors.primary
-                                : colors.textHint.withValues(alpha: 0.55),
-                            size: 22,
+                          child: Container(
+                            width: AppSizes.hit28,
+                            height: AppSizes.hit28,
+                            margin: const EdgeInsets.only(right: AppSpacing.s2),
+                            decoration: BoxDecoration(
+                              color: hasSendableContent
+                                  ? colors.primary
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(AppRadii.r6),
+                            ),
+                            child: Icon(
+                              Icons.send_rounded,
+                              color: hasSendableContent
+                                  ? colors.onPrimary
+                                  : colors.textHint.withValues(alpha: 0.55),
+                              size: AppSizes.icon16,
+                            ),
                           ),
                         ),
                       ),

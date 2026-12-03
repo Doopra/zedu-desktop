@@ -64,7 +64,12 @@ class _SaveLaterButtonState extends ConsumerState<SaveLaterButton> {
           ? () => ref.invalidate(savedMessagesProvider)
           : () => _toggle(saved),
       iconSize: 18,
-      visualDensity: VisualDensity.compact,
+      // As short as the sender line, so it doesn't make the message taller.
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 28, height: 20),
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       icon: Icon(saved ? Icons.bookmark : Icons.bookmark_border),
     );
   }

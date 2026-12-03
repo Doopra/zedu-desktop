@@ -936,8 +936,8 @@ void main() {
       find.ancestor(of: find.text('🔥'), matching: find.byType(Material)).first,
     );
 
-    expect(thumbsPill.color, colors.primary);
-    expect(firePill.color, colors.background);
+    expect(thumbsPill.color, colors.primaryBg);
+    expect(firePill.color, colors.textPrimary.withValues(alpha: 0.05));
   });
 
   testWidgets('the add-reaction button opens the picker and reacts (#2684)', (
@@ -1012,12 +1012,12 @@ void main() {
     expect(find.text('mimi joined this channel'), findsOneWidget);
     expect(find.textContaining('@mimi'), findsNothing);
     expect(
-      find.descendant(of: notice, matching: find.byType(CircleAvatar)),
+      find.descendant(of: notice, matching: find.byType(AppAvatar)),
       findsNothing,
     );
     // The normal message still gets the full tile.
     expect(find.byType(ChannelMessageTile), findsOneWidget);
-    expect(find.byType(CircleAvatar), findsOneWidget);
+    expect(find.byType(AppAvatar), findsOneWidget);
   });
 
   testWidgets('marks an edited message (edited) next to its time', (

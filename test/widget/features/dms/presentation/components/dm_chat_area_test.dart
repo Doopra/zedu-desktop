@@ -936,8 +936,11 @@ void main() {
       await pumpChat(tester, [message('m1', 'call me on **0801**')]);
 
       final text = find.text('call me on 0801', findRichText: true);
-      final start = tester.getTopLeft(text) + const Offset(1, 4);
-      final end = tester.getTopRight(text) + const Offset(-1, 4);
+      // Drag along the middle of the line: the body style's line height
+      // leaves leading above the glyphs.
+      final middle = tester.getCenter(text).dy;
+      final start = Offset(tester.getTopLeft(text).dx + 1, middle);
+      final end = Offset(tester.getTopRight(text).dx - 1, middle);
       final gesture = await tester.startGesture(
         start,
         kind: PointerDeviceKind.mouse,

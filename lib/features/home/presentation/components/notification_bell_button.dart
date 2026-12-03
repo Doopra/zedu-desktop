@@ -148,20 +148,20 @@ class _NotificationBellButtonState
             link: _layerLink,
             child: InkWell(
               onTap: _openPanel,
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(AppRadii.r8),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 7),
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     Container(
-                      width: 32,
-                      height: 32,
+                      width: AppSizes.hit36,
+                      height: AppSizes.hit36,
                       decoration: BoxDecoration(
                         color: isOpen
-                            ? colors.primary.withValues(alpha: 0.95)
+                            ? colors.onPrimary.withValues(alpha: 0.2)
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(7),
+                        borderRadius: BorderRadius.circular(AppRadii.r8),
                       ),
                       child: Icon(
                         Icons.notifications_none_outlined,

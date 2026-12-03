@@ -124,9 +124,12 @@ void main() {
       expect(find.text('4'), findsNothing);
       expect(
         tester.widget<Text>(find.text('random')).style?.fontWeight,
-        FontWeight.w600,
+        FontWeight.w700,
       );
-      expect(tester.widget<Text>(find.text('quiet')).style?.fontWeight, isNull);
+      expect(
+        tester.widget<Text>(find.text('quiet')).style?.fontWeight,
+        FontWeight.w400,
+      );
     });
 
     testWidgets('opening a channel clears its badge for good', (tester) async {
@@ -277,34 +280,21 @@ void main() {
         expect(isHighlighted(tester, 'random'), isFalse);
       });
 
-      testWidgets(
-        'renders accent indicator bar and distinct hash mark on active channel',
-        (tester) async {
-          await pumpList(tester, channels: FakeChannelNotifier.new);
+      testWidgets('fills the open channel row with the primary colour', (
+        tester,
+      ) async {
+        await pumpList(tester, channels: FakeChannelNotifier.new);
 
-          // Active channel has an accent DecoratedBox indicator bar
-          final generalItem = find.ancestor(
-            of: find.text('general'),
-            matching: find.byType(Ink),
+        Color? fill(String name) {
+          final ink = tester.widget<Ink>(
+            find.ancestor(of: find.text(name), matching: find.byType(Ink)),
           );
-          final indicator = find.descendant(
-            of: generalItem,
-            matching: find.byType(DecoratedBox),
-          );
-          expect(indicator, findsOneWidget);
+          return (ink.decoration as BoxDecoration?)?.color;
+        }
 
-          // Inactive channel does not have an indicator bar
-          final randomItem = find.ancestor(
-            of: find.text('random'),
-            matching: find.byType(Ink),
-          );
-          final randomIndicator = find.descendant(
-            of: randomItem,
-            matching: find.byType(DecoratedBox),
-          );
-          expect(randomIndicator, findsNothing);
-        },
-      );
+        expect(fill('general'), AppPalette.light.primary);
+        expect(fill('random'), Colors.transparent);
+      });
     });
 
     testWidgets('tapping a channel opens it', (tester) async {
