@@ -35,6 +35,15 @@ class _FakeChannelNotifier extends ChannelNotifier {
       ownerId: 'u1',
       membersCount: 2,
     ),
+    // No organisation id, so the sidebar lists it whatever is selected.
+    Channel(
+      id: 'c3',
+      name: 'design',
+      description: 'Design talk',
+      organisationId: '',
+      ownerId: 'u1',
+      membersCount: 2,
+    ),
   ];
 }
 
@@ -156,5 +165,36 @@ void main() {
     expect(container.read(homeSidebarProvider), HomeSidebarType.home);
     expect(sidebar, findsOneWidget);
     expect(tester.element(find.byType(HomeView)), same(shell));
+  });
+
+  testWidgets('a channel picked from the Threads sidebar opens on Home', (
+    tester,
+  ) async {
+    final container = await pumpHome(tester);
+
+    await tester.tap(find.text('Threads'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('design'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+    expect(container.read(activeChatProvider).channelId, 'c3');
+    expect(find.byType(ThreadsInboxBody), findsNothing);
+  });
+
+  testWidgets('New message opened from Threads stays open', (tester) async {
+    final container = await pumpHome(tester);
+
+    await tester.tap(find.text('Threads'));
+    await tester.pumpAndSettle();
+    container.read(activeChatProvider.notifier).selectNewGroupChat();
+    await tester.pumpAndSettle();
+
+    expect(container.read(homeSidebarProvider), HomeSidebarType.threads);
+    expect(
+      container.read(activeChatProvider).type,
+      ActiveChatType.newGroupChat,
+    );
+    expect(find.byType(NewGroupChatView), findsOneWidget);
   });
 }

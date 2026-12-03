@@ -75,7 +75,10 @@ void main() {
   group('UserProfileNotifier.updateAccount', () {
     late MockUserProfileRepository repository;
 
-    setUpAll(() => registerFallbackValue(ProfileAccount.empty()));
+    setUpAll(() {
+      registerFallbackValue(ProfileAccount.empty());
+      registerFallbackValue(const ProfileAvatarChange.remove());
+    });
 
     setUp(() {
       repository = MockUserProfileRepository();
@@ -230,6 +233,100 @@ void main() {
           container.read(userProfileNotifierProvider).successMessage,
           'Password updated successfully.',
         );
+      });
+    });
+
+    test('a saved avatar refreshes the signed-in user app-wide', () {
+      return ignoringProfileLoadError(() async {
+        when(
+          () => repository.updateAvatar(any()),
+        ).thenAnswer((_) async => const Success<void>(null));
+        when(() => repository.getAccount()).thenAnswer(
+          (_) async => Success(
+            ProfileAccount.empty().copyWith(avatarUrl: 'https://x/a.png'),
+          ),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+        final notifier = container.read(userProfileNotifierProvider.notifier);
+
+        final error = await notifier.updateAvatar(
+          ProfileAvatarChange.upload(
+            bytes: Uint8List.fromList([1, 2, 3]),
+            fileName: 'me.png',
+          ),
+        );
+
+        expect(error, isNull);
+        expect(auth.refreshes, 1);
+        expect(
+          container.read(userProfileNotifierProvider).account?.avatarUrl,
+          'https://x/a.png',
+        );
+      });
+    });
+
+    test('removing the avatar refreshes the signed-in user too', () {
+      return ignoringProfileLoadError(() async {
+        when(
+          () => repository.updateAvatar(any()),
+        ).thenAnswer((_) async => const Success<void>(null));
+        when(() => repository.getAccount()).thenAnswer(
+          (_) async => Success(ProfileAccount.empty().copyWith(avatarUrl: '')),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+
+        await container
+            .read(userProfileNotifierProvider.notifier)
+            .updateAvatar(const ProfileAvatarChange.remove());
+
+        expect(auth.refreshes, 1);
+      });
+    });
+
+    test('a failed avatar save does not refresh the signed-in user', () {
+      return ignoringProfileLoadError(() async {
+        when(() => repository.updateAvatar(any())).thenAnswer(
+          (_) async => const Failure<void>(
+            ApiFailure(message: 'Too big', kind: ApiFailureKind.client),
+          ),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+
+        final error = await container
+            .read(userProfileNotifierProvider.notifier)
+            .updateAvatar(
+              ProfileAvatarChange.upload(
+                bytes: Uint8List.fromList([1, 2, 3]),
+                fileName: 'me.png',
+              ),
+            );
+
+        expect(error, 'Too big');
+        expect(auth.refreshes, 0);
       });
     });
   });

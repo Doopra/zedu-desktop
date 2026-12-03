@@ -704,6 +704,50 @@ void main() {
       ).thenAnswer((_) async => const Success(null));
     });
 
+    testWidgets('a received message offers forwarding and no edit actions', (
+      tester,
+    ) async {
+      await pumpList(
+        tester,
+        const Success([
+          ChannelMessage(
+            id: 'received-id',
+            senderName: 'Ada',
+            text: 'A message to forward',
+            media: [
+              {'file_name': 'notes.pdf', 'url': 'https://files.test/notes.pdf'},
+            ],
+          ),
+        ]),
+      );
+
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      expect(find.text('Forward message'), findsOneWidget);
+      expect(find.text('Forward notes.pdf'), findsOneWidget);
+      expect(find.text('Edit message'), findsNothing);
+      expect(find.text('Delete message'), findsNothing);
+    });
+
+    testWidgets('a loaded message the server marks "success" still offers '
+        'forwarding', (tester) async {
+      await pumpList(
+        tester,
+        Success([
+          ChannelMessage.fromJson({
+            'thread_id': 'loaded-id',
+            'full_name': 'Ada',
+            'message': 'Loaded from the server',
+            'status': 'success',
+          }),
+        ]),
+      );
+
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      expect(find.text('Forward message'), findsOneWidget);
+    });
+
     testWidgets('only your own messages get the actions menu', (tester) async {
       await pumpList(tester, const Success([mine, theirs]));
 
@@ -892,8 +936,8 @@ void main() {
       find.ancestor(of: find.text('🔥'), matching: find.byType(Material)).first,
     );
 
-    expect(thumbsPill.color, colors.primary);
-    expect(firePill.color, colors.background);
+    expect(thumbsPill.color, colors.primaryBg);
+    expect(firePill.color, colors.textPrimary.withValues(alpha: 0.05));
   });
 
   testWidgets('the add-reaction button opens the picker and reacts (#2684)', (
@@ -968,12 +1012,12 @@ void main() {
     expect(find.text('mimi joined this channel'), findsOneWidget);
     expect(find.textContaining('@mimi'), findsNothing);
     expect(
-      find.descendant(of: notice, matching: find.byType(CircleAvatar)),
+      find.descendant(of: notice, matching: find.byType(AppAvatar)),
       findsNothing,
     );
     // The normal message still gets the full tile.
     expect(find.byType(ChannelMessageTile), findsOneWidget);
-    expect(find.byType(CircleAvatar), findsOneWidget);
+    expect(find.byType(AppAvatar), findsOneWidget);
   });
 
   testWidgets('marks an edited message (edited) next to its time', (

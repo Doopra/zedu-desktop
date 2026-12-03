@@ -474,6 +474,23 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
 
   @override
   Widget build(BuildContext context) {
+    final selected = widget.conversation;
+    final conversation =
+        selected.isGroupConversation && selected.channelId.isNotEmpty
+        ? ref.watch(
+                dmListProvider.select(
+                  (state) => state.value
+                      ?.where(
+                        (item) =>
+                            item.channelId == selected.channelId &&
+                            item.isGroupConversation,
+                      )
+                      .firstOrNull,
+                ),
+              ) ??
+              selected
+        : selected;
+
     final colors = context.colors;
     final isMuted = ref.watch(
       notificationSettingsProvider.select(
@@ -515,7 +532,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                     child: Column(
                       children: [
                         _DmChatHeader(
-                          conversation: widget.conversation,
+                          conversation: conversation,
                           isOwnSpace: _isOwnSpace,
                           isMuted: isMuted,
                           isPinned: isPinned,
@@ -568,8 +585,8 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                                       slivers: [
                                         SliverPadding(
                                           padding: const EdgeInsets.symmetric(
-                                            horizontal: 24,
-                                            vertical: 16,
+                                            horizontal: AppSpacing.s20,
+                                            vertical: AppSpacing.s8,
                                           ),
                                           sliver: SliverList(
                                             delegate:
@@ -677,7 +694,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                               : null,
                           channelId: widget.conversation.channelId,
                           draftKey: widget.conversation.conversationKey,
-                          participants: widget.conversation.participants,
+                          participants: conversation.participants,
                         ),
                       ],
                     ),
@@ -1068,62 +1085,65 @@ class _DmChatHeader extends StatelessWidget {
     final participantInitial = avatarInitial(conversation.displayName);
 
     return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      height: AppSizes.conversationHeader,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.divider)),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: colors.primary,
-            foregroundImage: conversation.effectiveAvatarUrl != null
-                ? NetworkImage(conversation.effectiveAvatarUrl!)
-                : null,
-            onForegroundImageError: conversation.effectiveAvatarUrl != null
-                ? ignoreAvatarError
-                : null,
-            child: Text(
-              participantInitial,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-              ),
-            ),
+          AppAvatar(
+            size: AppSizes.avatar24,
+            initials: participantInitial,
+            imageUrl: conversation.effectiveAvatarUrl,
           ),
-          const SizedBox(width: 12),
-          if (isOwnSpace)
-            RichText(
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: colors.textPrimary,
-                ),
-                children: [
-                  TextSpan(text: conversation.displayName),
-                  TextSpan(
-                    text: ' (you)',
-                    style: TextStyle(
-                      color: colors.textHint,
-                      fontWeight: FontWeight.normal,
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isOwnSpace)
+                  RichText(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: AppTextStyles.titleView.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                      children: [
+                        TextSpan(text: conversation.displayName),
+                        TextSpan(
+                          text: ' (you)',
+                          style: TextStyle(
+                            color: colors.textHint,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else
+                  Text(
+                    conversation.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.titleView.copyWith(
+                      color: colors.textPrimary,
                     ),
                   ),
-                ],
-              ),
-            )
-          else
-            Text(
-              conversation.displayName,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: colors.textPrimary,
-              ),
+                if (conversation.isGroupConversation)
+                  Text(
+                    '${conversation.memberCount} ${conversation.memberCount == 1 ? 'member' : 'members'}',
+                    style: AppTextStyles.meta.copyWith(
+                      color: colors.textSecondary.withValues(alpha: 0.7),
+                    ),
+                  ),
+              ],
             ),
-          const Spacer(),
+          ),
+          const SizedBox(width: 8),
           Consumer(
             builder: (context, ref, child) {
               return InkWell(
@@ -1139,15 +1159,15 @@ class _DmChatHeader extends StatelessWidget {
                 },
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  width: 34,
-                  height: 34,
+                  width: AppSizes.hit28,
+                  height: AppSizes.hit28,
                   decoration: BoxDecoration(
-                    border: Border.all(color: colors.divider),
-                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: colors.borderOutline),
+                    borderRadius: BorderRadius.circular(AppRadii.r8),
                   ),
                   child: Icon(
                     Icons.headphones_outlined,
-                    size: 18,
+                    size: AppSizes.icon16,
                     color: colors.textPrimary,
                   ),
                 ),
@@ -1413,6 +1433,32 @@ class _MessageBubble extends ConsumerWidget {
 
     final List<dynamic> media = (message['media'] as List<dynamic>?) ?? [];
 
+    void openForward([Map<dynamic, dynamic>? attachment]) {
+      final workspaceId = ref.read(currentOrgIdProvider);
+      final original = ChannelMessage(
+        id: messageId,
+        threadId: message['thread_id']?.toString(),
+        senderName: senderName,
+        text: content,
+        rawContent: message['content']?.toString() ?? '',
+        media: media,
+        mentions: message['mentions'] is List
+            ? message['mentions'] as List<dynamic>
+            : const [],
+      );
+      showDialog<void>(
+        context: context,
+        builder: (_) => ForwardContentDialog(
+          workspaceId: workspaceId,
+          sourceChannelId: channelId,
+          message: original,
+          attachment: attachment,
+        ),
+      );
+    }
+
+    final attachments = media.whereType<Map<dynamic, dynamic>>().toList();
+
     final savedMessages = ref.watch(savedMessagesStoreProvider);
     final isSaved = savedMessages.isSaved(channelId, messageId);
 
@@ -1438,75 +1484,58 @@ class _MessageBubble extends ConsumerWidget {
       );
     }
 
+    // Every message is a flat row, the sender's avatar on the left
+    // (docs/STYLE_GUIDE.md 6.5), the user's own included.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: isMe
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
         children: [
-          if (!isMe) ...[
-            CircleAvatar(
-              radius: 15,
-              backgroundColor: colors.primary,
-              foregroundImage:
-                  senderAvatarUrl != null && senderAvatarUrl.isNotEmpty
-                  ? NetworkImage(senderAvatarUrl)
-                  : null,
-              onForegroundImageError:
-                  senderAvatarUrl != null && senderAvatarUrl.isNotEmpty
-                  ? ignoreAvatarError
-                  : null,
-              child: Text(
-                senderInitial,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-          ],
+          AppAvatar(
+            size: AppSizes.avatar36,
+            initials: senderInitial,
+            imageUrl: senderAvatarUrl,
+          ),
+          const SizedBox(width: AppSpacing.s8),
           Flexible(
             child: Column(
-              crossAxisAlignment: isMe
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                SizedBox(
+                  height: 22,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
                         senderName,
-                        style: TextStyle(
+                        style: AppTextStyles.bodyStrong.copyWith(
                           color: colors.textPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      if (status == null && messageId.isNotEmpty)
+                      const SizedBox(width: AppSpacing.s8),
+                      Text(
+                        timeString,
+                        style: AppTextStyles.meta.copyWith(
+                          color: colors.textSecondary.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      if (messageWasEdited(message)) ...[
+                        const SizedBox(width: AppSpacing.s4),
+                        Text(
+                          '(edited)',
+                          style: AppTextStyles.meta.copyWith(
+                            color: colors.textHint,
+                          ),
+                        ),
+                      ],
+                      if (status == null && messageId.isNotEmpty) ...[
+                        const SizedBox(width: AppSpacing.s4),
                         SaveLaterButton(
                           channelId: channelId,
                           threadId:
                               message['thread_id']?.toString() ?? messageId,
-                        ),
-                      Text(
-                        timeString,
-                        style: TextStyle(color: colors.textHint, fontSize: 11),
-                      ),
-                      if (messageWasEdited(message)) ...[
-                        const SizedBox(width: 4),
-                        Text(
-                          '(edited)',
-                          style: TextStyle(
-                            color: colors.textHint,
-                            fontSize: 11,
-                          ),
                         ),
                       ],
                       if (isSaved) ...[
@@ -1530,6 +1559,8 @@ class _MessageBubble extends ConsumerWidget {
                     isSaved: isSaved,
                     onPin: () => _pin(context, ref, messageId),
                     onToggleSave: toggleSaved,
+                    onForward: openForward,
+                    attachments: attachments,
                     onCopy: () =>
                         copyMessageText(context, dmMessagePlainText(content)),
                     onEdit: isMe && status == null
@@ -1545,30 +1576,15 @@ class _MessageBubble extends ConsumerWidget {
                             subject: 'Report: message from $senderName',
                             details: 'Message from $senderName:\n"$content"',
                           ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isMe
-                            ? colors.primary
-                            : colors.onPrimary.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: _buildMessageText(
-                        content,
-                        TextStyle(
-                          color: isMe ? Colors.white : colors.textPrimary,
-                          fontSize: 14,
-                        ),
-                        MentionHighlight(
-                          colors: colors,
-                          // Only a message with an @ needs the user.
-                          selfUsername: content.contains('@')
-                              ? ref.watch(authNotifierProvider).user?.username
-                              : null,
-                        ),
+                    child: _buildMessageText(
+                      content,
+                      AppTextStyles.body.copyWith(color: colors.textPrimary),
+                      MentionHighlight(
+                        colors: colors,
+                        // Only a message with an @ needs the user.
+                        selfUsername: content.contains('@')
+                            ? ref.watch(authNotifierProvider).user?.username
+                            : null,
                       ),
                     ),
                   ),
@@ -1576,7 +1592,7 @@ class _MessageBubble extends ConsumerWidget {
                   Padding(
                     padding: EdgeInsets.only(top: content.isNotEmpty ? 8 : 0),
                     child: content.isNotEmpty
-                        ? _AttachmentBubbleList(media: media, isMe: isMe)
+                        ? _AttachmentBubbleList(media: media)
                         // No text to hang the menu on, so it goes on the
                         // attachments (nothing to edit, but still saveable).
                         : _MessageMenu(
@@ -1585,15 +1601,14 @@ class _MessageBubble extends ConsumerWidget {
                             isSaved: isSaved,
                             onPin: () => _pin(context, ref, messageId),
                             onToggleSave: toggleSaved,
+                            onForward: openForward,
+                            attachments: attachments,
                             onCopy: null,
                             onEdit: null,
                             onDelete: isMe && status == null
                                 ? () => _confirmDelete(context, ref, messageId)
                                 : null,
-                            child: _AttachmentBubbleList(
-                              media: media,
-                              isMe: isMe,
-                            ),
+                            child: _AttachmentBubbleList(media: media),
                           ),
                   ),
                 if (isMe && status != null)
@@ -1821,6 +1836,8 @@ class _MessageMenu extends StatefulWidget {
     required this.onEdit,
     required this.onDelete,
     this.onReport,
+    required this.onForward,
+    required this.attachments,
     required this.child,
   });
 
@@ -1839,6 +1856,8 @@ class _MessageMenu extends StatefulWidget {
 
   /// Null on your own messages; shown on other people's messages.
   final VoidCallback? onReport;
+  final void Function([Map<dynamic, dynamic>?]) onForward;
+  final List<Map<dynamic, dynamic>> attachments;
   final Widget child;
 
   @override
@@ -1846,16 +1865,18 @@ class _MessageMenu extends StatefulWidget {
 }
 
 class _MessageMenuState extends State<_MessageMenu> {
-  final _menuKey = GlobalKey<PopupMenuButtonState<String>>();
+  final _menuKey = GlobalKey<PopupMenuButtonState<Object>>();
   bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
 
-    final button = PopupMenuButton<String>(
+    final button = PopupMenuButton<Object>(
       key: _menuKey,
       tooltip: 'Message actions',
+      padding: EdgeInsets.zero,
+      iconSize: 18,
       icon: const Icon(Icons.more_horiz, size: 18),
       onSelected: (value) => switch (value) {
         'copy' => widget.onCopy?.call(),
@@ -1863,11 +1884,23 @@ class _MessageMenuState extends State<_MessageMenu> {
         'edit' => widget.onEdit?.call(),
         'save' => widget.onToggleSave(),
         'report' => widget.onReport?.call(),
-        _ => widget.onDelete?.call(),
+        'forward' => widget.onForward(),
+        Map<dynamic, dynamic> attachment => widget.onForward(attachment),
+        'delete' => widget.onDelete?.call(),
+        _ => null,
       },
       itemBuilder: (_) => [
         if (widget.onCopy != null)
           const PopupMenuItem(value: 'copy', child: Text('Copy text')),
+        const PopupMenuItem(value: 'forward', child: Text('Forward message')),
+        for (final attachment in widget.attachments)
+          PopupMenuItem(
+            value: attachment,
+            child: Text(
+              'Forward ${attachment['file_name'] ?? attachment['name'] ?? 'attachment'}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         const PopupMenuItem(value: 'pin', child: Text('Pin message')),
         if (widget.onEdit != null)
           const PopupMenuItem(value: 'edit', child: Text('Edit message')),
@@ -1892,17 +1925,19 @@ class _MessageMenuState extends State<_MessageMenu> {
         onLongPress: () => _menuKey.currentState?.showButtonMenu(),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: widget.isOwnMessage
-              ? [
-                  Opacity(opacity: _hovered ? 1 : 0, child: button),
-                  Flexible(child: widget.child),
-                ]
-              : [
-                  Flexible(child: widget.child),
-                  // Kept in the tree at rest so the right-click and long-press
-                  // handlers can still open its menu; Offstage takes no room.
-                  Offstage(offstage: !_hovered, child: button),
-                ],
+          // Every message is left-aligned, so the button goes after the text
+          // for the user's own messages too.
+          children: [
+            Flexible(child: widget.child),
+            // Kept in the tree at rest so the right-click and long-press
+            // handlers can still open its menu; Offstage takes no room.
+            Offstage(
+              offstage: !_hovered,
+              // A small box, so showing it on hover doesn't make the row
+              // taller.
+              child: SizedBox(width: 28, height: 20, child: button),
+            ),
+          ],
         ),
       ),
     );

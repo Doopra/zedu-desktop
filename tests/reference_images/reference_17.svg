@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1129.9" height="818.1" viewBox="0 0 1129.9 818.1" font-family="Lato, Segoe UI, system-ui, sans-serif">
+<g transform="scale(0.8475)">
+
+  <rect x="0" y="0" width="1333.33" height="965.33" fill="#157d58"/>
+  <rect x="384" y="-13.33" width="486" height="20.67" rx="5.33" fill="#2e8f6c"/>
+  <circle cx="360" cy="-4" r="6" stroke="#cfe6da" stroke-width="1.33" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="881.33" y="-13.33" width="29.33" height="18.67" rx="4.67" fill="#f2c94c"/>
+  <circle cx="1178.67" cy="-4" r="6" stroke="#cfe6da" stroke-width="1.33" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26.67 1.33 H40" stroke="#cfe6da" stroke-width="1.33" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M0.67 965.33 V26.67 A12 12 0 0 1 12.67 14.67 H1333.33 V965.33 Z" fill="#ffffff"/>
+  <path d="M0.67 965.33 V26.67 A12 12 0 0 1 12.67 14.67 H77.33 V965.33 Z" fill="#e9f3f0"/>
+  <path d="M77.67 14.67 V965.33" stroke="#d0dfda" stroke-width="1"/>
+
+  <g id="nav-rail">
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="28.67" y="38" width="20.67" height="20" rx="5.33"/><path d="M 34 50.67 q 5 3.33 10 0"/></g><circle cx="34.67" cy="45.33" r="1.2" fill="#0a4032"/><circle cx="43.33" cy="45.33" r="1.2" fill="#0a4032"/>
+  <text x="39" y="83.33" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">Assistant</text>
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 30.67 121.33 L 39 114.67 L 47.33 121.33 V 132 H 30.67 Z"/></g><circle cx="40.67" cy="125.33" r="1.47" fill="#0a4032"/><circle cx="51.33" cy="111.33" r="3" fill="#c8d8d2"/>
+  <text x="39" y="158.67" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">Home</text>
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 34.67 204.67 a 6.67 6.67 0 1 1 3.33 -3.33 M 34.67 204.67 l -4 1.33 l 1.33 -4"/><path d="M 38 192 a 6 6 0 0 1 9.33 6.67"/></g>
+  <circle cx="57.33" cy="184" r="8" fill="#cbdcd6"/>
+  <text x="57.33" y="187.33" font-size="11" fill="#454447" font-weight="700" text-anchor="middle">3</text>
+  <text x="39" y="234" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">DMs</text>
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 31.33 279.33 V 273.33 a 7.67 7.67 0 0 1 15.33 0 V 279.33 l 2 2 H 29.33 Z"/><path d="M 36.67 284 a 2.33 2.33 0 0 0 4.67 0"/></g>
+  <rect x="42" y="251.33" width="24" height="16.67" rx="8.33" fill="#037a59" stroke="#e9f3f0" stroke-width="2"/>
+  <text x="54" y="263.33" font-size="11" fill="#ffffff" font-weight="700" text-anchor="middle">15</text>
+  <text x="39" y="310" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">Activity</text>
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="31.33" y="342.67" width="13.33" height="15.33" rx="4"/><path d="M 34 342.67 a 2.67 2.67 0 0 1 2.67 -2 h 5.33 a 4.67 4.67 0 0 1 4.67 4.67 v 6 0 a 2.67 2.67 0 0 1 -2 2.67"/></g>
+  <text x="39" y="385.33" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">Files</text>
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="39" cy="425.33" r="9.33"/><path d="M 34.67 425.33 l 3.33 3.33 l 5.33 -6"/></g>
+  <circle cx="57.33" cy="410.67" r="8" fill="#cbdcd6"/>
+  <text x="57.33" y="414" font-size="11" fill="#454447" font-weight="700" text-anchor="middle">1</text>
+  <text x="39" y="460.67" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">To-dos</text>
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="33.33" cy="496" r="3.33"/><circle cx="33.33" cy="507.33" r="3.33"/><circle cx="44.67" cy="507.33" r="3.33"/><path d="M 44.67 491.33 v 0 9.33 M 40 496 h 9.33"/></g>
+  <text x="39" y="536.67" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">Agents</text>
+  <text x="39" y="550" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">&amp; tools</text>
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="39" cy="613.33" r="3.33"/><circle cx="39" cy="613.33" r="8"/><path d="M 39 603.33 v 0 2 M 39 621.33 v 0 2 M 29 613.33 h 2 M 47 613.33 h 2"/></g>
+  <text x="39" y="648.67" font-size="12.8" fill="#0a4032" font-weight="700" text-anchor="middle">Admin</text>
+  </g>
+
+  <text x="106.67" y="52" font-size="19.5" fill="#1d1c1d" textLength="88.14" lengthAdjust="spacingAndGlyphs">Results for:</text>
+  <text x="199.79" y="52" font-size="19.5" fill="#1d1c1d" font-weight="700" textLength="43.25" lengthAdjust="spacingAndGlyphs">priya</text>
+  <rect x="104.67" y="77.33" width="130" height="30" rx="6.67" fill="#ffffff" stroke="#e2e2e2" stroke-width="1.33"/>
+  <rect x="118" y="84" width="17.33" height="14" rx="3.33" fill="#2f86c9"/>
+  <path d="M 122 98 l -1.33 3.33 l 4.67 -3.33" fill="#2f86c9"/>
+  <path d="M 122 88.67 h 9.33 M 122 92.67 h 6" stroke="#ffffff" stroke-width="1.47" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="146" y="98" font-size="15" fill="#1d1c1d" font-weight="700">Messages</text>
+  <path d="M 217.33 90.67 l 3.33 3.33 l 3.33 -3.33" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="244.67" y="77.33" width="94.67" height="30" rx="6.67" fill="#ffffff" stroke="#e2e2e2" stroke-width="1.33"/>
+  <g stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="263.33" cy="88.67" r="4"/><path d="M 256.67 98.67 a 6.67 5.33 0 0 1 13.33 0 Z"/></g>
+  <text x="280" y="98" font-size="15" fill="#1d1c1d" font-weight="700">From</text>
+  <path d="M 322 90.67 l 3.33 3.33 l 3.33 -3.33" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="348.67" y="77.33" width="74" height="30" rx="6.67" fill="#ffffff" stroke="#e2e2e2" stroke-width="1.33"/>
+  <path d="M 366 85.33 l -2 14 M 372.67 85.33 l -2 14 M 362.67 89.33 h 12 M 362 95.33 h 12" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="383.33" y="98" font-size="15" fill="#1d1c1d" font-weight="700">In</text>
+  <path d="M 404.67 90.67 l 3.33 3.33 l 3.33 -3.33" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="451.33" y="77.33" width="120" height="30" rx="6.67" fill="#ffffff" stroke="#e2e2e2" stroke-width="1.33"/>
+  <g stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="470" cy="88.67" r="4"/><path d="M 463.33 98.67 a 6.67 5.33 0 0 1 13.33 0 Z"/></g>
+  <text x="485.33" y="98" font-size="15" fill="#1d1c1d" font-weight="700">Includes me</text>
+  <rect x="581.33" y="77.33" width="105.33" height="30" rx="6.67" fill="#ffffff" stroke="#e2e2e2" stroke-width="1.33"/>
+  <g stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 600.67 90 l -4 4 a 3.33 3.33 0 0 0 4.67 4.67 l 3.33 -3.33"/><path d="M 605.33 94.67 l 4 -4 a 3.33 3.33 0 0 0 -4.67 -4.67 l -3.33 3.33"/><path d="M 600.67 95.33 l 5.33 -5.33"/></g>
+  <text x="615.33" y="98" font-size="15" fill="#1d1c1d" font-weight="700">Has a link</text>
+  <rect x="696" y="77.33" width="126.67" height="30" rx="6.67" fill="#ffffff" stroke="#e2e2e2" stroke-width="1.33"/>
+  <g stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 715.33 84.67 a 8 8 0 1 1 -6 13.33 l -2 2 l 0.33 -4.67 a 8 8 0 0 1 7.67 -10.67"/><path d="M 712 90.67 h 6.67 M 712 94.67 h 4"/></g>
+  <text x="730.67" y="98" font-size="15" fill="#1d1c1d" font-weight="700">Threads only</text>
+  <rect x="832" y="77.33" width="114.67" height="30" rx="6.67" fill="#ffffff" stroke="#e2e2e2" stroke-width="1.33"/>
+  <g stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="844.67" y="86" width="14.67" height="13.33" rx="2"/><path d="M 844.67 90 h 14.67"/><path d="M 848 93.33 h 0.67 M 851.33 93.33 h 0.67 M 854.67 93.33 h 0.67 M 848 96 h 0.67 M 851.33 96 h 0.67"/></g>
+  <text x="866.67" y="98" font-size="15" fill="#1d1c1d" font-weight="700">Last 7 days</text>
+  <rect x="956" y="77.33" width="98.67" height="30" rx="6.67" fill="#ffffff" stroke="#e2e2e2" stroke-width="1.33"/>
+  <path d="M 968 88.67 h 12.67 M 970 92.67 h 8.67 M 972 96.67 h 4.67" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="988.67" y="98" font-size="15" fill="#1d1c1d" font-weight="700">More</text>
+  <path d="M 1032 90.67 l 3.33 3.33 l 3.33 -3.33" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M437 80 V105.33" stroke="#eaeaea" stroke-width="1.33"/>
+  <text x="105.33" y="136.67" font-size="15" fill="#454447" textLength="59.57" lengthAdjust="spacingAndGlyphs">Sorted by</text>
+  <text x="168.74" y="136.67" font-size="15" fill="#1264a3" font-weight="700" textLength="151.91" lengthAdjust="spacingAndGlyphs">Most relevant (default)</text>
+  <path d="M 325.33 130.67 l 3.33 3.33 l 3.33 -3.33" stroke="#1264a3" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="105.33" y="160.67" font-size="15" fill="#5e5d60">6 results</text>
+  <text x="1297.33" y="137.33" font-size="15.5" fill="#1264a3" text-anchor="end">Give feedback</text>
+
+  <g id="result-dmitri">
+  <rect x="104.67" y="176" width="1219.33" height="113.33" rx="13.33" fill="#ffffff" stroke="#e6e6e6" stroke-width="1.33"/>
+  <rect x="124" y="203.33" width="37.33" height="31.33" rx="6" fill="#1da7e4"/>
+  <rect x="128.67" y="198.67" width="30.67" height="30.67" rx="6" fill="#7b3fc4"/>
+  <text x="144" y="217.6" font-size="10" fill="#ffffff" font-weight="700" text-anchor="middle">DM</text>
+  <text x="173.33" y="209.33" font-size="17" fill="#1d1c1d" font-weight="700" textLength="45.77" lengthAdjust="spacingAndGlyphs">dmitri</text>
+  <text x="223.77" y="209.33" font-size="15.5" fill="#5e5d60" textLength="59.75" lengthAdjust="spacingAndGlyphs">Thread in</text>
+  <text x="287.48" y="209.33" font-size="17" fill="#5e5d60">#</text>
+  <text x="301.16" y="209.33" font-size="15.5" fill="#5e5d60" textLength="89.08" lengthAdjust="spacingAndGlyphs">team-updates</text>
+  <text x="1287.33" y="211.33" font-size="15.5" fill="#5e5d60" text-anchor="end">11 Sep at 10:26</text>
+  <text x="173.33" y="233.33" font-size="17.7" fill="#1d1c1d" textLength="290.85" lengthAdjust="spacingAndGlyphs">Please call me &quot;Captain D&quot; for today. Cc:</text>
+  <rect x="468.71" y="215.33" width="60.66" height="22.67" rx="2.67" fill="#fff5d1"/>
+  <text x="472.04" y="233.33" font-size="17.7" fill="#1264a3" textLength="53.99" lengthAdjust="spacingAndGlyphs">@jonas</text>
+  <rect x="533.37" y="215.33" width="58.19" height="22.67" rx="2.67" fill="#fff5d1"/>
+  <text x="536.7" y="233.33" font-size="17.7" fill="#1264a3" textLength="51.52" lengthAdjust="spacingAndGlyphs">@priya</text>
+  <rect x="595.56" y="215.33" width="72.02" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="598.89" y="233.33" font-size="17.7" fill="#1264a3" textLength="65.35" lengthAdjust="spacingAndGlyphs">@beatrix</text>
+  <rect x="172.67" y="249.33" width="55.33" height="25.33" rx="12.67" fill="#ffffff" stroke="#e0e0e0" stroke-width="1.33"/>
+  <g stroke="#454447" stroke-width="1.47" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="190.67" cy="262" r="6"/><path d="M 187.67 264 q 3 2.67 6 0"/></g><circle cx="188.33" cy="260" r="0.87" fill="#454447"/><circle cx="193" cy="260" r="0.87" fill="#454447"/>
+  <text x="202.67" y="266.67" font-size="13" fill="#454447">11</text>
+  </g>
+  <g id="result-odette">
+  <rect x="104.67" y="299.33" width="1219.33" height="162.67" rx="13.33" fill="#ffffff" stroke="#e6e6e6" stroke-width="1.33"/>
+  <rect x="124" y="326.67" width="37.33" height="31.33" rx="6" fill="#1da7e4"/>
+  <rect x="128.67" y="322" width="30.67" height="30.67" rx="6" fill="#1b8a8f"/>
+  <text x="144" y="340.93" font-size="10" fill="#ffffff" font-weight="700" text-anchor="middle">OD</text>
+  <text x="173.33" y="332.67" font-size="17" fill="#1d1c1d" font-weight="700" textLength="51.22" lengthAdjust="spacingAndGlyphs">Odette</text>
+  <text x="229.22" y="332.67" font-size="15.5" fill="#5e5d60" textLength="59.75" lengthAdjust="spacingAndGlyphs">Thread in</text>
+  <text x="292.93" y="332.67" font-size="17" fill="#5e5d60">#</text>
+  <text x="306.61" y="332.67" font-size="15.5" fill="#5e5d60" textLength="89.08" lengthAdjust="spacingAndGlyphs">team-updates</text>
+  <text x="1287.33" y="334.67" font-size="15.5" fill="#5e5d60" text-anchor="end">11 Sep at 13:04</text>
+  <text x="173.33" y="356.67" font-size="17.7" fill="#1d1c1d" textLength="333.48" lengthAdjust="spacingAndGlyphs">Hello all, here are the names of the attendees:</text>
+  <text x="516.68" y="356.67" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="532.78" y="338.67" width="80.58" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="536.11" y="356.67" font-size="17.7" fill="#1264a3" textLength="73.91" lengthAdjust="spacingAndGlyphs">@Josefine</text>
+  <text x="622.69" y="356.67" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="638.78" y="338.67" width="75.89" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="642.12" y="356.67" font-size="17.7" fill="#1264a3" textLength="69.22" lengthAdjust="spacingAndGlyphs">@Marisol</text>
+  <text x="724" y="356.67" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="740.1" y="338.67" width="58.19" height="22.67" rx="2.67" fill="#fff5d1"/>
+  <text x="743.43" y="356.67" font-size="17.7" fill="#1264a3" textLength="51.52" lengthAdjust="spacingAndGlyphs">@priya</text>
+  <text x="807.62" y="356.67" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="823.72" y="338.67" width="72.02" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="827.05" y="356.67" font-size="17.7" fill="#1264a3" textLength="65.35" lengthAdjust="spacingAndGlyphs">@beatrix</text>
+  <text x="905.07" y="356.67" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="921.17" y="338.67" width="103.38" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="924.5" y="356.67" font-size="17.7" fill="#1264a3" textLength="96.71" lengthAdjust="spacingAndGlyphs">@Wilhelmina</text>
+  <text x="1033.88" y="356.67" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="1049.98" y="338.67" width="56.71" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="1053.31" y="356.67" font-size="17.7" fill="#1264a3" textLength="50.04" lengthAdjust="spacingAndGlyphs">@noor</text>
+  <text x="1116.02" y="356.67" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="1132.12" y="338.67" width="68.07" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="1135.45" y="356.67" font-size="17.7" fill="#1264a3" textLength="61.4" lengthAdjust="spacingAndGlyphs">@lenora</text>
+  <text x="1209.51" y="356.67" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="173.33" y="363.33" width="65.93" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="176.67" y="381.33" font-size="17.7" fill="#1264a3" textLength="59.26" lengthAdjust="spacingAndGlyphs">@linnea</text>
+  <text x="248.59" y="381.33" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="264.69" y="363.33" width="79.59" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="268.02" y="381.33" font-size="17.7" fill="#1264a3" textLength="72.92" lengthAdjust="spacingAndGlyphs">@ignatius</text>
+  <text x="353.61" y="381.33" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="369.71" y="363.33" width="72.1" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="373.04" y="381.33" font-size="17.7" fill="#1264a3" textLength="65.43" lengthAdjust="spacingAndGlyphs">@Annika</text>
+  <text x="451.14" y="381.33" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="467.24" y="363.33" width="98.44" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="470.57" y="381.33" font-size="17.7" fill="#1264a3" textLength="91.77" lengthAdjust="spacingAndGlyphs">@Corin Hale</text>
+  <text x="575.01" y="381.33" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="591.11" y="363.33" width="73" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="594.44" y="381.33" font-size="17.7" fill="#1264a3" textLength="66.34" lengthAdjust="spacingAndGlyphs">@Odette</text>
+  <text x="673.44" y="381.33" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <text x="689.54" y="381.33" font-size="17.7" fill="#1d1c1d" textLength="457.11" lengthAdjust="spacingAndGlyphs">Please note that we will be leaving the office for Pine Harbor at</text>
+  <text x="1151.18" y="381.33" font-size="17.7" fill="#1d1c1d" font-weight="700" textLength="63.21" lengthAdjust="spacingAndGlyphs">5:30 PM</text>
+  <text x="1214.39" y="381.33" font-size="17.7" fill="#1d1c1d" textLength="42.8" lengthAdjust="spacingAndGlyphs">. Also,</text>
+  <text x="173.33" y="406" font-size="17.7" fill="#1d1c1d" textLength="77.86" lengthAdjust="spacingAndGlyphs">this outing</text>
+  <text x="261.05" y="406" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <text x="281.12" y="406" font-size="15.5" fill="#868686" textLength="49.15" lengthAdjust="spacingAndGlyphs">(edited)</text>
+  <text x="339.57" y="406" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <text x="355.66" y="406" font-size="15.5" fill="#454447" textLength="72.07" lengthAdjust="spacingAndGlyphs">Show more</text>
+  <rect x="172.67" y="422" width="46.67" height="25.33" rx="12.67" fill="#ffffff" stroke="#e0e0e0" stroke-width="1.33"/>
+  <g stroke="#454447" stroke-width="1.47" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="190.67" cy="434.67" r="6"/><path d="M 187.67 436.67 q 3 2.67 6 0"/></g><circle cx="188.33" cy="432.67" r="0.87" fill="#454447"/><circle cx="193" cy="432.67" r="0.87" fill="#454447"/>
+  <text x="202.67" y="439.33" font-size="13" fill="#454447">2</text>
+  </g>
+  <g id="result-jonas">
+  <rect x="104.67" y="472" width="1219.33" height="77.33" rx="13.33" fill="#ffffff" stroke="#e6e6e6" stroke-width="1.33"/>
+  <rect x="124" y="494.67" width="40" height="40" rx="6" fill="#c2763d"/>
+  <text x="144" y="518.99" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">JS</text>
+  <text x="173.33" y="505.33" font-size="17" fill="#1d1c1d" font-weight="700" textLength="39.21" lengthAdjust="spacingAndGlyphs">jonas</text>
+  <text x="217.21" y="505.33" font-size="15.5" fill="#5e5d60" textLength="179.75" lengthAdjust="spacingAndGlyphs">Direct message with lorenzo</text>
+  <text x="1287.33" y="507.33" font-size="15.5" fill="#5e5d60" text-anchor="end">11 Sep at 16:49</text>
+  <rect x="173.33" y="511.33" width="41.98" height="22.67" rx="2.67" fill="#fff5d1"/>
+  <text x="176.67" y="529.33" font-size="17.7" fill="#1d1c1d" textLength="35.31" lengthAdjust="spacingAndGlyphs">Priya</text>
+  <text x="223.84" y="529.33" font-size="17.7" fill="#1d1c1d" textLength="162.31" lengthAdjust="spacingAndGlyphs">says she found people</text>
+  </g>
+  <g id="result-beatrix">
+  <rect x="104.67" y="559.33" width="1219.33" height="76.67" rx="13.33" fill="#ffffff" stroke="#e6e6e6" stroke-width="1.33"/>
+  <rect x="124" y="586.67" width="37.33" height="31.33" rx="6" fill="#1da7e4"/>
+  <rect x="128.67" y="582" width="30.67" height="30.67" rx="6" fill="#d9603b"/>
+  <text x="144" y="600.93" font-size="10" fill="#ffffff" font-weight="700" text-anchor="middle">BX</text>
+  <text x="173.33" y="592.67" font-size="17" fill="#1d1c1d" font-weight="700" textLength="52.57" lengthAdjust="spacingAndGlyphs">beatrix</text>
+  <text x="230.57" y="592.67" font-size="15.5" fill="#5e5d60" textLength="59.75" lengthAdjust="spacingAndGlyphs">Thread in</text>
+  <text x="294.28" y="592.67" font-size="17" fill="#5e5d60">#</text>
+  <text x="307.96" y="592.67" font-size="15.5" fill="#5e5d60" textLength="89.08" lengthAdjust="spacingAndGlyphs">team-updates</text>
+  <text x="1287.33" y="594.67" font-size="15.5" fill="#5e5d60" text-anchor="end">9 Sep at 16:45</text>
+  <rect x="173.33" y="598.67" width="58.19" height="22.67" rx="2.67" fill="#fff5d1"/>
+  <text x="176.67" y="616.67" font-size="17.7" fill="#1264a3" textLength="51.52" lengthAdjust="spacingAndGlyphs">@priya</text>
+  </g>
+  <g id="result-lorenzo">
+  <rect x="104.67" y="646.67" width="1219.33" height="76.67" rx="13.33" fill="#ffffff" stroke="#e6e6e6" stroke-width="1.33"/>
+  <rect x="124" y="674" width="37.33" height="31.33" rx="6" fill="#1da7e4"/>
+  <rect x="128.67" y="669.33" width="30.67" height="30.67" rx="6" fill="#2f86c9"/>
+  <text x="144" y="688.27" font-size="10" fill="#ffffff" font-weight="700" text-anchor="middle">LR</text>
+  <text x="173.33" y="680" font-size="17" fill="#1d1c1d" font-weight="700" textLength="55.81" lengthAdjust="spacingAndGlyphs">lorenzo</text>
+  <text x="233.81" y="680" font-size="15.5" fill="#5e5d60" textLength="155.75" lengthAdjust="spacingAndGlyphs">Direct message with you</text>
+  <text x="1287.33" y="682" font-size="15.5" fill="#5e5d60" text-anchor="end">11 Sep at 16:59</text>
+  <rect x="173.33" y="686" width="41.98" height="22.67" rx="2.67" fill="#fff5d1"/>
+  <text x="176.67" y="704" font-size="17.7" fill="#1d1c1d" textLength="35.31" lengthAdjust="spacingAndGlyphs">Priya</text>
+  <text x="223.84" y="704" font-size="17.7" fill="#1d1c1d" textLength="514.47" lengthAdjust="spacingAndGlyphs">is saying today is just for training but they are to start fully on Monday.</text>
+  </g>
+  <g id="result-noor">
+  <rect x="104.67" y="734" width="1219.33" height="76.67" rx="13.33" fill="#ffffff" stroke="#e6e6e6" stroke-width="1.33"/>
+  <rect x="124" y="756.67" width="40" height="40" rx="6" fill="#e0a526"/>
+  <text x="144" y="780.99" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">NK</text>
+  <text x="173.33" y="767.33" font-size="17" fill="#1d1c1d" font-weight="700" textLength="52.63" lengthAdjust="spacingAndGlyphs">noor. k</text>
+  <text x="230.63" y="767.33" font-size="15.5" fill="#5e5d60" textLength="59.75" lengthAdjust="spacingAndGlyphs">Thread in</text>
+  <g stroke="#454447" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="295.01" y="757.33" width="9.33" height="8" rx="1.33"/><path d="M 297.01 757.33 v 0 -2 a 2.67 2.67 0 0 1 5.33 0 v 0 2"/></g>
+  <rect x="295.01" y="757.33" width="9.33" height="8" rx="1.33" fill="#454447"/>
+  <text x="309.01" y="767.33" font-size="15.5" fill="#5e5d60" textLength="106.3" lengthAdjust="spacingAndGlyphs">spend-approvals</text>
+  <text x="1287.33" y="769.33" font-size="15.5" fill="#5e5d60" text-anchor="end">14 Sep at 11:09</text>
+  <rect x="173.33" y="773.33" width="60.08" height="22.67" rx="2.67" fill="#e5f6fc"/>
+  <text x="176.67" y="791.33" font-size="17.7" fill="#1264a3" textLength="53.42" lengthAdjust="spacingAndGlyphs">@hazel</text>
+  <text x="241.94" y="791.33" font-size="17.7" fill="#1d1c1d" textLength="68.21" lengthAdjust="spacingAndGlyphs">Travelbot</text>
+  <text x="320.01" y="791.33" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <text x="336.11" y="791.33" font-size="17.7" fill="#1d1c1d" textLength="88.89" lengthAdjust="spacingAndGlyphs">0123456789</text>
+  <text x="434.86" y="791.33" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <text x="450.96" y="791.33" font-size="17.7" fill="#1d1c1d" textLength="99.34" lengthAdjust="spacingAndGlyphs">Harbor Credit</text>
+  <text x="560.15" y="791.33" font-size="13.5" fill="#454447" textLength="8.1" lengthAdjust="spacingAndGlyphs">...</text>
+  <rect x="576.25" y="773.33" width="41.98" height="22.67" rx="2.67" fill="#fff5d1"/>
+  <text x="579.59" y="791.33" font-size="17.7" fill="#1d1c1d" textLength="35.31" lengthAdjust="spacingAndGlyphs">Priya</text>
+  <text x="626.75" y="791.33" font-size="17.7" fill="#1d1c1d" textLength="49.55" lengthAdjust="spacingAndGlyphs">Okafor</text>
+  <text x="680.83" y="791.33" font-size="15.5" fill="#454447" textLength="85.33" lengthAdjust="spacingAndGlyphs">... Show more</text>
+  </g>
+</g>
+</svg>

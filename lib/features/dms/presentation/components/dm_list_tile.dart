@@ -137,17 +137,50 @@ class DmListTile extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                isOwnSpace
-                    ? '${conversation.displayName} (you)'
-                    : conversation.displayName,
-                style: TextStyle(
-                  color: colors.onPrimary,
-                  fontSize: 13,
-                  fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isOwnSpace
+                          ? '${conversation.displayName} (you)'
+                          : conversation.displayName,
+                      style: TextStyle(
+                        color: colors.onPrimary,
+                        fontSize: 13,
+                        fontWeight: hasUnread
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (conversation.isGroupConversation) ...[
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message:
+                          '${conversation.memberCount} ${conversation.memberCount == 1 ? 'member' : 'members'}',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.onPrimary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          '${conversation.memberCount}',
+                          style: TextStyle(
+                            color: colors.onPrimary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 2),
               if (draftEntry != null)

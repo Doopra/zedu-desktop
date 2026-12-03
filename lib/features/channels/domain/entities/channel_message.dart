@@ -34,6 +34,7 @@ class ChannelMessage {
   final DateTime? createdAt;
   final String? status;
   final List<dynamic> media;
+  final List<dynamic> mentions;
 
   /// The message's thread id, which the edit and delete routes take.
   final String? threadId;
@@ -59,6 +60,7 @@ class ChannelMessage {
     this.status,
 
     this.media = const [],
+    this.mentions = const [],
     this.threadId,
     this.userId,
     this.reactions = const [],
@@ -157,8 +159,10 @@ class ChannelMessage {
       createdAt: DateTime.tryParse(
         json['created_at']?.toString() ?? '',
       )?.toLocal(),
-      status: json['status']?.toString(),
+      // The server's `status` (always "success") is not the local send state,
+      // which only pending messages carry; a loaded message has been sent.
       media: mediaFrom(json['media'] ?? json['files'] ?? json['attachments']),
+      mentions: mediaFrom(json['mentions']),
       threadId: nonEmpty(json['thread_id']) ?? nonEmpty(json['id']),
       userId: nonEmpty(json['user_id']),
       reactions: [
