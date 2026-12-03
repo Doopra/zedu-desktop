@@ -507,6 +507,21 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
     }
   }
 
+  void _openForward([Map<dynamic, dynamic>? attachment]) {
+    final workspaceId = ref.read(currentOrgIdProvider);
+    final sourceChannelId = widget.channelId;
+    final message = _message;
+    showDialog<void>(
+      context: context,
+      builder: (_) => ForwardContentDialog(
+        workspaceId: workspaceId,
+        sourceChannelId: sourceChannelId,
+        message: message,
+        attachment: attachment,
+      ),
+    );
+  }
+
   void _openEmojiPicker() {
     showDialog<void>(
       context: context,
@@ -534,6 +549,7 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
     final hasReactions = _message.reactions.isNotEmpty;
     final canReact =
         _message.id != null && _message.id!.isNotEmpty && status == null;
+    final canForward = canReact && !_message.isSystem;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -590,8 +606,17 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
                       ),
                     ),
                     ?widget.saveAction,
-                    if (widget.onEdit != null || widget.onDelete != null)
-                      _OwnMessageMenu(
+                    if (canForward ||
+                        widget.onEdit != null ||
+                        widget.onDelete != null)
+                      _ChannelMessageMenu(
+                        onForward: canForward ? _openForward : null,
+                        onForwardAttachment: canForward
+                            ? (attachment) => _openForward(attachment)
+                            : null,
+                        attachments: _message.media
+                            .whereType<Map<dynamic, dynamic>>()
+                            .toList(),
                         onEdit: widget.onEdit,
                         onDelete: widget.onDelete,
                       ),
@@ -870,12 +895,20 @@ Future<void> _deleteChannelMessage(
   }
 }
 
-/// Edit and Delete for the current user's own channel message.
-class _OwnMessageMenu extends StatelessWidget {
-  const _OwnMessageMenu({this.onEdit, this.onDelete});
+class _ChannelMessageMenu extends StatelessWidget {
+  const _ChannelMessageMenu({
+    this.onEdit,
+    this.onDelete,
+    this.onForward,
+    this.onForwardAttachment,
+    required this.attachments,
+  });
 
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+  final VoidCallback? onForward;
+  final ValueChanged<Map<dynamic, dynamic>>? onForwardAttachment;
+  final List<Map<dynamic, dynamic>> attachments;
 
   @override
   Widget build(BuildContext context) {
@@ -883,17 +916,33 @@ class _OwnMessageMenu extends StatelessWidget {
     return SizedBox(
       width: 28,
       height: 20,
-      child: PopupMenuButton<String>(
+      child: PopupMenuButton<Object>(
         key: const ValueKey('channel-message-actions'),
-        tooltip: 'Message actions',
+        tooltip: 'Channel message options',
         padding: EdgeInsets.zero,
         iconSize: 18,
         icon: Icon(Icons.more_horiz, color: colors.textSecondary),
         onSelected: (value) {
           if (value == 'edit') onEdit?.call();
           if (value == 'delete') onDelete?.call();
+          if (value == 'forward') onForward?.call();
+          if (value is Map<dynamic, dynamic>) onForwardAttachment?.call(value);
         },
         itemBuilder: (_) => [
+          if (onForward != null)
+            const PopupMenuItem(
+              value: 'forward',
+              child: Text('Forward message'),
+            ),
+          if (onForwardAttachment != null)
+            for (final attachment in attachments)
+              PopupMenuItem(
+                value: attachment,
+                child: Text(
+                  'Forward ${attachment['file_name'] ?? attachment['name'] ?? 'attachment'}',
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
           if (onEdit != null)
             const PopupMenuItem(value: 'edit', child: Text('Edit message')),
           if (onDelete != null)

@@ -175,6 +175,43 @@ class DmRepository {
     return (channelId: channelId, participantId: openedParticipantId);
   }
 
+  Future<void> forwardMessage({
+    required String sourceChannelId,
+    required String destinationId,
+    required String threadId,
+    required String content,
+    required List<dynamic> media,
+    required List<dynamic> mentions,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: '/channels/$sourceChannelId/thread/forward',
+      data: {
+        'thread_id': threadId,
+        'forwarded_to_channel_id': destinationId,
+        'content': content,
+        'media': media,
+        'mentions': mentions,
+      },
+    );
+  }
+
+  Future<void> forwardAttachment({
+    required String destinationId,
+    required Map<dynamic, dynamic> attachment,
+    required bool isChannel,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: isChannel
+          ? '/threads/$destinationId'
+          : '/dms/channels/$destinationId/threads',
+      data: {
+        'content': '<p></p>',
+        'thread_id': _newUuidV7(),
+        'media': [attachment],
+      },
+    );
+  }
+
   /// Sends a message and returns the thread id it was created with, which the
   /// delete endpoint needs.
   Future<String> sendMessage(

@@ -14,6 +14,88 @@ void main() {
     repository = DmRepository(api);
   });
 
+  group('DmRepository forwarding', () {
+    const attachment = {'url': 'https://files.test/notes.pdf'};
+
+    void stubPost(String path) {
+      when(
+        () => api.post<Map<String, dynamic>>(
+          path: path,
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer(
+        (_) async => const ApiResponseModel<Map<String, dynamic>>(
+          statusCode: 201,
+          data: {},
+        ),
+      );
+    }
+
+    test(
+      'preserves the original message and sends it to the chosen destination',
+      () async {
+        const path = '/channels/source/thread/forward';
+        const mentions = [
+          {'user_id': 'user-1'},
+        ];
+        stubPost(path);
+
+        await repository.forwardMessage(
+          sourceChannelId: 'source',
+          destinationId: 'destination',
+          threadId: 'original',
+          content: '<p>Read this</p>',
+          media: [attachment],
+          mentions: mentions,
+        );
+
+        verify(
+          () => api.post<Map<String, dynamic>>(
+            path: path,
+            data: {
+              'thread_id': 'original',
+              'forwarded_to_channel_id': 'destination',
+              'content': '<p>Read this</p>',
+              'media': [attachment],
+              'mentions': mentions,
+            },
+          ),
+        ).called(1);
+      },
+    );
+
+    for (final isChannel in [true, false]) {
+      test(
+        'sends only the chosen attachment to ${isChannel ? 'a channel' : 'a DM'}',
+        () async {
+          final path = isChannel
+              ? '/threads/destination'
+              : '/dms/channels/destination/threads';
+          stubPost(path);
+
+          await repository.forwardAttachment(
+            destinationId: 'destination',
+            attachment: attachment,
+            isChannel: isChannel,
+          );
+
+          final body =
+              verify(
+                    () => api.post<Map<String, dynamic>>(
+                      path: path,
+                      data: captureAny(named: 'data'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(body['content'], '<p></p>');
+          expect(body['thread_id'], isNotEmpty);
+          expect(body['media'], [attachment]);
+          verifyNoMoreInteractions(api);
+        },
+      );
+    }
+  });
+
   group('DmRepository.sendMessage', () {
     Map<String, dynamic> sentBody() {
       final captured = verify(
