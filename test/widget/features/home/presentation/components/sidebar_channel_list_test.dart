@@ -74,11 +74,12 @@ class _MockChannelRepository extends Mock implements ChannelRepository {}
 void main() {
   group('SidebarChannelList unread badges', () {
     late ProviderContainer container;
+    late _MockChannelRepository repository;
 
     // The real ChannelNotifier, so opening a channel clears its count the
     // way it does in the app.
     Future<void> pumpUnread(WidgetTester tester) async {
-      final repository = _MockChannelRepository();
+      repository = _MockChannelRepository();
       when(() => repository.fetchChannels(any())).thenAnswer(
         (_) async => Success<List<Channel>>([
           _channel('general').copyWith(unreadCount: 4),
@@ -128,6 +129,37 @@ void main() {
       );
       expect(tester.widget<Text>(find.text('quiet')).style?.fontWeight, isNull);
     });
+
+    testWidgets(
+      'polling highlights a newly unread channel and reading clears it',
+      (tester) async {
+        await pumpUnread(tester);
+        when(
+          () => repository.fetchChannelUnreadCounts('org-1'),
+        ).thenAnswer((_) async => {'channel-quiet': 2});
+        expect(badgeOf('quiet'), findsNothing);
+        container.read(channelUnreadPollerProvider);
+        try {
+          await tester.pump(const Duration(seconds: 10));
+          await tester.pump();
+          expect(badgeOf('quiet'), findsOneWidget);
+          expect(
+            tester.widget<Text>(find.text('quiet')).style?.fontWeight,
+            FontWeight.w600,
+          );
+
+          await tester.tap(find.text('quiet'));
+          await tester.pumpAndSettle();
+          expect(badgeOf('quiet'), findsNothing);
+          await tester.pump(const Duration(seconds: 10));
+          await tester.pump();
+          expect(badgeOf('quiet'), findsNothing);
+        } finally {
+          container.invalidate(channelUnreadPollerProvider);
+          await tester.pumpWidget(const SizedBox.shrink());
+        }
+      },
+    );
 
     testWidgets('opening a channel clears its badge for good', (tester) async {
       await pumpUnread(tester);

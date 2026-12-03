@@ -177,7 +177,8 @@ class _SidebarDmItem extends StatelessWidget {
     final label = isOwnSpace ? '$name (you)' : name;
     final avatarUrl = conversation.effectiveAvatarUrl;
     final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
-    final emphasised = selected || conversation.unreadCount > 0;
+    final emphasised = selected || conversation.isUnread;
+    final showBadge = conversation.isGroupConversation && conversation.isUnread;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -212,7 +213,7 @@ class _SidebarDmItem extends StatelessWidget {
                         ),
                 ),
                 const SizedBox(width: 10),
-                Flexible(
+                Expanded(
                   child: Text(
                     label,
                     maxLines: 1,
@@ -224,6 +225,36 @@ class _SidebarDmItem extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (showBadge) ...[
+                  const SizedBox(width: 8),
+                  Semantics(
+                    label: '${conversation.unreadCount} unread messages',
+                    excludeSemantics: true,
+                    child: Container(
+                      constraints: const BoxConstraints(
+                        minWidth: 20,
+                        minHeight: 20,
+                      ),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.accent,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        conversation.unreadCount.unreadBadgeText,
+                        style: TextStyle(
+                          color: colors.textPrimary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),

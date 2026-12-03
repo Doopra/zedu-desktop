@@ -128,6 +128,7 @@ final dmConversationActionsProvider =
     );
 
 class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
+  final Map<String, DateTime> _readGroupActivity = {};
   int _currentPage = 1;
   bool _hasMore = true;
 
@@ -150,6 +151,20 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
   @override
   Future<List<DmConversation>> build() async {
     final orgId = ref.watch(currentOrgIdProvider);
+    _readGroupActivity.clear();
+    ref.listen(selectedDmProvider, (previous, next) {
+      if (next?.isGroupConversation == true &&
+          previous?.channelId != next?.channelId) {
+        _clearGroupUnread(next!.channelId);
+      }
+    });
+    ref.listen(homeSidebarProvider, (_, next) {
+      if (next != HomeSidebarType.dms) return;
+      final selected = ref.read(selectedDmProvider);
+      if (selected != null && selected.isGroupConversation) {
+        _clearGroupUnread(selected.channelId);
+      }
+    });
     _listVersion++;
     _loadMoreFailed = false;
     _loadingMoreVersion = null;
@@ -182,7 +197,16 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
       ];
     }
 
-    return results.conversations;
+    return [
+      for (final conversation in results.conversations)
+        if (_readGroupActivity[conversation.channelId]
+            case final DateTime readActivity
+            when conversation.isGroupConversation &&
+                !conversation.lastActivityAt.isAfter(readActivity))
+          conversation.withUnreadCount(0)
+        else
+          conversation,
+    ];
   }
 
   Future<void> loadMore() async {
@@ -226,11 +250,30 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     }
   }
 
+  void _clearGroupUnread(String channelId) {
+    final current = state.value;
+    if (current == null) return;
+    final conversation = current
+        .where((item) => item.channelId == channelId)
+        .firstOrNull;
+    if (conversation == null) return;
+    _readGroupActivity[channelId] = conversation.lastActivityAt;
+    if (!conversation.isUnread) return;
+    state = AsyncData([
+      for (final item in current)
+        item.channelId == channelId ? item.withUnreadCount(0) : item,
+    ]);
+  }
+
   /// Records a message that just arrived in [channelId], so the conversation
   /// shows it as its preview and moves up the recent-activity order. A message
   /// older than what the list already shows, or for a channel not in the list,
   /// changes nothing.
-  void recordIncomingMessage(String channelId, Map<String, dynamic> message) {
+  void recordIncomingMessage(
+    String channelId,
+    Map<String, dynamic> message, {
+    bool countUnread = false,
+  }) {
     final current = state.value;
     if (current == null) return;
     final index = current.indexWhere((c) => c.channelId == channelId);
@@ -240,12 +283,21 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     )?.toLocal();
     if (createdAt == null) return;
     final conversation = current[index];
+    final threadId = (message['thread_id'] ?? message['id'] ?? '').toString();
     if (conversation.hasActivity &&
-        !createdAt.isAfter(conversation.lastActivityAt)) {
+        !createdAt.isAfter(conversation.lastActivityAt) &&
+        !(conversation.isGroupConversation &&
+            countUnread &&
+            createdAt.isAtSameMomentAs(conversation.lastActivityAt) &&
+            threadId.isNotEmpty &&
+            conversation.lastThreadId != threadId &&
+            !conversation.previewThreads.any(
+              (thread) => thread.threadId == threadId,
+            ))) {
       return;
     }
     final thread = DmPreviewThread(
-      threadId: (message['thread_id'] ?? message['id'] ?? '').toString(),
+      threadId: threadId,
       message: notificationPreview(
         (message['content'] ?? message['message'] ?? '').toString(),
       ),
@@ -254,9 +306,23 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
           .toString(),
       createdAt: createdAt,
     );
+    var unreadCount = conversation.unreadCount;
+    if (conversation.isGroupConversation && countUnread) {
+      final isOpen =
+          ref.read(homeSidebarProvider) == HomeSidebarType.dms &&
+          ref.read(selectedDmProvider)?.channelId == channelId;
+      if (isOpen) {
+        _readGroupActivity[channelId] = createdAt;
+        unreadCount = 0;
+      } else {
+        unreadCount++;
+      }
+    }
     state = AsyncValue.data([
       for (var i = 0; i < current.length; i++)
-        i == index ? conversation.withLatestMessage(thread) : current[i],
+        i == index
+            ? conversation.withLatestMessage(thread, unreadCount: unreadCount)
+            : current[i],
     ]);
   }
 

@@ -11,6 +11,7 @@ class App extends ConsumerWidget {
     // Initialise the cross-DM notification poller so notifications fire
     // even for conversations you haven't opened yet.
     ref.read(dmNotificationPollerProvider);
+    ref.read(channelUnreadPollerProvider);
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,

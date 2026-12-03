@@ -19,6 +19,10 @@ class ChannelRepositoryImpl implements ChannelRepository {
   }
 
   @override
+  Future<Map<String, int>> fetchChannelUnreadCounts(String orgId) =>
+      remoteDataSource.fetchChannelUnreadCounts(orgId);
+
+  @override
   Future<Result<Channel>> createChannel({
     required String name,
     required String description,
