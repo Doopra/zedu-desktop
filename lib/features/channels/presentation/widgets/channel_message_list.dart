@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:zedu/core/core.dart';
@@ -34,9 +35,77 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
   final _firstUnreadKey = GlobalKey();
   final _scroll = ScrollController();
   bool _jumped = false;
+  final _searchKey = GlobalKey();
+  ChannelMessage? _searchMessage;
+  Timer? _searchHighlight;
+  int _searchSequence = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(messageSearchTargetProvider, (_, target) {
+      if (target == null || target.channelId != channelId) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            ref
+                .read(messageSearchTargetProvider.notifier)
+                .take(target, channelId)) {
+          unawaited(_jumpToSearchMessage(target.messageId));
+        }
+      });
+    }, fireImmediately: true);
+  }
+
+  Future<void> _jumpToSearchMessage(String messageId) async {
+    final sequence = ++_searchSequence;
+    bool isCurrent() => mounted && sequence == _searchSequence;
+    final provider = channelHistoryProvider(channelId);
+    ChannelMessage? match;
+    try {
+      var history = await ref.read(provider.future);
+      for (var page = 0; isCurrent(); page++) {
+        match = history.messages
+            .where(
+              (message) =>
+                  message.id == messageId || message.threadId == messageId,
+            )
+            .firstOrNull;
+        if (match != null || !history.hasMore || page == 50) break;
+        await ref.read(provider.notifier).loadMore();
+        if (!isCurrent()) return;
+        final next = ref.read(provider).value;
+        if (next == null || next.nextPage == history.nextPage) break;
+        history = next;
+      }
+    } catch (_) {
+      // The channel history view provides its normal retry action.
+    }
+    if (!mounted || sequence != _searchSequence) return;
+    if (match == null) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text("Couldn't find that message in this channel."),
+        ),
+      );
+      return;
+    }
+
+    _searchHighlight?.cancel();
+    setState(() => _searchMessage = match);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!isCurrent() || !_scroll.hasClients) return;
+    _scroll.jumpTo(_scroll.position.minScrollExtent);
+    await WidgetsBinding.instance.endOfFrame;
+    await _scrollTo(_searchKey, isCurrent);
+    if (!isCurrent()) return;
+    _searchHighlight = Timer(const Duration(seconds: 2), () {
+      if (isCurrent()) setState(() => _searchMessage = null);
+    });
+  }
 
   @override
   void dispose() {
+    _searchHighlight?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -116,7 +185,11 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
   /// so this steps toward the older messages until it exists, then centres it.
   Future<void> _jump() async {
     setState(() => _jumped = true);
-    for (var i = 0; i < 100 && _firstUnreadKey.currentContext == null; i++) {
+    await _scrollTo(_firstUnreadKey, () => mounted);
+  }
+
+  Future<void> _scrollTo(GlobalKey key, bool Function() isCurrent) async {
+    while (isCurrent() && key.currentContext == null) {
       if (!_scroll.hasClients) return;
       final position = _scroll.position;
       if (position.pixels >= position.maxScrollExtent) break;
@@ -127,9 +200,9 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
         ),
       );
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
     }
-    final target = _firstUnreadKey.currentContext;
+    if (!isCurrent()) return;
+    final target = key.currentContext;
     if (target != null && target.mounted) {
       await Scrollable.ensureVisible(
         target,
@@ -182,7 +255,7 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
         final message = messages[index];
         // Only the sender's own, already sent messages can be changed.
         final own = !message.isSystem && isMine(message);
-        final tile = message.isSystem
+        Widget tile = message.isSystem
             ? ChannelSystemNotice(
                 message: message,
                 onMentionTap: (person) {
@@ -224,6 +297,14 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
                       )
                     : null,
               );
+        if (_searchMessage != null &&
+            message.dedupeKey == _searchMessage!.dedupeKey) {
+          tile = ColoredBox(
+            key: _searchKey,
+            color: context.colors.primary.withValues(alpha: 0.12),
+            child: tile,
+          );
+        }
         // Newest first, so the next index is the older neighbour. A day
         // starts at the oldest message or where the older one is another day.
         final time = message.createdAt;

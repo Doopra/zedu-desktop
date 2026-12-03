@@ -26,27 +26,17 @@ void main() {
     if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
   });
 
-  testWidgets('shows an error with Retry when the history fails to load', (
-    tester,
-  ) async {
+  Future<void> pumpChat(
+    WidgetTester tester,
+    MockDmRepository repository, {
+    String channelType = 'dm',
+  }) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-
-    final repository = MockDmRepository();
-    var fail = true;
-    when(
-      () => repository.getMessages(any(), page: any(named: 'page')),
-    ).thenAnswer((_) async {
-      if (fail) throw Exception('network error');
-      return [
-        {'id': 'm1', 'content': 'Hello there', 'user_id': 'user-1'},
-      ];
-    });
     final drafts = MockDraftStore();
     when(() => drafts.load(any())).thenAnswer((_) async => null);
-
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -62,6 +52,7 @@ void main() {
               conversation: DmConversation(
                 channelId: 'chat-1',
                 username: 'History Tester',
+                channelType: channelType,
                 participantId: 'user-1',
                 previewMessage: '',
                 unreadCount: 0,
@@ -71,6 +62,22 @@ void main() {
         ),
       ),
     );
+  }
+
+  testWidgets('shows an error with Retry when the history fails to load', (
+    tester,
+  ) async {
+    final repository = MockDmRepository();
+    var fail = true;
+    when(
+      () => repository.getMessages(any(), page: any(named: 'page')),
+    ).thenAnswer((_) async {
+      if (fail) throw Exception('network error');
+      return [
+        {'id': 'm1', 'content': 'Hello there', 'user_id': 'user-1'},
+      ];
+    });
+    await pumpChat(tester, repository);
     await tester.pump();
     await tester.pump();
 
@@ -88,4 +95,60 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
   });
+  for (final channelType in ['dm', 'group_dm']) {
+    testWidgets('workspace search jumps to the exact $channelType message', (
+      tester,
+    ) async {
+      final repository = MockDmRepository();
+      final old = channelType == 'group_dm';
+      final recent = [
+        for (var index = 0; index < DmRepository.pageSize; index++)
+          {'id': 'm$index', 'content': 'Recent $index', 'user_id': 'user-1'},
+      ];
+      when(
+        () => repository.getMessages('chat-1', page: 1),
+      ).thenAnswer((_) async => recent);
+      when(() => repository.getMessages('chat-1', page: 2)).thenAnswer(
+        (_) async => [
+          {
+            'id': 'old-hit',
+            'content': 'Exact older match',
+            'user_id': 'user-1',
+          },
+        ],
+      );
+      await pumpChat(tester, repository, channelType: channelType);
+      await tester.pumpAndSettle();
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(DmChatArea)),
+      );
+      container
+          .read(messageSearchTargetProvider.notifier)
+          .open('chat-1', old ? 'old-hit' : 'm0');
+      await tester.pumpAndSettle();
+      final exact = find.text(
+        old ? 'Exact older match' : 'Recent 0',
+        findRichText: true,
+      );
+      expect(exact.hitTestable(), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: exact,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Container &&
+                widget.key is GlobalKey &&
+                widget.color != null,
+          ),
+        ),
+        findsOneWidget,
+      );
+      if (old) {
+        verify(() => repository.getMessages('chat-1', page: 2)).called(1);
+      }
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    });
+  }
 }

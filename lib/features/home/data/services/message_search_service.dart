@@ -90,6 +90,7 @@ List<SearchResultModel> flattenMessageSearchResults(Object? raw) {
           content: messageSearchPlainText(message['message']?.toString() ?? ''),
           channelId: channel['channel_id']?.toString() ?? '',
           channelName: channel['channel_name']?.toString() ?? '',
+          channelType: _nonEmpty(channel['channel_type']),
           senderName: user['user_name']?.toString() ?? '',
           senderAvatarUrl: _nonEmpty(
             user['avatar_url'] ?? user['default_avatar_url'],

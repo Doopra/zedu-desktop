@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
@@ -18,8 +19,8 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
   final _composerKey = GlobalKey<DmMessageComposerState>();
   final _scrollController = ScrollController();
   final _jumpTargetKey = GlobalKey();
-  // Rows are about this tall, so a jump scrolls roughly to the message first.
-  static const _estimatedRowHeight = 88.0;
+  int _searchSequence = 0;
+  int _scrollSequence = 0;
   String? _highlightedId;
   Timer? _highlightTimer;
 
@@ -35,6 +36,25 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
   void initState() {
     super.initState();
     _unreadSince = _unreadSinceFor(widget.conversation);
+    ref.listenManual(messageSearchTargetProvider, (_, target) {
+      if (target == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            ref
+                .read(messageSearchTargetProvider.notifier)
+                .take(target, widget.conversation.channelId)) {
+          unawaited(
+            _jumpToSearchHit(
+              ConversationSearchHit(
+                messageId: target.messageId,
+                text: '',
+                userName: '',
+              ),
+            ),
+          );
+        }
+      });
+    }, fireImmediately: true);
   }
 
   @override
@@ -42,6 +62,10 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.conversation.channelId != widget.conversation.channelId) {
       _unreadSince = _unreadSinceFor(widget.conversation);
+      _searchSequence++;
+      _scrollSequence++;
+      _highlightTimer?.cancel();
+      _highlightedId = null;
     }
   }
 
@@ -375,11 +399,12 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
   /// Opens a search hit: loads back to its message, scrolls to it and
   /// highlights it for a moment.
   Future<void> _jumpToSearchHit(ConversationSearchHit hit) async {
+    final sequence = ++_searchSequence;
     final history = ref.read(
       chatHistoryProvider(widget.conversation.channelId),
     );
     final loaded = await history.loadUntilMessage(hit.messageId);
-    if (!mounted) return;
+    if (!mounted || sequence != _searchSequence) return;
 
     final index = _visibleMessages(
       history.messages,
@@ -389,7 +414,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
       return;
     }
 
-    _highlightAndScrollTo(hit.messageId, index);
+    unawaited(_highlightAndScrollTo(hit.messageId));
   }
 
   /// Loads back to the first message that arrived since the user last read
@@ -414,16 +439,43 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
       return;
     }
 
-    _highlightAndScrollTo(messageId!, index);
+    unawaited(_highlightAndScrollTo(messageId!));
   }
 
-  void _highlightAndScrollTo(String messageId, int index) {
-    setState(() => _highlightedId = messageId);
+  Future<void> _highlightAndScrollTo(String messageId) async {
+    final sequence = ++_scrollSequence;
+    bool isCurrent() => mounted && sequence == _scrollSequence;
     _highlightTimer?.cancel();
+    setState(() => _highlightedId = messageId);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!isCurrent() || !_scrollController.hasClients) return;
+    _scrollController.jumpTo(_scrollController.position.minScrollExtent);
+    await WidgetsBinding.instance.endOfFrame;
+    while (isCurrent() &&
+        _scrollController.hasClients &&
+        _jumpTargetKey.currentContext == null) {
+      final position = _scrollController.position;
+      final next = math.min(
+        position.pixels + position.viewportDimension,
+        position.maxScrollExtent,
+      );
+      if (next <= position.pixels) break;
+      _scrollController.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!isCurrent()) return;
+    final target = _jumpTargetKey.currentContext;
+    if (target != null && target.mounted) {
+      await Scrollable.ensureVisible(
+        target,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 250),
+      );
+    }
+    if (!isCurrent()) return;
     _highlightTimer = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _highlightedId = null);
+      if (isCurrent()) setState(() => _highlightedId = null);
     });
-    _scrollToMessage(index, attempt: 0);
   }
 
   /// Floats the "Jump to first unread" button over the message list while it
@@ -447,29 +499,6 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
           ),
       ],
     );
-  }
-
-  void _scrollToMessage(int index, {required int attempt}) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-      final target = _jumpTargetKey.currentContext;
-      if (target != null) {
-        Scrollable.ensureVisible(
-          target,
-          alignment: 0.5,
-          duration: const Duration(milliseconds: 250),
-        );
-        return;
-      }
-      if (attempt >= 5) return;
-      final position = _scrollController.position;
-      _scrollController.jumpTo(
-        (index * _estimatedRowHeight)
-            .clamp(0.0, position.maxScrollExtent)
-            .toDouble(),
-      );
-      _scrollToMessage(index, attempt: attempt + 1);
-    });
   }
 
   @override
