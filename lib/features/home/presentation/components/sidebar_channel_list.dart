@@ -5,7 +5,11 @@ import 'package:zedu/features/features.dart';
 /// Private channels are listed apart, under a "Private" heading that can be
 /// collapsed.
 class SidebarChannelList extends ConsumerStatefulWidget {
-  const SidebarChannelList({super.key});
+  const SidebarChannelList({super.key, this.embedded = false, this.onNavigate});
+
+  /// Let the surrounding sidebar scroll these rows along with its other items.
+  final bool embedded;
+  final VoidCallback? onNavigate;
 
   @override
   ConsumerState<SidebarChannelList> createState() => _SidebarChannelListState();
@@ -44,53 +48,63 @@ class _SidebarChannelListState extends ConsumerState<SidebarChannelList> {
       unreadCount: channel.unreadCount,
       isPrivate: channel.isPrivate,
       selected:
+          !widget.embedded &&
           activeChat.type == ActiveChatType.channel &&
           (activeChat.channelId == channel.id ||
               (activeChat.channelId == null && activeChat.id == channel.name)),
-      onTap: () => ref
-          .read(activeChatProvider.notifier)
-          .selectChannel(channel.name, channelId: channel.id),
+      onTap: () {
+        ref
+            .read(activeChatProvider.notifier)
+            .selectChannel(channel.name, channelId: channel.id);
+        widget.onNavigate?.call();
+      },
       onSecondaryTap: (position) =>
           showChannelRowMenu(context, ref, channel, position),
     );
 
+    final rows = <Widget>[
+      if (channelState.hasError)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Unable to load channels.',
+                  style: TextStyle(color: colors.error, fontSize: 13),
+                ),
+              ),
+              TextButton(
+                onPressed: channelState.isLoading
+                    ? null
+                    : () => ref.read(channelProvider.notifier).retryLoad(),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      for (final channel in channels)
+        if (!channel.isPrivate) item(channel),
+      if (privateChannels.isNotEmpty) ...[
+        _PrivateHeading(
+          expanded: _privateExpanded,
+          onToggle: () => setState(() => _privateExpanded = !_privateExpanded),
+        ),
+        if (_privateExpanded) ...privateChannels.map(item),
+      ],
+    ];
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 240),
       child: ListView(
         shrinkWrap: true,
         padding: EdgeInsets.zero,
-        children: [
-          if (channelState.hasError)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Unable to load channels.',
-                      style: TextStyle(color: colors.error, fontSize: 13),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: channelState.isLoading
-                        ? null
-                        : () => ref.read(channelProvider.notifier).retryLoad(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          for (final channel in channels)
-            if (!channel.isPrivate) item(channel),
-          if (privateChannels.isNotEmpty) ...[
-            _PrivateHeading(
-              expanded: _privateExpanded,
-              onToggle: () =>
-                  setState(() => _privateExpanded = !_privateExpanded),
-            ),
-            if (_privateExpanded) ...privateChannels.map(item),
-          ],
-        ],
+        children: rows,
       ),
     );
   }
