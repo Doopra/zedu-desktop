@@ -36,6 +36,15 @@ class FakeSignedInAuthNotifier extends AuthNotifier {
   );
 }
 
+class _RefreshingDmList extends DmListNotifier {
+  @override
+  Future<List<DmConversation>> build() async => [];
+
+  void replace(List<DmConversation> conversations) {
+    state = AsyncData(conversations);
+  }
+}
+
 void main() {
   // The widgets reach the auth and workspace providers, which read AppConfig.
   setUp(() {
@@ -48,6 +57,61 @@ void main() {
   tearDown(() {
     if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
   });
+
+  testWidgets(
+    'open group header uses refreshed list membership without reselection',
+    (tester) async {
+      final repository = MockDmRepository();
+      when(
+        () => repository.getMessages(any(), page: any(named: 'page')),
+      ).thenAnswer((_) => Completer<List<Map<String, dynamic>>>().future);
+      final storage = MockSecureStorageService();
+      when(() => storage.readData(any())).thenAnswer((_) async => null);
+      final list = _RefreshingDmList();
+
+      DmConversation group(List<String> ids, {String channelId = 'group-1'}) =>
+          DmConversation.fromJson({
+            'channel_id': channelId,
+            'channel_type': 'group_dm',
+            'username': 'Project team',
+            'participants': [
+              for (final id in ids) {'user_id': id},
+            ],
+          });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(FakeAuthNotifier.new),
+            dmRepositoryProvider.overrideWithValue(repository),
+            dmListProvider.overrideWith(() => list),
+            dmDraftStoreProvider.overrideWith(
+              (ref) => DmDraftStore(storage, userId: 'u', orgId: 'o'),
+            ),
+          ],
+          child: buildTestMaterialApp(
+            Scaffold(body: DmChatArea(conversation: group(['1', '2', '3']))),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('3 members'), findsOneWidget);
+
+      list.replace([
+        group(['other'], channelId: 'group-2'),
+        group(['1', '2', '2', '']),
+      ]);
+      await tester.pump();
+      expect(find.text('3 members'), findsNothing);
+      expect(find.text('2 members'), findsOneWidget);
+
+      list.replace([
+        group(['1', '2', '3', '4']),
+      ]);
+      await tester.pump();
+      expect(find.text('4 members'), findsOneWidget);
+    },
+  );
 
   testWidgets('DmChatArea header has no test notification button', (
     tester,
