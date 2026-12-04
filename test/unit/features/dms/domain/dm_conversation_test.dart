@@ -10,6 +10,91 @@ Map<String, dynamic> _json({String? lastReadAt}) => {
 };
 
 void main() {
+  group('DmConversation presence', () {
+    test('parses top-level participant presence fields', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'participant_online': true,
+        'participant_is_deactivated': false,
+      });
+
+      expect(conversation.participantOnline, isTrue);
+      expect(conversation.participantDeactivated, isFalse);
+    });
+
+    test('parses presence from matching participants', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'participants': [
+          {'user_id': 'someone-else', 'username': 'Other', 'is_online': true},
+          {
+            'user_id': 'user-1',
+            'username': 'Ada',
+            'is_online': false,
+            'is_deactivated': true,
+          },
+        ],
+      });
+
+      expect(conversation.participantOnline, isFalse);
+      expect(conversation.participantDeactivated, isTrue);
+    });
+
+    test('omitted or null participant flags fall back to top-level values', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'participant_online': '1',
+        'participant_deactivated': 1,
+        'participants': [
+          {'user_id': 'someone-else', 'online': false},
+          {'user_id': 'user-1', 'is_online': null},
+        ],
+      });
+
+      expect(conversation.participantOnline, isTrue);
+      expect(conversation.participantDeactivated, isTrue);
+    });
+
+    test('an explicit false overrides a top-level true for that flag only', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'participant_online': true,
+        'participant_is_deactivated': true,
+        'participants': [
+          {'user_id': 'user-1', 'is_online': '0'},
+        ],
+      });
+
+      expect(conversation.participantOnline, isFalse);
+      expect(conversation.participantDeactivated, isTrue);
+    });
+
+    test('preserves presence when creating a latest-message copy', () {
+      final conversation = DmConversation(
+        channelId: 'dm-1',
+        username: 'Ada',
+        participantId: 'user-1',
+        participantOnline: true,
+        participantDeactivated: false,
+        previewMessage: 'old',
+        unreadCount: 0,
+      );
+
+      final updated = conversation.withLatestMessage(
+        DmPreviewThread(
+          threadId: 'thread-1',
+          message: 'new',
+          userId: 'user-1',
+          username: 'Ada',
+          createdAt: DateTime(2026),
+        ),
+      );
+
+      expect(updated.participantOnline, isTrue);
+      expect(updated.participantDeactivated, isFalse);
+    });
+  });
+
   group('DmConversation member count', () {
     test('counts participants only for group conversations', () {
       final group = DmConversation.fromJson({

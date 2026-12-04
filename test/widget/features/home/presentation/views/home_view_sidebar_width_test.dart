@@ -35,6 +35,15 @@ class _FakeChannelNotifier extends ChannelNotifier {
       ownerId: 'u1',
       membersCount: 2,
     ),
+    // No organisation id, so the sidebar lists it whatever is selected.
+    Channel(
+      id: 'c3',
+      name: 'design',
+      description: 'Design talk',
+      organisationId: '',
+      ownerId: 'u1',
+      membersCount: 2,
+    ),
   ];
 }
 
@@ -84,6 +93,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          savedMessagesProvider.overrideWith((ref) async => []),
           authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
           creditsNotifierProvider.overrideWith(_FakeCreditsNotifier.new),
           channelProvider.overrideWith(_FakeChannelNotifier.new),
@@ -125,5 +135,66 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.getSize(sidebar).width, dragged);
+  });
+  testWidgets('Threads and Later switch tabs within the desktop shell', (
+    tester,
+  ) async {
+    final container = await pumpHome(tester);
+    final shell = tester.element(find.byType(HomeView));
+    final search = find.byKey(const Key('home-search-messages'));
+    final sidebar = find.byKey(const ValueKey('resizable-sidebar'));
+
+    await tester.tap(find.text('Threads'));
+    await tester.pumpAndSettle();
+    expect(container.read(homeSidebarProvider), HomeSidebarType.threads);
+    expect(find.byType(ThreadsInboxBody), findsOneWidget);
+    expect(sidebar, findsOneWidget);
+    expect(search, findsOneWidget);
+    expect(tester.element(find.byType(HomeView)), same(shell));
+
+    await tester.tap(find.text('Later'));
+    await tester.pumpAndSettle();
+    expect(container.read(homeSidebarProvider), HomeSidebarType.later);
+    expect(find.byType(LaterBody), findsOneWidget);
+    expect(sidebar, findsNothing);
+    expect(search, findsOneWidget);
+    expect(tester.element(find.byType(HomeView)), same(shell));
+
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+    expect(sidebar, findsOneWidget);
+    expect(tester.element(find.byType(HomeView)), same(shell));
+  });
+
+  testWidgets('a channel picked from the Threads sidebar opens on Home', (
+    tester,
+  ) async {
+    final container = await pumpHome(tester);
+
+    await tester.tap(find.text('Threads'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('design'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+    expect(container.read(activeChatProvider).channelId, 'c3');
+    expect(find.byType(ThreadsInboxBody), findsNothing);
+  });
+
+  testWidgets('New message opened from Threads stays open', (tester) async {
+    final container = await pumpHome(tester);
+
+    await tester.tap(find.text('Threads'));
+    await tester.pumpAndSettle();
+    container.read(activeChatProvider.notifier).selectNewGroupChat();
+    await tester.pumpAndSettle();
+
+    expect(container.read(homeSidebarProvider), HomeSidebarType.threads);
+    expect(
+      container.read(activeChatProvider).type,
+      ActiveChatType.newGroupChat,
+    );
+    expect(find.byType(NewGroupChatView), findsOneWidget);
   });
 }

@@ -90,6 +90,8 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
           : TeamMemberStatus.active,
       name: name.isEmpty ? null : name,
       avatarUrl: member.photoUrl.isEmpty ? null : member.photoUrl,
+      online: member.online,
+      deactivated: member.deactivated,
     );
   }
 
@@ -799,18 +801,29 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
         ),
         child: Row(
           children: [
-            // Avatar
-            CircleAvatar(
-              radius: 16,
-              backgroundColor: colors.primary.withValues(alpha: 0.1),
-              child: Text(
-                initials,
-                style: TextStyle(
-                  color: colors.primary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
+            // Avatar and presence
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: colors.primary.withValues(alpha: 0.1),
+                  child: Text(
+                    initials,
+                    style: TextStyle(
+                      color: colors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
-              ),
+                if (!member.deactivated)
+                  Positioned(
+                    right: -2,
+                    bottom: -2,
+                    child: PresenceDot(online: member.online, size: 9),
+                  ),
+              ],
             ),
             const SizedBox(width: 12),
 
@@ -831,6 +844,20 @@ class _NewGroupChatViewState extends ConsumerState<NewGroupChatView> {
                   Text(
                     member.email,
                     style: TextStyle(color: colors.textHint, fontSize: 12),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    member.deactivated
+                        ? 'Deactivated'
+                        : member.online
+                        ? 'Active'
+                        : 'Inactive',
+                    style: TextStyle(
+                      color: member.online && !member.deactivated
+                          ? colors.presenceActive
+                          : colors.textHint,
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),

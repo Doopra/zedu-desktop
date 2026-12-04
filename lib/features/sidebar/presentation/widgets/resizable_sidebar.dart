@@ -76,9 +76,8 @@ class _ResizableSidebarState extends State<ResizableSidebar> {
                   alignment: Alignment.centerRight,
                   child: Container(
                     key: const ValueKey('resizable-sidebar-handle-line'),
-                    width: 2,
-                    margin: const EdgeInsets.only(right: 4),
-                    color: context.colors.borderOutline,
+                    width: 1,
+                    color: context.colors.divider.withValues(alpha: 0.3),
                   ),
                 ),
               ),

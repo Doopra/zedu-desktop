@@ -728,7 +728,7 @@ void main() {
       await tester.pump();
 
       expect(recorder.recordedPaths, hasLength(1));
-      expect(sendIcon().color, AppPalette.light.primary);
+      expect(sendIcon().color, AppPalette.light.onPrimary);
     });
 
     testWidgets('tapping formatting help button opens FormattingHelpDialog', (

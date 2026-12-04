@@ -136,12 +136,17 @@ class DmRepository {
     );
 
     final threads = response.data['data'];
-    if (threads is! List) return const [];
+    if (threads == null && response.data.containsKey('data')) return const [];
+    if (threads is! List) {
+      throw const FormatException('Invalid DM threads response.');
+    }
 
-    return threads
-        .whereType<Map<dynamic, dynamic>>()
-        .map((thread) => threadToMessage(Map<String, dynamic>.from(thread)))
-        .toList();
+    return threads.map((thread) {
+      if (thread is! Map) {
+        throw const FormatException('Invalid DM thread in response.');
+      }
+      return threadToMessage(Map<String, dynamic>.from(thread));
+    }).toList();
   }
 
   /// Maps a DM thread to the message shape the chat reads: the thread's

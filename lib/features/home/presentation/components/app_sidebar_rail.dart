@@ -7,17 +7,13 @@ class AppSidebarRail extends ConsumerStatefulWidget {
     required this.activeType,
     this.onTypeSelected,
     this.settingsSelected = false,
-    this.threadsSelected = false,
-    this.laterSelected = false,
   });
 
-  static const double width = 50;
+  static const double width = 70;
 
   final HomeSidebarType? activeType;
   final ValueChanged<HomeSidebarType>? onTypeSelected;
   final bool settingsSelected;
-  final bool threadsSelected;
-  final bool laterSelected;
 
   @override
   ConsumerState<AppSidebarRail> createState() => _AppSidebarRailState();
@@ -89,7 +85,7 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  const SizedBox(height: 10),
+                  const SizedBox(height: AppSpacing.s8),
                   _RailNavItem(
                     icon: Icons.home_filled,
                     label: 'Home',
@@ -115,14 +111,14 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
                   _RailNavItem(
                     icon: Icons.forum_outlined,
                     label: 'Threads',
-                    isActive: widget.threadsSelected,
-                    onTap: () => context.go(AppRouter.threads),
+                    isActive: activeType == HomeSidebarType.threads,
+                    onTap: () => select(HomeSidebarType.threads),
                   ),
                   _RailNavItem(
                     icon: Icons.bookmark_border,
                     label: 'Later',
-                    isActive: widget.laterSelected,
-                    onTap: () => context.go(AppRouter.later),
+                    isActive: activeType == HomeSidebarType.later,
+                    onTap: () => select(HomeSidebarType.later),
                   ),
                   _RailNavItem(
                     icon: Icons.folder_open_outlined,
@@ -155,6 +151,8 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
               ),
             ),
           ),
+          // Keeps the last nav label clear of the bottom group.
+          const SizedBox(height: AppSpacing.s8),
           _RailBottomIcon(
             icon: Icons.inbox_outlined,
             tooltip: 'Inbox',
@@ -260,7 +258,8 @@ class _RailNavItemState extends State<_RailNavItem> {
             ? null
             : (hovered) => popouts.onRailHover(widget.popoutType!, hovered),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          // 7 + 36 tile + 4 + 14 label + 7 = the guide's 68 px pitch.
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
           child: Column(
             children: [
               MouseRegion(
@@ -268,23 +267,30 @@ class _RailNavItemState extends State<_RailNavItem> {
                 onExit: (_) => setState(() => _hovered = false),
                 child: Container(
                   key: widget.positionKey,
-                  width: 32,
-                  height: 32,
+                  width: AppSizes.hit36,
+                  height: AppSizes.hit36,
                   decoration: BoxDecoration(
-                    color: (widget.isActive || _hovered)
-                        ? colors.primary.withValues(alpha: 0.95)
+                    color: widget.isActive
+                        ? colors.onPrimary.withValues(alpha: 0.2)
+                        : _hovered
+                        ? colors.onPrimary.withValues(alpha: 0.1)
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(7),
+                    borderRadius: BorderRadius.circular(AppRadii.r8),
                   ),
-                  child: Icon(widget.icon, color: colors.onPrimary, size: 20),
+                  child: Icon(
+                    widget.icon,
+                    color: colors.onPrimary,
+                    size: AppSizes.icon20,
+                  ),
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.s4),
               Text(
                 widget.label,
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: colors.onPrimary.withValues(alpha: 0.92),
-                  fontWeight: FontWeight.w500,
+                style: AppTextStyles.rail.copyWith(
+                  color: colors.onPrimary.withValues(
+                    alpha: widget.isActive ? 1 : 0.8,
+                  ),
                 ),
               ),
             ],
@@ -314,22 +320,22 @@ class _RailBottomIcon extends StatelessWidget {
 
     final button = InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(7),
+      borderRadius: BorderRadius.circular(AppRadii.r8),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: AppSizes.hit36,
+              height: AppSizes.hit36,
               decoration: BoxDecoration(
                 color: selected
-                    ? colors.primary.withValues(alpha: 0.95)
+                    ? colors.onPrimary.withValues(alpha: 0.2)
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(7),
+                borderRadius: BorderRadius.circular(AppRadii.r8),
               ),
-              child: Icon(icon, color: colors.onPrimary, size: 20),
+              child: Icon(icon, color: colors.onPrimary, size: AppSizes.icon20),
             ),
           ],
         ),
