@@ -72,6 +72,13 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Anchor focus inside the menu as it opens, so the first Tab
+              // lands on the status row rather than walking the app behind it.
+              const Focus(
+                autofocus: true,
+                debugLabel: 'profile menu focus',
+                child: SizedBox.shrink(),
+              ),
               // ── Profile header ─────────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -194,10 +201,16 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                             status.emoji ?? '😶',
                             style: const TextStyle(fontSize: 18),
                           )
+                        else if (active)
+                          const Text(
+                            '😊',
+                            key: ValueKey('status_hover_emoji'),
+                            style: TextStyle(fontSize: 17),
+                          )
                         else
                           Icon(
                             Icons.sentiment_satisfied_alt_outlined,
-                            color: active ? colors.onPrimary : colors.textHint,
+                            color: colors.textHint,
                             size: 20,
                           ),
                         const SizedBox(width: 10),
