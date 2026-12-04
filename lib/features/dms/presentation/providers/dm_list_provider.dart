@@ -55,6 +55,10 @@ class DmConversationActionsNotifier extends Notifier<DmConversationActions> {
   /// Where this user's pins are remembered (null while signed out).
   String? _pinnedKey;
 
+  /// Unpinned while the saved pins were still loading, so the restore must
+  /// not bring them back.
+  final Set<String> _unpinnedWhileRestoring = {};
+
   @override
   DmConversationActions build() {
     // Rebuilt for each signed-in user, so one account never sees another's pins.
@@ -63,20 +67,32 @@ class DmConversationActionsNotifier extends Notifier<DmConversationActions> {
         ? null
         : DmPreferencesStore.pinnedKey(userId);
     final key = _pinnedKey;
+    _unpinnedWhileRestoring.clear();
     if (key != null) _restorePinned(key);
     return const DmConversationActions();
   }
 
   Future<void> _restorePinned(String key) async {
     final saved = await ref.read(dmPreferencesStoreProvider).read(key);
-    if (!ref.mounted || _pinnedKey != key || saved.isEmpty) return;
-    // Keep anything pinned while the saved list was loading.
-    state = state.copyWith(pinnedIds: {...saved, ...state.pinnedIds});
+    if (!ref.mounted || _pinnedKey != key) return;
+    final unpinned = Set<String>.of(_unpinnedWhileRestoring);
+    _unpinnedWhileRestoring.clear();
+    if (saved.isEmpty) return;
+    // Keep anything pinned while the saved list was loading, and leave out
+    // anything unpinned meanwhile: the latest action wins.
+    state = state.copyWith(
+      pinnedIds: {...saved.difference(unpinned), ...state.pinnedIds},
+    );
   }
 
   void togglePinned(String channelId) {
     final ids = Set<String>.from(state.pinnedIds);
-    ids.contains(channelId) ? ids.remove(channelId) : ids.add(channelId);
+    if (ids.remove(channelId)) {
+      _unpinnedWhileRestoring.add(channelId);
+    } else {
+      ids.add(channelId);
+      _unpinnedWhileRestoring.remove(channelId);
+    }
     state = state.copyWith(pinnedIds: ids);
     final key = _pinnedKey;
     if (key != null) {
@@ -125,10 +141,17 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
 
   bool get hasMore => _hasMore;
 
+  /// The last "load more" failed (offline, expired session). The DMs already
+  /// loaded stay, and the sidebar offers a retry, which asks for the same
+  /// page again.
+  bool get loadMoreFailed => _loadMoreFailed;
+  bool _loadMoreFailed = false;
+
   @override
   Future<List<DmConversation>> build() async {
     final orgId = ref.watch(currentOrgIdProvider);
     _listVersion++;
+    _loadMoreFailed = false;
     _loadingMoreVersion = null;
     if (orgId.isEmpty) return const [];
 
@@ -177,9 +200,20 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     // again on the next scroll instead of being skipped.
     final page = _currentPage + 1;
     try {
-      final next = await _fetchPage(orgId, page);
+      final List<DmConversation> next;
+      try {
+        next = await _fetchPage(orgId, page);
+      } catch (error) {
+        if (version != _listVersion) return;
+        AppLogger.w('Could not load DM page $page - $error', tag: 'DmList');
+        _loadMoreFailed = true;
+        // A new list, so the sidebar rebuilds and shows the retry.
+        state = AsyncValue.data([...current]);
+        return;
+      }
       if (version != _listVersion) return;
       _currentPage = page;
+      _loadMoreFailed = false;
       // A conversation can arrive between two page requests, shifting the
       // offset and returning one already listed. Keep the list unique too.
       final knownKeys = current.map((c) => c.conversationKey).toSet();
@@ -192,11 +226,46 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     }
   }
 
+  /// Records a message that just arrived in [channelId], so the conversation
+  /// shows it as its preview and moves up the recent-activity order. A message
+  /// older than what the list already shows, or for a channel not in the list,
+  /// changes nothing.
+  void recordIncomingMessage(String channelId, Map<String, dynamic> message) {
+    final current = state.value;
+    if (current == null) return;
+    final index = current.indexWhere((c) => c.channelId == channelId);
+    if (index < 0) return;
+    final createdAt = DateTime.tryParse(
+      message['created_at']?.toString() ?? '',
+    )?.toLocal();
+    if (createdAt == null) return;
+    final conversation = current[index];
+    if (conversation.hasActivity &&
+        !createdAt.isAfter(conversation.lastActivityAt)) {
+      return;
+    }
+    final thread = DmPreviewThread(
+      threadId: (message['thread_id'] ?? message['id'] ?? '').toString(),
+      message: notificationPreview(
+        (message['content'] ?? message['message'] ?? '').toString(),
+      ),
+      userId: (message['user_id'] ?? message['userId'] ?? '').toString(),
+      username: (message['username'] ?? message['sender_name'] ?? '')
+          .toString(),
+      createdAt: createdAt,
+    );
+    state = AsyncValue.data([
+      for (var i = 0; i < current.length; i++)
+        i == index ? conversation.withLatestMessage(thread) : current[i],
+    ]);
+  }
+
   Future<void> refresh() async {
     final orgId = ref.read(currentOrgIdProvider);
     if (orgId.isEmpty) return;
 
     _listVersion++;
+    _loadMoreFailed = false;
     _loadingMoreVersion = null;
     _currentPage = 1;
     _hasMore = true;

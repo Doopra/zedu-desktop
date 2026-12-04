@@ -2,6 +2,11 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 import '../../../../../helpers/helpers.dart';
 
+class _FakeAuthNotifier extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.authenticated);
+}
+
 class _Dms extends DmListNotifier {
   _Dms(this.conversations);
 
@@ -142,8 +147,12 @@ void main() {
       expect(find.byType(NotificationsDialog), findsNothing);
     });
 
-    // The bell now opens the full Notifications page (Ziki #33700).
+    // A click on the bell opens the full Notifications page (Ziki #33700);
+    // hovering it still shows #1659's preview.
     testWidgets('sidebar bell opens the Notifications page', (tester) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       final router = GoRouter(
         routes: [
           GoRoute(
@@ -163,7 +172,10 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [dmListProvider.overrideWith(() => _Dms(const []))],
+          overrides: [
+            authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+            dmListProvider.overrideWith(() => _Dms(const [])),
+          ],
           child: MaterialApp.router(
             theme: AppTheme.light,
             routerConfig: router,
@@ -171,7 +183,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byTooltip('Notifications'));
+      await tester.tap(find.byIcon(Icons.notifications_none_outlined));
       await tester.pumpAndSettle();
 
       expect(find.text('notifications page'), findsOneWidget);

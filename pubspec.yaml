@@ -17,6 +17,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_dotenv: ^6.0.1
+  flutter_inappwebview: ^6.1.5
   flutter_markdown: ^0.7.7+1
   flutter_riverpod: ^3.3.1
   flutter_secure_storage: ^10.2.0
@@ -33,8 +34,8 @@ dependencies:
   tray_manager: ^0.5.2
   screen_retriever: ^0.2.0
   window_manager: ^0.5.1
-  package_info_plus: ^9.0.1
   hotkey_manager: ^0.2.3
+  package_info_plus: ^9.0.1
 
 dev_dependencies:
   flutter_test:
@@ -74,19 +75,45 @@ flutter:
           weight: 900
     - family: Lato
       fonts:
-        - asset: assets/fonts/Lato/Lato-Thin.ttf
+        - asset: assets/fonts/Lato/Lato-Hairline.ttf
           weight: 100
+        - asset: assets/fonts/Lato/Lato-HairlineItalic.ttf
+          weight: 100
+          style: italic
+        - asset: assets/fonts/Lato/Lato-Thin.ttf
+          weight: 200
+        - asset: assets/fonts/Lato/Lato-ThinItalic.ttf
+          weight: 200
+          style: italic
         - asset: assets/fonts/Lato/Lato-Light.ttf
           weight: 300
+        - asset: assets/fonts/Lato/Lato-LightItalic.ttf
+          weight: 300
+          style: italic
         - asset: assets/fonts/Lato/Lato-Regular.ttf
           weight: 400
         - asset: assets/fonts/Lato/Lato-Italic.ttf
           weight: 400
           style: italic
+        - asset: assets/fonts/Lato/Lato-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Lato/Lato-MediumItalic.ttf
+          weight: 500
+          style: italic
+        - asset: assets/fonts/Lato/Lato-Semibold.ttf
+          weight: 600
+        - asset: assets/fonts/Lato/Lato-SemiboldItalic.ttf
+          weight: 600
+          style: italic
         - asset: assets/fonts/Lato/Lato-Bold.ttf
           weight: 700
         - asset: assets/fonts/Lato/Lato-BoldItalic.ttf
           weight: 700
+          style: italic
+        - asset: assets/fonts/Lato/Lato-Heavy.ttf
+          weight: 800
+        - asset: assets/fonts/Lato/Lato-HeavyItalic.ttf
+          weight: 800
           style: italic
         - asset: assets/fonts/Lato/Lato-Black.ttf
           weight: 900

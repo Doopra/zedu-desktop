@@ -21,8 +21,13 @@ class _EmptyDmList extends DmListNotifier {
   Future<List<DmConversation>> build() async => const [];
 }
 
+class _FakeAuthNotifier extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.authenticated);
+}
+
 void main() {
-  testWidgets('navigation labels use labelSmall and fit the 50px rail', (
+  testWidgets('navigation labels use the rail style and fit the rail', (
     tester,
   ) async {
     // Use the app font instead of Flutter test's fallback font for layout.
@@ -32,7 +37,10 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [dmListProvider.overrideWith(_EmptyDmList.new)],
+        overrides: [
+          authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+          dmListProvider.overrideWith(_EmptyDmList.new),
+        ],
         child: MaterialApp(
           theme: AppTheme.light,
           home: const Scaffold(
@@ -49,7 +57,7 @@ void main() {
     final rail = tester.getSize(find.byType(AppSidebarRail));
     expect(rail.width, AppSidebarRail.width);
 
-    final labelStyle = AppTheme.light.textTheme.labelSmall!;
+    final labelStyle = AppTextStyles.rail;
     for (final label in ['Home', 'DMs', 'People', 'Files', 'Buzz']) {
       final text = tester.widget<Text>(find.text(label));
       expect(text.style?.fontSize, labelStyle.fontSize);
@@ -91,7 +99,10 @@ void main() {
   ) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [dmListProvider.overrideWith(_EmptyDmList.new)],
+        overrides: [
+          authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+          dmListProvider.overrideWith(_EmptyDmList.new),
+        ],
         child: MaterialApp(
           theme: AppTheme.light,
           home: const Scaffold(
@@ -121,7 +132,10 @@ void main() {
   ) async {
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [dmListProvider.overrideWith(_DmListWithUnread.new)],
+        overrides: [
+          authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+          dmListProvider.overrideWith(_DmListWithUnread.new),
+        ],
         child: MaterialApp(
           theme: AppTheme.light,
           home: const Scaffold(

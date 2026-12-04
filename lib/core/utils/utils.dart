@@ -7,4 +7,7 @@ export 'logger.dart';
 export 'email_mask.dart';
 export 'error_handling.dart';
 export 'initials.dart';
+export 'message_edited.dart';
 export 'single_instance.dart';
+export 'voice_note.dart';
+export 'presence_flags.dart';

@@ -3,7 +3,7 @@ import 'package:zedu/features/features.dart';
 
 import '../../../../../helpers/helpers.dart';
 
-class MockDmRepository extends Mock implements DmRepository {}
+class MockApi extends Mock implements ApiBaseService {}
 
 class MockDraftStore extends Mock implements DmDraftStore {}
 
@@ -14,66 +14,102 @@ class FakeAuthNotifier extends AuthNotifier {
 }
 
 void main() {
-  testWidgets('shows an error with Retry when the history fails to load', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+  // The widgets reach the auth and workspace providers, which read AppConfig.
+  setUp(() {
+    if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
+    locator.registerSingleton<AppConfig>(
+      const AppConfig(apiBaseUrl: 'http://test', usesMockData: false),
+    );
+  });
 
-    final repository = MockDmRepository();
-    var fail = true;
-    when(
-      () => repository.getMessages(any(), page: any(named: 'page')),
-    ).thenAnswer((_) async {
-      if (fail) throw Exception('network error');
-      return [
-        {'id': 'm1', 'content': 'Hello there', 'user_id': 'user-1'},
-      ];
-    });
-    final drafts = MockDraftStore();
-    when(() => drafts.load(any())).thenAnswer((_) async => null);
+  tearDown(() {
+    if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
+  });
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          authNotifierProvider.overrideWith(FakeAuthNotifier.new),
-          dmRepositoryProvider.overrideWithValue(repository),
-          dmDraftStoreProvider.overrideWith((ref) => drafts),
-          // Each bubble's Later button reads the server's saved list.
-          savedMessagesProvider.overrideWith((ref) async => []),
-        ],
-        child: buildTestMaterialApp(
-          Scaffold(
-            body: DmChatArea(
-              conversation: DmConversation(
-                channelId: 'chat-1',
-                username: 'History Tester',
-                participantId: 'user-1',
-                previewMessage: '',
-                unreadCount: 0,
+  for (final empty in [false, true]) {
+    testWidgets(
+      'Retry recovers with ${empty ? 'empty' : 'populated'} DM history',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final api = MockApi();
+        final repository = DmRepository(api);
+        var attempts = 0;
+        when(
+          () => api.get<Map<String, dynamic>>(
+            path: '/dms/channels/chat-1/threads',
+            queryParameters: any(named: 'queryParameters'),
+          ),
+        ).thenAnswer((_) async {
+          attempts++;
+          return ApiResponseModel(
+            statusCode: 200,
+            data: {
+              'data': attempts == 1
+                  ? 'malformed response'
+                  : empty
+                  ? null
+                  : [
+                      {
+                        'thread_id': 'm1',
+                        'message': 'Hello there',
+                        'user_id': 'user-1',
+                      },
+                    ],
+            },
+          );
+        });
+        final drafts = MockDraftStore();
+        when(() => drafts.load(any())).thenAnswer((_) async => null);
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authNotifierProvider.overrideWith(FakeAuthNotifier.new),
+              dmRepositoryProvider.overrideWithValue(repository),
+              dmDraftStoreProvider.overrideWith((ref) => drafts),
+              // Each bubble's Later button reads the server's saved list.
+              savedMessagesProvider.overrideWith((ref) async => []),
+            ],
+            child: buildTestMaterialApp(
+              Scaffold(
+                body: DmChatArea(
+                  conversation: DmConversation(
+                    channelId: 'chat-1',
+                    username: 'History Tester',
+                    participantId: 'user-1',
+                    previewMessage: '',
+                    unreadCount: 0,
+                  ),
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text("Couldn't load messages."), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(TextButton, 'Retry'));
+        await tester.pump();
+        await tester.pump();
+
+        expect(find.text("Couldn't load messages."), findsNothing);
+        expect(find.widgetWithText(TextButton, 'Retry'), findsNothing);
+        expect(
+          find.text('Hello there', findRichText: true),
+          empty ? findsNothing : findsOneWidget,
+        );
+        expect(attempts, 2);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pumpAndSettle();
+      },
     );
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.text("Couldn't load messages."), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Retry'), findsOneWidget);
-
-    fail = false;
-    await tester.tap(find.widgetWithText(TextButton, 'Retry'));
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.text("Couldn't load messages."), findsNothing);
-    expect(find.text('Hello there', findRichText: true), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pumpAndSettle();
-  });
+  }
 }

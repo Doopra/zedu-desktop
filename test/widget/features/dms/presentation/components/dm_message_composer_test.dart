@@ -24,6 +24,10 @@ class _VirtualAttachment extends Fake implements XFile {
   @override
   String get name => 'virtual-attachment.txt';
 
+  // The attachment preview reads it to tell images from other files.
+  @override
+  String? get mimeType => 'text/plain';
+
   @override
   Future<int> length() async => 4;
 }
@@ -724,7 +728,7 @@ void main() {
       await tester.pump();
 
       expect(recorder.recordedPaths, hasLength(1));
-      expect(sendIcon().color, AppPalette.light.primary);
+      expect(sendIcon().color, AppPalette.light.onPrimary);
     });
 
     testWidgets('tapping formatting help button opens FormattingHelpDialog', (

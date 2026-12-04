@@ -81,7 +81,8 @@ class _WorkspaceSwitcherHeaderState
 
     return Container(
       key: _headerKey,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      height: AppSpacing.s48,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
       child: Row(
         children: [
           Expanded(
@@ -95,11 +96,8 @@ class _WorkspaceSwitcherHeaderState
                       child: Text(
                         selectedWorkspace.name,
                         key: _nameKey,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                        style: AppTextStyles.titleView.copyWith(
                           color: colors.onPrimary,
-                          letterSpacing: 0.2,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -114,27 +112,28 @@ class _WorkspaceSwitcherHeaderState
                     child: Icon(
                       Icons.keyboard_arrow_down,
                       color: colors.onPrimary.withValues(alpha: 0.7),
-                      size: 20,
+                      size: AppSizes.icon16,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'New conversation',
-            onPressed: () {
-              ref.read(selectedDmProvider.notifier).select(null);
-              ref.read(activeChatProvider.notifier).selectNewGroupChat();
-            },
-            icon: Icon(
-              Icons.edit_note,
-              color: colors.onPrimary.withValues(alpha: 0.7),
-              size: 20,
+          if (kUnfinishedFeaturesEnabled)
+            IconButton(
+              tooltip: 'New conversation',
+              onPressed: () {
+                ref.read(selectedDmProvider.notifier).select(null);
+                ref.read(activeChatProvider.notifier).selectNewGroupChat();
+              },
+              icon: Icon(
+                Icons.edit_note,
+                color: colors.onPrimary.withValues(alpha: 0.7),
+                size: 20,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
             ),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
         ],
       ),
     );

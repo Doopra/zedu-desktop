@@ -18,6 +18,11 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
+  Future<Result<void>> updateAvatar(ProfileAvatarChange change) {
+    return _guard(() => _remote.updateAvatar(change));
+  }
+
+  @override
   Future<Result<void>> deleteAccount() => _guard(_remote.deleteAccount);
 
   @override
@@ -45,6 +50,27 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
     required String userId,
   }) {
     return _guard(() => _remote.getSecuritySessions(userId: userId));
+  }
+
+  @override
+  Future<Result<LoginAuditPage>> getLoginAudit({
+    required String userId,
+    int page = 1,
+    int limit = 10,
+  }) {
+    return _guard(
+      () => _remote.getLoginAudit(userId: userId, page: page, limit: limit),
+    );
+  }
+
+  @override
+  Future<Result<void>> revokeSession({
+    required String userId,
+    required String sessionId,
+  }) {
+    return _guard(
+      () => _remote.revokeSession(userId: userId, sessionId: sessionId),
+    );
   }
 
   @override
@@ -107,8 +133,14 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
-  Future<Result<TeamMember>> updateMember(TeamMember member) {
-    return _guard(() => _remote.updateMember(member));
+  Future<Result<TeamMember>> updateMember(
+    TeamMember member, {
+    required String roleId,
+    required String orgId,
+  }) {
+    return _guard(
+      () => _remote.updateMember(member, roleId: roleId, orgId: orgId),
+    );
   }
 
   @override

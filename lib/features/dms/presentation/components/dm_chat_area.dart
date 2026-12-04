@@ -23,6 +23,33 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
   String? _highlightedId;
   Timer? _highlightTimer;
 
+  // A conversation opened with this many unread messages offers "Jump to
+  // first unread".
+  static const _jumpToUnreadThreshold = 10;
+
+  /// When the user last read this conversation, while the "Jump to first
+  /// unread" button is offered; null once it is used or dismissed.
+  DateTime? _unreadSince;
+
+  @override
+  void initState() {
+    super.initState();
+    _unreadSince = _unreadSinceFor(widget.conversation);
+  }
+
+  @override
+  void didUpdateWidget(covariant DmChatArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversation.channelId != widget.conversation.channelId) {
+      _unreadSince = _unreadSinceFor(widget.conversation);
+    }
+  }
+
+  static DateTime? _unreadSinceFor(DmConversation conversation) =>
+      conversation.unreadCount >= _jumpToUnreadThreshold
+      ? conversation.lastReadAt
+      : null;
+
   @override
   void dispose() {
     _highlightTimer?.cancel();
@@ -32,17 +59,21 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
 
   final _searchPanelKey = GlobalKey<SearchPanelState>();
 
-  String get _recipientHandle {
-    final parts = widget.conversation.displayName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .toList();
-
-    if (parts.isEmpty) return '@user';
-    if (parts.length == 1) return '@${parts.first}';
-    return '@${parts.first}_${parts.last}';
+  /// The other person's real `@username`, or null when their participant
+  /// record has not loaded. Mentions match `DmParticipant.username`, so a
+  /// handle built from the display name would mention nobody.
+  String? get _recipientUsernameHandle {
+    final conversation = widget.conversation;
+    for (final participant in conversation.participants) {
+      if (participant.userId != conversation.participantId) continue;
+      final username = participant.username.trim();
+      return username.isEmpty ? null : '@$username';
+    }
+    return null;
   }
+
+  String get _recipientHandle =>
+      _recipientUsernameHandle ?? widget.conversation.displayName;
 
   bool get _isOwnSpace {
     final userId = ref.read(authNotifierProvider).user?.id;
@@ -85,7 +116,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
       await notifier.updateAccount(updated);
       // updateAccount clears the error when it starts and sets it on failure.
       return ref.read(userProfileNotifierProvider).error;
-    });
+    }, onSaveAvatar: notifier.updateAvatar);
   }
 
   Future<void> _handleMenuAction(String action) async {
@@ -96,7 +127,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
           context: context,
           builder: (context) => _ParticipantProfileDialog(
             conversation: conversation,
-            handle: _recipientHandle,
+            handle: _recipientUsernameHandle,
           ),
         );
       case 'mute_notifications':
@@ -141,6 +172,14 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
               .clearLocalHistory();
           _showActionNotice('History cleared on this device.');
         }
+      case 'report_user':
+        await reportContent(
+          context,
+          subject: 'Report: ${conversation.displayName}',
+          details:
+              'Reported user: ${conversation.displayName}\n'
+              'User ID: ${conversation.participantId}',
+        );
       case 'delete_conversation':
         final confirmed = await _confirmConversationAction(
           title: 'Delete conversation?',
@@ -350,12 +389,64 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
       return;
     }
 
-    setState(() => _highlightedId = hit.messageId);
+    _highlightAndScrollTo(hit.messageId, index);
+  }
+
+  /// Loads back to the first message that arrived since the user last read
+  /// this conversation, scrolls to it and highlights it for a moment.
+  Future<void> _jumpToFirstUnread() async {
+    final since = _unreadSince;
+    if (since == null) return;
+    setState(() => _unreadSince = null);
+
+    final channelId = widget.conversation.channelId;
+    final history = ref.read(chatHistoryProvider(channelId));
+    final messageId = await history.loadUntilFirstUnread(since);
+    if (!mounted || widget.conversation.channelId != channelId) return;
+
+    final index = messageId == null
+        ? -1
+        : _visibleMessages(
+            history.messages,
+          ).indexWhere((message) => message['id']?.toString() == messageId);
+    if (index < 0) {
+      _showActionNotice("Couldn't find the first unread message.");
+      return;
+    }
+
+    _highlightAndScrollTo(messageId!, index);
+  }
+
+  void _highlightAndScrollTo(String messageId, int index) {
+    setState(() => _highlightedId = messageId);
     _highlightTimer?.cancel();
     _highlightTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _highlightedId = null);
     });
     _scrollToMessage(index, attempt: 0);
+  }
+
+  /// Floats the "Jump to first unread" button over the message list while it
+  /// is offered. The Stack stays either way so the list keeps its scroll.
+  Widget _withJumpToUnread(Widget list) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        list,
+        if (_unreadSince != null)
+          Positioned(
+            top: 12,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: _JumpToUnreadButton(
+                onJump: _jumpToFirstUnread,
+                onDismiss: () => setState(() => _unreadSince = null),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   void _scrollToMessage(int index, {required int attempt}) {
@@ -383,6 +474,23 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
 
   @override
   Widget build(BuildContext context) {
+    final selected = widget.conversation;
+    final conversation =
+        selected.isGroupConversation && selected.channelId.isNotEmpty
+        ? ref.watch(
+                dmListProvider.select(
+                  (state) => state.value
+                      ?.where(
+                        (item) =>
+                            item.channelId == selected.channelId &&
+                            item.isGroupConversation,
+                      )
+                      .firstOrNull,
+                ),
+              ) ??
+              selected
+        : selected;
+
     final colors = context.colors;
     final isMuted = ref.watch(
       notificationSettingsProvider.select(
@@ -414,7 +522,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
           setState(() => _isDragging = false);
         },
         child: Container(
-          color: colors.onPrimary,
+          color: colors.background,
           child: Stack(
             children: [
               Row(
@@ -424,138 +532,158 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                     child: Column(
                       children: [
                         _DmChatHeader(
-                          conversation: widget.conversation,
+                          conversation: conversation,
                           isOwnSpace: _isOwnSpace,
                           isMuted: isMuted,
                           isPinned: isPinned,
                           onMenuAction: _handleMenuAction,
                         ),
                         Expanded(
-                          child: Consumer(
-                            builder: (context, ref, child) {
-                              final historyState = ref.watch(
-                                chatHistoryProvider(
-                                  widget.conversation.channelId,
-                                ),
-                              );
-                              final isOwnSpace = _isOwnSpace;
-                              final messages = _visibleMessages(
-                                historyState.messages,
-                              );
+                          child: _withJumpToUnread(
+                            Consumer(
+                              builder: (context, ref, child) {
+                                final historyState = ref.watch(
+                                  chatHistoryProvider(
+                                    widget.conversation.channelId,
+                                  ),
+                                );
+                                final isOwnSpace = _isOwnSpace;
+                                final messages = _visibleMessages(
+                                  historyState.messages,
+                                );
 
-                              return NotificationListener<ScrollNotification>(
-                                onNotification:
-                                    (ScrollNotification scrollInfo) {
-                                      if (!historyState.isLoading &&
-                                          historyState.hasMore &&
-                                          !historyState.loadFailed &&
-                                          !historyState.loadMoreFailed &&
-                                          scrollInfo.metrics.pixels >=
-                                              scrollInfo
-                                                      .metrics
-                                                      .maxScrollExtent *
-                                                  0.8) {
-                                        ref
-                                            .read(
-                                              chatHistoryProvider(
-                                                widget.conversation.channelId,
-                                              ),
-                                            )
-                                            .loadMore();
-                                      }
-                                      return false;
-                                    },
-                                child: CustomScrollView(
-                                  controller: _scrollController,
-                                  reverse: true,
-                                  slivers: [
-                                    SliverPadding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 24,
-                                        vertical: 16,
-                                      ),
-                                      sliver: SliverList(
-                                        delegate: SliverChildBuilderDelegate((
-                                          context,
-                                          index,
-                                        ) {
-                                          final msg = messages[index];
-                                          final isTarget =
-                                              _highlightedId != null &&
-                                              msg['id']?.toString() ==
-                                                  _highlightedId;
-                                          return Container(
-                                            key: isTarget
-                                                ? _jumpTargetKey
-                                                : null,
-                                            color: isTarget
-                                                ? context.colors.primary
-                                                      .withValues(alpha: 0.12)
-                                                : null,
-                                            child: _MessageBubble(
-                                              message: msg,
-                                              conversation: widget.conversation,
-                                              channelId:
+                                return NotificationListener<ScrollNotification>(
+                                  onNotification:
+                                      (ScrollNotification scrollInfo) {
+                                        if (!historyState.isLoading &&
+                                            historyState.hasMore &&
+                                            !historyState.loadFailed &&
+                                            !historyState.loadMoreFailed &&
+                                            scrollInfo.metrics.pixels >=
+                                                scrollInfo
+                                                        .metrics
+                                                        .maxScrollExtent *
+                                                    0.8) {
+                                          ref
+                                              .read(
+                                                chatHistoryProvider(
                                                   widget.conversation.channelId,
-                                              onEdit: (id, text) => _composerKey
-                                                  .currentState
-                                                  ?.enterEditMode(id, text),
-                                            ),
-                                          );
-                                        }, childCount: messages.length),
-                                      ),
-                                    ),
-                                    if (historyState.isLoading)
-                                      const SliverToBoxAdapter(
-                                        child: Padding(
-                                          padding: EdgeInsets.symmetric(
-                                            vertical: 16,
-                                          ),
-                                          child: Center(
-                                            child: CircularProgressIndicator(),
-                                          ),
-                                        ),
-                                      ),
-                                    if (!historyState.isLoading &&
-                                        historyState.loadFailed)
-                                      SliverToBoxAdapter(
-                                        child: _HistoryLoadError(
-                                          message: "Couldn't load messages.",
-                                          onRetry: historyState.retryLoad,
-                                        ),
-                                      )
-                                    else if (!historyState.isLoading &&
-                                        historyState.loadMoreFailed)
-                                      SliverToBoxAdapter(
-                                        child: _HistoryLoadError(
-                                          message:
-                                              "Couldn't load older messages.",
-                                          onRetry: historyState.loadMore,
-                                        ),
-                                      ),
-                                    if (!historyState.hasMore)
-                                      SliverToBoxAdapter(
-                                        child: historyState.historyCleared
-                                            ? const _HistoryClearedNote()
-                                            : isOwnSpace
-                                            ? OwnSpaceIntro(
-                                                conversation:
-                                                    widget.conversation,
-                                                onEditProfile: _editOwnProfile,
+                                                ),
                                               )
-                                            : DmProfileCard(
-                                                conversation:
-                                                    widget.conversation,
-                                                onViewProfile: () =>
-                                                    _handleMenuAction(
-                                                      'view_profile',
+                                              .loadMore();
+                                        }
+                                        return false;
+                                      },
+                                  // Drag selects text across bubbles and Ctrl/Cmd+C
+                                  // copies it. No selection toolbar: a right-click
+                                  // on a bubble opens its message menu instead.
+                                  child: SelectionArea(
+                                    contextMenuBuilder: null,
+                                    child: CustomScrollView(
+                                      controller: _scrollController,
+                                      reverse: true,
+                                      slivers: [
+                                        SliverPadding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.s20,
+                                            vertical: AppSpacing.s8,
+                                          ),
+                                          sliver: SliverList(
+                                            delegate:
+                                                SliverChildBuilderDelegate((
+                                                  context,
+                                                  index,
+                                                ) {
+                                                  final msg = messages[index];
+                                                  final isTarget =
+                                                      _highlightedId != null &&
+                                                      msg['id']?.toString() ==
+                                                          _highlightedId;
+                                                  return Container(
+                                                    key: isTarget
+                                                        ? _jumpTargetKey
+                                                        : null,
+                                                    color: isTarget
+                                                        ? context.colors.primary
+                                                              .withValues(
+                                                                alpha: 0.12,
+                                                              )
+                                                        : null,
+                                                    child: _MessageBubble(
+                                                      message: msg,
+                                                      conversation:
+                                                          widget.conversation,
+                                                      channelId: widget
+                                                          .conversation
+                                                          .channelId,
+                                                      onEdit: (id, text) =>
+                                                          _composerKey
+                                                              .currentState
+                                                              ?.enterEditMode(
+                                                                id,
+                                                                text,
+                                                              ),
                                                     ),
+                                                  );
+                                                }, childCount: messages.length),
+                                          ),
+                                        ),
+                                        if (historyState.isLoading)
+                                          const SliverToBoxAdapter(
+                                            child: Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                vertical: 16,
                                               ),
-                                      ),
-                                  ],
-                                ),
-                              );
-                            },
+                                              child: Center(
+                                                child:
+                                                    CircularProgressIndicator(),
+                                              ),
+                                            ),
+                                          ),
+                                        if (!historyState.isLoading &&
+                                            historyState.loadFailed)
+                                          SliverToBoxAdapter(
+                                            child: _HistoryLoadError(
+                                              message:
+                                                  "Couldn't load messages.",
+                                              onRetry: historyState.retryLoad,
+                                            ),
+                                          )
+                                        else if (!historyState.isLoading &&
+                                            historyState.loadMoreFailed)
+                                          SliverToBoxAdapter(
+                                            child: _HistoryLoadError(
+                                              message:
+                                                  "Couldn't load older messages.",
+                                              onRetry: historyState.loadMore,
+                                            ),
+                                          ),
+                                        if (!historyState.hasMore)
+                                          SliverToBoxAdapter(
+                                            child: historyState.historyCleared
+                                                ? const _HistoryClearedNote()
+                                                : isOwnSpace
+                                                ? OwnSpaceIntro(
+                                                    conversation:
+                                                        widget.conversation,
+                                                    onEditProfile:
+                                                        _editOwnProfile,
+                                                  )
+                                                : DmProfileCard(
+                                                    conversation:
+                                                        widget.conversation,
+                                                    onViewProfile: () =>
+                                                        _handleMenuAction(
+                                                          'view_profile',
+                                                        ),
+                                                  ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
                           ),
                         ),
                         DmMessageComposer(
@@ -566,7 +694,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                               : null,
                           channelId: widget.conversation.channelId,
                           draftKey: widget.conversation.conversationKey,
-                          participants: widget.conversation.participants,
+                          participants: conversation.participants,
                         ),
                       ],
                     ),
@@ -722,6 +850,57 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
 
 /// Shown at the top of a cleared conversation instead of [DmProfileCard],
 /// which is meant for the real start of a conversation.
+class _JumpToUnreadButton extends StatelessWidget {
+  const _JumpToUnreadButton({required this.onJump, required this.onDismiss});
+
+  final VoidCallback onJump;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final radius = BorderRadius.circular(20);
+    return Material(
+      color: colors.primary,
+      borderRadius: radius,
+      elevation: 2,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: onJump,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.arrow_upward, size: 16, color: colors.onPrimary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Jump to first unread',
+                    style: TextStyle(
+                      color: colors.onPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Dismiss',
+            onPressed: onDismiss,
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close, size: 16, color: colors.onPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _HistoryClearedNote extends StatelessWidget {
   const _HistoryClearedNote();
 
@@ -772,7 +951,7 @@ class _HistoryLoadError extends StatelessWidget {
 /// The other person's profile, opened from the header's "View profile".
 class _ParticipantProfileDialog extends StatelessWidget {
   final DmConversation conversation;
-  final String handle;
+  final String? handle;
 
   const _ParticipantProfileDialog({
     required this.conversation,
@@ -822,13 +1001,15 @@ class _ParticipantProfileDialog extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                handle,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: colors.textSecondary,
+              if (handle case final handle?) ...[
+                const SizedBox(height: 4),
+                Text(
+                  handle,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
-              ),
+              ],
               if (email.isNotEmpty) ...[
                 const SizedBox(height: 20),
                 Divider(height: 1, color: colors.divider),
@@ -904,61 +1085,154 @@ class _DmChatHeader extends StatelessWidget {
     final participantInitial = avatarInitial(conversation.displayName);
 
     return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      height: AppSizes.conversationHeader,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.divider)),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: colors.primary,
-            backgroundImage: conversation.effectiveAvatarUrl != null
-                ? NetworkImage(conversation.effectiveAvatarUrl!)
-                : null,
-            child: conversation.effectiveAvatarUrl == null
-                ? Text(
-                    participantInitial,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AppAvatar(
+                size: AppSizes.avatar24,
+                initials: participantInitial,
+                imageUrl: conversation.effectiveAvatarUrl,
+              ),
+              if (!isOwnSpace &&
+                  !conversation.isGroupConversation &&
+                  !conversation.participantDeactivated)
+                Positioned(
+                  right: -3,
+                  bottom: -3,
+                  child: PresenceDot(
+                    online: conversation.participantOnline,
+                    size: 10,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isOwnSpace)
+                  RichText(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: AppTextStyles.titleView.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                      children: [
+                        TextSpan(text: conversation.displayName),
+                        TextSpan(
+                          text: ' (you)',
+                          style: TextStyle(
+                            color: colors.textHint,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
                     ),
                   )
-                : null,
-          ),
-          const SizedBox(width: 12),
-          if (isOwnSpace)
-            RichText(
-              text: TextSpan(
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  color: colors.textPrimary,
-                ),
-                children: [
-                  TextSpan(text: conversation.displayName),
-                  TextSpan(
-                    text: ' (you)',
-                    style: TextStyle(
-                      color: colors.textHint,
-                      fontWeight: FontWeight.normal,
+                else
+                  Text(
+                    conversation.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.titleView.copyWith(
+                      color: colors.textPrimary,
                     ),
                   ),
-                ],
+                if (conversation.isGroupConversation)
+                  Text(
+                    '${conversation.memberCount} ${conversation.memberCount == 1 ? 'member' : 'members'}',
+                    style: AppTextStyles.meta.copyWith(
+                      color: colors.textSecondary.withValues(alpha: 0.7),
+                    ),
+                  )
+                else if (!isOwnSpace)
+                  Text(
+                    conversation.participantDeactivated
+                        ? 'Deactivated'
+                        : conversation.participantOnline
+                        ? 'Active'
+                        : 'Inactive',
+                    style: AppTextStyles.meta.copyWith(
+                      color:
+                          conversation.participantOnline &&
+                              !conversation.participantDeactivated
+                          ? colors.presenceActive
+                          : colors.textSecondary.withValues(alpha: 0.7),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (conversation.isGroupConversation) ...[
+            IconButton(
+              tooltip: 'Group members',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(
+                width: AppSizes.hit28,
+                height: AppSizes.hit28,
               ),
-            )
-          else
-            Text(
-              conversation.displayName,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: Icon(
+                Icons.group_outlined,
+                size: AppSizes.icon16,
                 color: colors.textPrimary,
               ),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Group members'),
+                  content: SizedBox(
+                    width: 360,
+                    child: conversation.participants.isEmpty
+                        ? const Text('No member information available.')
+                        : ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final member in conversation.participants)
+                                ListTile(
+                                  title: Text(
+                                    member.username.isNotEmpty
+                                        ? member.username
+                                        : member.email.isNotEmpty
+                                        ? member.email
+                                        : 'Unknown member',
+                                  ),
+                                  subtitle: Text(
+                                    member.deactivated
+                                        ? 'Deactivated'
+                                        : member.online
+                                        ? 'Active'
+                                        : 'Inactive',
+                                  ),
+                                ),
+                            ],
+                          ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          const Spacer(),
+            const SizedBox(width: 8),
+          ],
           Consumer(
             builder: (context, ref, child) {
               return InkWell(
@@ -974,15 +1248,15 @@ class _DmChatHeader extends StatelessWidget {
                 },
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  width: 34,
-                  height: 34,
+                  width: AppSizes.hit28,
+                  height: AppSizes.hit28,
                   decoration: BoxDecoration(
-                    border: Border.all(color: colors.divider),
-                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: colors.borderOutline),
+                    borderRadius: BorderRadius.circular(AppRadii.r8),
                   ),
                   child: Icon(
                     Icons.headphones_outlined,
-                    size: 18,
+                    size: AppSizes.icon16,
                     color: colors.textPrimary,
                   ),
                 ),
@@ -1017,8 +1291,14 @@ class _DmChatHeader extends StatelessWidget {
             onSelected: onMenuAction,
             itemBuilder: (context) => [
               menuItem('view_profile', 'View profile'),
-              menuItem('mute_notifications', 'Mute notifications'),
-              menuItem('pin_conversation', 'Pin conversation'),
+              menuItem(
+                'mute_notifications',
+                isMuted ? 'Unmute notifications' : 'Mute notifications',
+              ),
+              menuItem(
+                'pin_conversation',
+                isPinned ? 'Unpin conversation' : 'Pin conversation',
+              ),
               menuItem('pinned_messages', 'Pinned messages'),
               menuItem('saved_items', 'Saved items'),
               menuItem('search_in_conversation', 'Search in conversation'),
@@ -1027,6 +1307,7 @@ class _DmChatHeader extends StatelessWidget {
               menuItem('export_transcript', 'Export transcript'),
               const PopupMenuDivider(height: 1),
               menuItem('clear_history', 'Clear history'),
+              menuItem('report_user', 'Report ${conversation.displayName}'),
               menuItem(
                 'delete_conversation',
                 'Delete conversation',
@@ -1045,6 +1326,11 @@ const _bubbleMonths = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+/// The text of a DM as people read it, without the Markdown marks, for
+/// "Copy text".
+String dmMessagePlainText(String text) =>
+    buildInlineMarkdownSpan(text, const TextStyle()).toPlainText();
+
 class _MessageBubble extends ConsumerWidget {
   final Map<String, dynamic> message;
   final DmConversation conversation;
@@ -1062,11 +1348,13 @@ class _MessageBubble extends ConsumerWidget {
     String text,
     TextStyle defaultStyle,
     MessageLinks links,
+    MentionHighlight mentions,
   ) => buildInlineMarkdownSpan(
     text,
     defaultStyle,
     plainText: links.span,
     link: links.link,
+    mentions: mentions,
   );
 
   /// Splits [text] around Markdown thematic breaks: a line that is exactly
@@ -1090,16 +1378,34 @@ class _MessageBubble extends ConsumerWidget {
     return parts;
   }
 
-  Widget _buildMessageText(String content, TextStyle style) {
+  Widget _buildMessageText(
+    String content,
+    TextStyle style,
+    MentionHighlight mentions,
+  ) {
     return MessageLinkScope(
-      builder: (context, links) => _buildLinkedText(content, style, links),
+      builder: (context, links) =>
+          _buildLinkedText(context, content, style, links, mentions),
     );
   }
 
-  Widget _buildLinkedText(String content, TextStyle style, MessageLinks links) {
+  Widget _buildLinkedText(
+    BuildContext context,
+    String content,
+    TextStyle style,
+    MessageLinks links,
+    MentionHighlight mentions,
+  ) {
+    // Registers with the list's SelectionArea so the text can be selected.
+    Widget richText(String text) => RichText(
+      text: _parseRichText(text, style, links, mentions),
+      selectionRegistrar: SelectionContainer.maybeOf(context),
+      selectionColor: DefaultSelectionStyle.of(context).selectionColor,
+    );
+
     final parts = _splitOnDividers(content);
     if (parts.length == 1) {
-      return RichText(text: _parseRichText(content, style, links));
+      return richText(content);
     }
 
     final divider = Divider(
@@ -1118,8 +1424,7 @@ class _MessageBubble extends ConsumerWidget {
           children: [
             for (var i = 0; i < parts.length; i++) ...[
               if (i > 0) divider,
-              if (parts[i].isNotEmpty)
-                RichText(text: _parseRichText(parts[i], style, links)),
+              if (parts[i].isNotEmpty) richText(parts[i]),
             ],
           ],
         ),
@@ -1217,6 +1522,32 @@ class _MessageBubble extends ConsumerWidget {
 
     final List<dynamic> media = (message['media'] as List<dynamic>?) ?? [];
 
+    void openForward([Map<dynamic, dynamic>? attachment]) {
+      final workspaceId = ref.read(currentOrgIdProvider);
+      final original = ChannelMessage(
+        id: messageId,
+        threadId: message['thread_id']?.toString(),
+        senderName: senderName,
+        text: content,
+        rawContent: message['content']?.toString() ?? '',
+        media: media,
+        mentions: message['mentions'] is List
+            ? message['mentions'] as List<dynamic>
+            : const [],
+      );
+      showDialog<void>(
+        context: context,
+        builder: (_) => ForwardContentDialog(
+          workspaceId: workspaceId,
+          sourceChannelId: channelId,
+          message: original,
+          attachment: attachment,
+        ),
+      );
+    }
+
+    final attachments = media.whereType<Map<dynamic, dynamic>>().toList();
+
     final savedMessages = ref.watch(savedMessagesStoreProvider);
     final isSaved = savedMessages.isSaved(channelId, messageId);
 
@@ -1242,65 +1573,60 @@ class _MessageBubble extends ConsumerWidget {
       );
     }
 
+    // Every message is a flat row, the sender's avatar on the left
+    // (docs/STYLE_GUIDE.md 6.5), the user's own included.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: isMe
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
         children: [
-          if (!isMe) ...[
-            CircleAvatar(
-              radius: 15,
-              backgroundColor: colors.primary,
-              backgroundImage:
-                  senderAvatarUrl != null && senderAvatarUrl.isNotEmpty
-                  ? NetworkImage(senderAvatarUrl)
-                  : null,
-              child: senderAvatarUrl == null || senderAvatarUrl.isEmpty
-                  ? Text(
-                      senderInitial,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 12),
-          ],
+          AppAvatar(
+            size: AppSizes.avatar36,
+            initials: senderInitial,
+            imageUrl: senderAvatarUrl,
+          ),
+          const SizedBox(width: AppSpacing.s8),
           Flexible(
             child: Column(
-              crossAxisAlignment: isMe
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                SizedBox(
+                  height: 22,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
                       Text(
                         senderName,
-                        style: TextStyle(
+                        style: AppTextStyles.bodyStrong.copyWith(
                           color: colors.textPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      if (status == null && messageId.isNotEmpty)
+                      const SizedBox(width: AppSpacing.s8),
+                      Text(
+                        timeString,
+                        style: AppTextStyles.meta.copyWith(
+                          color: colors.textSecondary.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      if (messageWasEdited(message)) ...[
+                        const SizedBox(width: AppSpacing.s4),
+                        Text(
+                          '(edited)',
+                          style: AppTextStyles.meta.copyWith(
+                            color: colors.textHint,
+                          ),
+                        ),
+                      ],
+                      if (status == null && messageId.isNotEmpty) ...[
+                        const SizedBox(width: AppSpacing.s4),
                         SaveLaterButton(
                           channelId: channelId,
                           threadId:
                               message['thread_id']?.toString() ?? messageId,
                         ),
-                      Text(
-                        timeString,
-                        style: TextStyle(color: colors.textHint, fontSize: 11),
-                      ),
+                      ],
                       if (isSaved) ...[
                         const SizedBox(width: 4),
                         Tooltip(
@@ -1322,29 +1648,32 @@ class _MessageBubble extends ConsumerWidget {
                     isSaved: isSaved,
                     onPin: () => _pin(context, ref, messageId),
                     onToggleSave: toggleSaved,
+                    onForward: openForward,
+                    attachments: attachments,
+                    onCopy: () =>
+                        copyMessageText(context, dmMessagePlainText(content)),
                     onEdit: isMe && status == null
                         ? () => onEdit(messageId, content)
                         : null,
                     onDelete: isMe && status == null
                         ? () => _confirmDelete(context, ref, messageId)
                         : null,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: isMe
-                            ? colors.primary
-                            : colors.onPrimary.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: _buildMessageText(
-                        content,
-                        TextStyle(
-                          color: isMe ? Colors.white : colors.textPrimary,
-                          fontSize: 14,
-                        ),
+                    onReport: isMe
+                        ? null
+                        : () => reportContent(
+                            context,
+                            subject: 'Report: message from $senderName',
+                            details: 'Message from $senderName:\n"$content"',
+                          ),
+                    child: _buildMessageText(
+                      content,
+                      AppTextStyles.body.copyWith(color: colors.textPrimary),
+                      MentionHighlight(
+                        colors: colors,
+                        // Only a message with an @ needs the user.
+                        selfUsername: content.contains('@')
+                            ? ref.watch(authNotifierProvider).user?.username
+                            : null,
                       ),
                     ),
                   ),
@@ -1352,7 +1681,7 @@ class _MessageBubble extends ConsumerWidget {
                   Padding(
                     padding: EdgeInsets.only(top: content.isNotEmpty ? 8 : 0),
                     child: content.isNotEmpty
-                        ? _AttachmentBubbleList(media: media, isMe: isMe)
+                        ? _AttachmentBubbleList(media: media)
                         // No text to hang the menu on, so it goes on the
                         // attachments (nothing to edit, but still saveable).
                         : _MessageMenu(
@@ -1361,14 +1690,14 @@ class _MessageBubble extends ConsumerWidget {
                             isSaved: isSaved,
                             onPin: () => _pin(context, ref, messageId),
                             onToggleSave: toggleSaved,
+                            onForward: openForward,
+                            attachments: attachments,
+                            onCopy: null,
                             onEdit: null,
                             onDelete: isMe && status == null
                                 ? () => _confirmDelete(context, ref, messageId)
                                 : null,
-                            child: _AttachmentBubbleList(
-                              media: media,
-                              isMe: isMe,
-                            ),
+                            child: _AttachmentBubbleList(media: media),
                           ),
                   ),
                 if (isMe && status != null)
@@ -1430,13 +1759,6 @@ class MessageAttachmentList extends StatelessWidget {
     this.isMe = false,
   });
 
-  void _launchUrl(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
-  }
-
   void _openImage(BuildContext context, String imageUrl, String fileName) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -1454,8 +1776,11 @@ class MessageAttachmentList extends StatelessWidget {
     BuildContext context,
   ) {
     final colors = context.colors;
+    // The sender supplies the link, so only web links open (see
+    // [messageLinkUri]); any other scheme leaves the file not clickable.
+    final canOpen = messageLinkUri(fileLink) != null;
     return GestureDetector(
-      onTap: fileLink.isNotEmpty ? () => _launchUrl(fileLink) : null,
+      onTap: canOpen ? () => openMessageLink(fileLink) : null,
       child: Container(
         width: 120,
         padding: const EdgeInsets.all(8),
@@ -1582,7 +1907,8 @@ class MessageAttachmentList extends StatelessWidget {
 }
 
 /// Shows a "more" button on hover, and a right-click or long-press menu, for
-/// a message: Pin and Save on every message, and Edit and Delete on your own.
+/// a message: Copy text when it has text, Pin and Save on every message, and
+/// Edit and Delete on your own.
 /// The long press is for touch input, where there is no hover or right click.
 ///
 /// Your own messages keep a fixed gutter for the button so the bubble never
@@ -1595,8 +1921,12 @@ class _MessageMenu extends StatefulWidget {
     required this.isSaved,
     required this.onPin,
     required this.onToggleSave,
+    required this.onCopy,
     required this.onEdit,
     required this.onDelete,
+    this.onReport,
+    required this.onForward,
+    required this.attachments,
     required this.child,
   });
 
@@ -1606,9 +1936,17 @@ class _MessageMenu extends StatefulWidget {
   final VoidCallback onPin;
   final VoidCallback onToggleSave;
 
+  /// Null when the message has no text to copy (attachments only).
+  final VoidCallback? onCopy;
+
   /// Null on other people's messages, which can't be edited or deleted.
   final VoidCallback? onEdit;
   final VoidCallback? onDelete;
+
+  /// Null on your own messages; shown on other people's messages.
+  final VoidCallback? onReport;
+  final void Function([Map<dynamic, dynamic>?]) onForward;
+  final List<Map<dynamic, dynamic>> attachments;
   final Widget child;
 
   @override
@@ -1616,24 +1954,42 @@ class _MessageMenu extends StatefulWidget {
 }
 
 class _MessageMenuState extends State<_MessageMenu> {
-  final _menuKey = GlobalKey<PopupMenuButtonState<String>>();
+  final _menuKey = GlobalKey<PopupMenuButtonState<Object>>();
   bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     if (!widget.enabled) return widget.child;
 
-    final button = PopupMenuButton<String>(
+    final button = PopupMenuButton<Object>(
       key: _menuKey,
       tooltip: 'Message actions',
+      padding: EdgeInsets.zero,
+      iconSize: 18,
       icon: const Icon(Icons.more_horiz, size: 18),
       onSelected: (value) => switch (value) {
+        'copy' => widget.onCopy?.call(),
         'pin' => widget.onPin(),
         'edit' => widget.onEdit?.call(),
         'save' => widget.onToggleSave(),
-        _ => widget.onDelete?.call(),
+        'report' => widget.onReport?.call(),
+        'forward' => widget.onForward(),
+        Map<dynamic, dynamic> attachment => widget.onForward(attachment),
+        'delete' => widget.onDelete?.call(),
+        _ => null,
       },
       itemBuilder: (_) => [
+        if (widget.onCopy != null)
+          const PopupMenuItem(value: 'copy', child: Text('Copy text')),
+        const PopupMenuItem(value: 'forward', child: Text('Forward message')),
+        for (final attachment in widget.attachments)
+          PopupMenuItem(
+            value: attachment,
+            child: Text(
+              'Forward ${attachment['file_name'] ?? attachment['name'] ?? 'attachment'}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
         const PopupMenuItem(value: 'pin', child: Text('Pin message')),
         if (widget.onEdit != null)
           const PopupMenuItem(value: 'edit', child: Text('Edit message')),
@@ -1645,6 +2001,8 @@ class _MessageMenuState extends State<_MessageMenu> {
         ),
         if (widget.onDelete != null)
           const PopupMenuItem(value: 'delete', child: Text('Delete message')),
+        if (widget.onReport != null)
+          const PopupMenuItem(value: 'report', child: Text('Report message')),
       ],
     );
 
@@ -1656,17 +2014,19 @@ class _MessageMenuState extends State<_MessageMenu> {
         onLongPress: () => _menuKey.currentState?.showButtonMenu(),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: widget.isOwnMessage
-              ? [
-                  Opacity(opacity: _hovered ? 1 : 0, child: button),
-                  Flexible(child: widget.child),
-                ]
-              : [
-                  Flexible(child: widget.child),
-                  // Kept in the tree at rest so the right-click and long-press
-                  // handlers can still open its menu; Offstage takes no room.
-                  Offstage(offstage: !_hovered, child: button),
-                ],
+          // Every message is left-aligned, so the button goes after the text
+          // for the user's own messages too.
+          children: [
+            Flexible(child: widget.child),
+            // Kept in the tree at rest so the right-click and long-press
+            // handlers can still open its menu; Offstage takes no room.
+            Offstage(
+              offstage: !_hovered,
+              // A small box, so showing it on hover doesn't make the row
+              // taller.
+              child: SizedBox(width: 28, height: 20, child: button),
+            ),
+          ],
         ),
       ),
     );

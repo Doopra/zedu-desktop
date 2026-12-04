@@ -6,7 +6,7 @@ Instructions for AI coding agents working in `zedu-desktop` (Flutter, targeting 
 
 ## Hard rules
 
-- Work only on a ticket branch in the team's org fork (not a personal fork). Never push to `dev`, `central-staging` or `main`, and never target `zeduchat` directly. PRs go into `zedu-hng/zedu-desktop:dev`.
+- Work in `zeduchat/zedu-desktop`. Feature and fix PRs target `staging`. A manager agent promotes the green `staging` branch to `main` every six hours. Contributors and agents do not push directly to `main`.
 - Keep the change to what the ticket asks. No drive-by refactors, renames or dependency bumps.
 - Don't edit protected files (`.github/`, `AGENTS.md`, `CONTRIBUTING.md`, tooling config; full list in `CONTRIBUTING.md` Protected files). The **Protected files** check fails the PR unless a reviewer approved the change first.
 - One author per PR: commit only as the contributor, never mix in other people's commits.
@@ -53,7 +53,7 @@ New features follow the same `data/` → `domain/` → `presentation/` split.
 - **Errors:** repositories return the sealed `Result` (`Success` / `Failure`) from `core/utils/result.dart`. Handle both cases; don't throw across layers.
 - **Networking:** go through `ApiBaseService` (`core/api_utils/api_client.dart`) from a feature's `*_remote_datasource.dart`. The auth interceptor attaches the token and reports 401s.
 - **Routing:** go_router. Add routes and path constants in `lib/core/navigator/app_router.dart`.
-- **Theming:** use `AppPalette` tokens, `app_typography.dart` styles and the context extensions in `core/utils/extensions.dart`. Don't hardcode colours or text styles. Only a light theme exists.
+- **Theming and layout:** follow `docs/STYLE_GUIDE.md` for every UI change. It fixes the exact font sizes, weights, spacing, radii, row heights and component specs. Use `AppPalette` tokens, `app_typography.dart` styles and the context extensions in `core/utils/extensions.dart`. Don't hardcode colours, text styles or off-grid sizes. If a value you need isn't in the guide, add it there in the same PR.
 - **Naming:** snake_case files with role suffixes (`_view.dart`, `_notifier.dart`, `_provider.dart`, `_state.dart`, `_repository_impl.dart`, `_remote_datasource.dart`, `_model.dart`, `_service.dart`); PascalCase classes.
 - **Mock data:** `USE_MOCK_DATA` and `lib/core/mock/` exist, and the chat websocket service is currently a mock stream. Check before assuming a feature talks to a real backend.
 
@@ -67,4 +67,4 @@ New features follow the same `data/` → `domain/` → `presentation/` split.
 
 ## PRs
 
-The PR title follows Conventional Commits (see `CONTRIBUTING.md`) and becomes the squashed commit on `dev`. Fill in every section of the PR template.
+The PR title follows Conventional Commits (see `CONTRIBUTING.md`). Fill in every section of the PR template. The manager agent handles the scheduled `staging` → `main` promotion.

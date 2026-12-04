@@ -7,6 +7,7 @@ class UserMenuButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
+    final user = ref.watch(authNotifierProvider).user;
     final menuState = ref.watch<UserMenuState>(userMenuStateProvider);
     final notificationsPaused = ref.watch(
       notificationSettingsProvider.select((settings) => settings.isDndActive),
@@ -26,12 +27,7 @@ class UserMenuButton extends ConsumerWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: Container(
-              width: 48,
-              height: 48,
-              color: colors.sidebar,
-              child: Icon(Icons.person, color: colors.onPrimary, size: 32),
-            ),
+            child: _ProfileAvatar(user: user, colors: colors),
           ),
           Positioned(
             right: 0,
@@ -68,6 +64,65 @@ class UserMenuButton extends ConsumerWidget {
                   ),
                 ),
               ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The signed-in user's avatar for the profile button: their photo, or their
+/// initials while the photo loads and when it is missing or fails to load.
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({required this.user, required this.colors});
+
+  final User? user;
+  final AppPalette colors;
+
+  static const double _size = 48;
+
+  String get _avatarUrl {
+    final avatarUrl = user?.avatarUrl.trim() ?? '';
+    if (avatarUrl.isNotEmpty) return avatarUrl;
+    return user?.defaultAvatarUrl.trim() ?? '';
+  }
+
+  String get _displayName {
+    final fullName = user?.fullname.trim() ?? '';
+    return fullName.isNotEmpty ? fullName : (user?.username ?? '');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = _avatarUrl;
+    final initials = Text(
+      avatarInitials(_displayName),
+      key: const ValueKey('user_menu_avatar_initials'),
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w600,
+        fontSize: 18,
+      ),
+    );
+
+    return Container(
+      width: _size,
+      height: _size,
+      decoration: BoxDecoration(
+        color: colors.primary,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: initials),
+          if (url.isNotEmpty)
+            Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  const SizedBox.shrink(),
             ),
         ],
       ),

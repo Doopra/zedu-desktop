@@ -11,6 +11,9 @@ final channelRepositoryProvider = Provider<ChannelRepository>((ref) {
 });
 
 class ChannelNotifier extends AsyncNotifier<List<Channel>> {
+  /// Re-runs the channel load after a failed request.
+  void retryLoad() => ref.invalidateSelf();
+
   @override
   Future<List<Channel>> build() async {
     // Watching the workspace id rebuilds this provider when the workspace
@@ -20,14 +23,44 @@ class ChannelNotifier extends AsyncNotifier<List<Channel>> {
     );
     if (orgId == null) return const [];
 
+    // Opening a channel loads its history, which the server counts as read,
+    // so its unread badge goes as soon as it is opened.
+    ref.listen(activeChatProvider, (_, next) {
+      if (next.type == ActiveChatType.channel) _clearUnread(next);
+    });
+
     final result = await ref
         .read(channelRepositoryProvider)
         .fetchChannels(orgId);
 
     return switch (result) {
-      Success<List<Channel>>(:final value) => value,
+      // The channel on screen has been read already.
+      Success<List<Channel>>(:final value) => [
+        for (final channel in value)
+          _isOpen(channel, ref.read(activeChatProvider))
+              ? channel.copyWith(unreadCount: 0)
+              : channel,
+      ],
       Failure<List<Channel>>(:final error) => throw error,
     };
+  }
+
+  static bool _isOpen(Channel channel, ActiveChatState active) =>
+      active.type == ActiveChatType.channel &&
+      (active.channelId != null
+          ? active.channelId == channel.id
+          : active.id == channel.name);
+
+  void _clearUnread(ActiveChatState active) {
+    final channels = state.value;
+    if (channels == null ||
+        !channels.any((c) => c.unreadCount > 0 && _isOpen(c, active))) {
+      return;
+    }
+    state = AsyncData([
+      for (final c in channels)
+        _isOpen(c, active) ? c.copyWith(unreadCount: 0) : c,
+    ]);
   }
 
   bool _isCreating = false;
@@ -136,8 +169,10 @@ class ChannelNotifier extends AsyncNotifier<List<Channel>> {
     return false;
   }
 
-  /// Leaves the channel and, on success, removes it from the list. A failure
-  /// leaves the list as it was and is returned for the caller to show.
+  /// Leaves the channel. On success a public channel stays in the list as
+  /// not joined, so the directory can offer to join it again, and a private
+  /// one is removed. A failure leaves the list as it was and is returned for
+  /// the caller to show.
   Future<Result<void>> leaveChannel(String channelId) async {
     final result = await ref
         .read(channelRepositoryProvider)
@@ -145,7 +180,10 @@ class ChannelNotifier extends AsyncNotifier<List<Channel>> {
     if (result is Success<void>) {
       state = AsyncData([
         for (final c in state.value ?? const <Channel>[])
-          if (c.id != channelId) c,
+          if (c.id != channelId)
+            c
+          else if (!c.isPrivate)
+            c.copyWith(hasAccess: false, unreadCount: 0),
       ]);
     }
     return result;

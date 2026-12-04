@@ -442,4 +442,68 @@ void main() {
       expect(card.right, lessThanOrEqualTo(320 - 16));
     });
   });
+
+  testWidgets(
+    'uses the purple theme colour for hover and focus on profile menu options',
+    (tester) async {
+      await pumpOpenMenu(
+        tester,
+        FakeAuthNotifier(
+          initial: AuthState(
+            status: AuthStatus.authenticated,
+            user: _buildUser(),
+          ),
+        ),
+      );
+
+      final colors = tester.element(find.byType(UserMenuDialog)).colors;
+      final expected = colors.menuHighlight;
+
+      Finder row(Finder label) => find
+          .ancestor(of: label, matching: find.byType(AnimatedContainer))
+          .first;
+
+      Color rowColor(Finder label) =>
+          (tester.widget<AnimatedContainer>(row(label)).decoration!
+                  as BoxDecoration)
+              .color!;
+
+      Future<void> hoverRow(Finder label) async {
+        await tester.sendEventToBinding(
+          PointerHoverEvent(
+            position: tester.getCenter(row(label)),
+            kind: PointerDeviceKind.mouse,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final labels = [
+        find.text('Update your status'),
+        find.text('Set yourself as away'),
+        find.text('Pause notifications'),
+        find.textContaining('Profile'),
+        find.textContaining('Preferences'),
+        find.text('Buy AI credits'),
+        find.text('Sign out of Zedu'),
+      ];
+
+      for (final label in labels) {
+        expect(rowColor(label), Colors.transparent);
+        await hoverRow(label);
+        expect(rowColor(label), expected);
+      }
+
+      final buyCredits = find.text('Buy AI credits');
+      await hoverRow(buyCredits);
+      expect(tester.widget<Text>(buyCredits).style!.color, colors.onPrimary);
+
+      await tester.tap(find.text('Pause notifications'));
+      await tester.pumpAndSettle();
+      final duration = find.text('1 hour');
+      expect(rowColor(duration), Colors.transparent);
+      await hoverRow(duration);
+      expect(rowColor(duration), expected);
+    },
+  );
 }
