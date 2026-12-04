@@ -3,6 +3,7 @@ import 'package:zedu/features/features.dart';
 
 abstract class ChannelRepository {
   Future<Result<List<Channel>>> fetchChannels(String orgId);
+  Future<Map<String, int>> fetchChannelUnreadCounts(String orgId);
   Future<Result<Channel>> createChannel({
     required String name,
     required String description,
