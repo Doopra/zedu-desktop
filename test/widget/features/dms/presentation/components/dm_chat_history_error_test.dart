@@ -3,6 +3,8 @@ import 'package:zedu/features/features.dart';
 
 import '../../../../../helpers/helpers.dart';
 
+class MockApi extends Mock implements ApiBaseService {}
+
 class MockDmRepository extends Mock implements DmRepository {}
 
 class MockDraftStore extends Mock implements DmDraftStore {}
