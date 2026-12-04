@@ -148,7 +148,7 @@ void main() {
           expect(badgeOf('quiet'), findsOneWidget);
           expect(
             tester.widget<Text>(find.text('quiet')).style?.fontWeight,
-            FontWeight.w600,
+            FontWeight.w700,
           );
 
           await tester.tap(find.text('quiet'));
