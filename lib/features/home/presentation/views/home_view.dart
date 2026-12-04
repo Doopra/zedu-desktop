@@ -232,7 +232,31 @@ class _MainSidebarSwitcher extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(homeSidebarProvider);
     if (state == HomeSidebarType.dms) {
-      return const DmSidebarList();
+      return DmSidebarList(
+        channels: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
+              child: Text(
+                'Channels',
+                style: TextStyle(
+                  color: context.colors.onPrimary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            SidebarChannelList(
+              embedded: true,
+              onNavigate: () => ref
+                  .read(homeSidebarProvider.notifier)
+                  .setType(HomeSidebarType.home),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
     }
     if (state == HomeSidebarType.people) {
       return const PeopleSidebar();
