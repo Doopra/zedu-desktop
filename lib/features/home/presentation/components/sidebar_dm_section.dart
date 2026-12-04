@@ -17,18 +17,25 @@ class SidebarDmSection extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s8 + 6,
+            AppSpacing.s16,
+            AppSpacing.s8,
+            0,
+          ),
           child: Row(
             children: [
-              Icon(Icons.arrow_drop_down, color: colors.onPrimary, size: 20),
-              const SizedBox(width: 8),
+              Icon(
+                Icons.arrow_drop_down,
+                color: colors.onPrimary.withValues(alpha: 0.7),
+                size: AppSizes.icon20,
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   'Direct messages',
-                  style: TextStyle(
-                    color: colors.onPrimary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
+                  style: AppTextStyles.body.copyWith(
+                    color: colors.onPrimary.withValues(alpha: 0.7),
                   ),
                 ),
               ),
@@ -47,7 +54,10 @@ class SidebarDmSection extends ConsumerWidget {
                   size: 20,
                 ),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+                constraints: const BoxConstraints.tightFor(
+                  width: AppSizes.hit28,
+                  height: AppSizes.hit28,
+                ),
               ),
             ],
           ),
@@ -92,6 +102,9 @@ class SidebarDmList extends ConsumerWidget {
     final actions = ref.watch(dmConversationActionsProvider);
     final userId = ref.watch(authNotifierProvider.select((s) => s.user?.id));
     final selected = ref.watch(selectedDmProvider);
+    final channelOpen = ref.watch(
+      activeChatProvider.select((c) => c.type == ActiveChatType.channel),
+    );
 
     Widget message(String text) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -134,7 +147,9 @@ class SidebarDmList extends ConsumerWidget {
               _SidebarDmItem(
                 conversation: conversation,
                 isOwnSpace: conversation.isOwnSpaceFor(userId),
+                // While a channel is open, no DM row is the open one.
                 selected:
+                    !channelOpen &&
                     selected?.conversationKey == conversation.conversationKey,
                 onTap: () {
                   ref.read(selectedDmProvider.notifier).select(conversation);
@@ -172,56 +187,73 @@ class _SidebarDmItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final borderRadius = BorderRadius.circular(6);
+    final borderRadius = BorderRadius.circular(AppRadii.r6);
     final name = conversation.displayName;
     final label = isOwnSpace ? '$name (you)' : name;
     final avatarUrl = conversation.effectiveAvatarUrl;
     final hasAvatar = avatarUrl != null && avatarUrl.isNotEmpty;
     final emphasised = selected || conversation.unreadCount > 0;
+    final foreground = colors.onPrimary.withValues(alpha: emphasised ? 1 : 0.7);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
       child: Ink(
+        height: AppSizes.sidebarRow,
         decoration: BoxDecoration(
-          color: selected
-              ? colors.onPrimary.withValues(alpha: 0.16)
-              : Colors.transparent,
+          color: selected ? colors.primary : Colors.transparent,
           borderRadius: borderRadius,
         ),
         child: InkWell(
           borderRadius: borderRadius,
+          hoverColor: colors.onPrimary.withValues(alpha: 0.1),
           onTap: onTap,
           onSecondaryTapUp: (details) => onSecondaryTap(details.globalPosition),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.only(
+              left: AppSpacing.s20,
+              right: AppSpacing.s12,
+            ),
             child: Row(
               children: [
-                CircleAvatar(
-                  radius: 10,
-                  backgroundColor: colors.primary,
-                  backgroundImage: hasAvatar ? NetworkImage(avatarUrl) : null,
+                Container(
+                  width: AppSizes.avatar20,
+                  height: AppSizes.avatar20,
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: colors.primary,
+                    borderRadius: BorderRadius.circular(
+                      AppRadii.avatar(AppSizes.avatar20),
+                    ),
+                    image: hasAvatar
+                        ? DecorationImage(
+                            image: NetworkImage(avatarUrl),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
+                  ),
                   child: hasAvatar
                       ? null
                       : Text(
                           avatarInitial(name),
-                          style: TextStyle(
+                          style: AppTextStyles.badge.copyWith(
                             color: colors.onPrimary,
                             fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                            height: 1,
                           ),
                         ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: AppSpacing.s8),
                 Flexible(
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: colors.onPrimary,
-                      fontSize: 15,
-                      fontWeight: emphasised ? FontWeight.w600 : null,
-                    ),
+                    style:
+                        (emphasised
+                                ? AppTextStyles.bodyStrong
+                                : AppTextStyles.body)
+                            .copyWith(color: foreground),
                   ),
                 ),
               ],

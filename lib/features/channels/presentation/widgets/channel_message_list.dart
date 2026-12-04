@@ -246,7 +246,10 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
     final list = ListView.builder(
       reverse: true,
       controller: _scroll,
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s20,
+        vertical: AppSpacing.s8,
+      ),
       itemCount: messages.length + (showFooter ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == messages.length) {
@@ -442,25 +445,33 @@ class ChannelDayDivider extends StatelessWidget {
     final colors = context.colors;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 16),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
       child: Semantics(
         header: true,
-        child: Row(
-          children: [
-            Expanded(child: Divider(color: colors.divider)),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textSecondary,
+        child: SizedBox(
+          height: 28,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Divider(height: 1, thickness: 1, color: colors.divider),
+              Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: colors.divider),
+                ),
+                child: Text(
+                  label,
+                  style: AppTextStyles.secondaryStrong.copyWith(
+                    color: colors.textPrimary,
+                  ),
                 ),
               ),
-            ),
-            Expanded(child: Divider(color: colors.divider)),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -547,6 +558,8 @@ class ChannelMessageTile extends ConsumerStatefulWidget {
 }
 
 class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
+  bool _hovered = false;
+
   /// Emojis with a toggle request still in flight, to block double taps.
   final Set<String> _busyEmojis = {};
 
@@ -632,195 +645,236 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
         _message.id != null && _message.id!.isNotEmpty && status == null;
     final canForward = canReact && !_message.isSystem;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: colors.primary,
-            foregroundImage: avatarUrl != null ? NetworkImage(avatarUrl) : null,
-            onForegroundImageError: avatarUrl != null
-                ? ignoreAvatarError
-                : null,
-            child: Text(initial, style: TextStyle(color: colors.onPrimary)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          text: _message.senderName,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: colors.textPrimary,
-                          ),
-                          children: [
-                            if (time != null)
-                              TextSpan(
-                                text:
-                                    '  ${TimeOfDay.fromDateTime(time).format(context)}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.normal,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            if (_message.edited)
-                              TextSpan(
-                                text: '  (edited)',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.normal,
-                                  color: colors.textHint,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    ?widget.saveAction,
-                    if (canForward ||
-                        widget.onEdit != null ||
-                        widget.onDelete != null)
-                      _ChannelMessageMenu(
-                        onForward: canForward ? _openForward : null,
-                        onForwardAttachment: canForward
-                            ? (attachment) => _openForward(attachment)
-                            : null,
-                        attachments: _message.media
-                            .whereType<Map<dynamic, dynamic>>()
-                            .toList(),
-                        onEdit: widget.onEdit,
-                        onDelete: widget.onDelete,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                if (_message.text.isNotEmpty || _message.media.isEmpty)
-                  ReportMessageMenu(
-                    senderName: _message.senderName,
-                    messageText: _message.text,
-                    copyText: channelMessagePlainText(_message.text),
-                    child: MessageLinkScope(
-                      builder: (context, links) => SelectableText.rich(
-                        // On desktop a right-click opens the text's own menu
-                        // (Select all, Copy), so "Copy text" is added to it.
-                        contextMenuBuilder: (context, editableTextState) =>
-                            AdaptiveTextSelectionToolbar.buttonItems(
-                              anchors: editableTextState.contextMenuAnchors,
-                              buttonItems: [
-                                ContextMenuButtonItem(
-                                  label: 'Copy text',
-                                  onPressed: () {
-                                    editableTextState.hideToolbar();
-                                    copyMessageText(
-                                      this.context,
-                                      channelMessagePlainText(_message.text),
-                                    );
-                                  },
-                                ),
-                                ...editableTextState.contextMenuButtonItems,
-                              ],
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: Container(
+        color: _hovered
+            ? colors.textPrimary.withValues(alpha: 0.04)
+            : Colors.transparent,
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppAvatar(
+              size: AppSizes.avatar36,
+              initials: initial,
+              imageUrl: avatarUrl,
+            ),
+            const SizedBox(width: AppSpacing.s8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text.rich(
+                          TextSpan(
+                            text: _message.senderName,
+                            style: AppTextStyles.bodyStrong.copyWith(
+                              color: colors.textPrimary,
                             ),
-                        buildInlineMarkdownSpan(
-                          _message.text,
-                          TextStyle(fontSize: 15, color: colors.textPrimary),
-                          plainText: links.span,
-                          mentions: MentionHighlight(
-                            colors: colors,
-                            // Only a message with an @ needs the user.
-                            selfUsername: _message.text.contains('@')
-                                ? ref.watch(authNotifierProvider).user?.username
-                                : null,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_message.media.isNotEmpty) ...[
-                  if (_message.text.isNotEmpty) const SizedBox(height: 8),
-                  MessageAttachmentList(media: _message.media, isMe: false),
-                ],
-                if (hasReactions || canReact)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        for (final reaction in _message.reactions)
-                          _ReactionPill(
-                            reaction: reaction,
-                            reacted: _didUserReact(reaction),
-                            busy: _busyEmojis.contains(reaction.emoji),
-                            onTap: () => _toggleReaction(
-                              reaction.emoji,
-                              reactionId: reaction.reactionId,
-                            ),
-                          ),
-                        if (canReact)
-                          IconButton(
-                            onPressed: _openEmojiPicker,
-                            icon: Icon(
-                              Icons.add_reaction_outlined,
-                              size: 18,
-                              color: colors.textHint,
-                            ),
-                            tooltip: 'Add reaction',
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.all(4),
-                            constraints: const BoxConstraints(),
-                          ),
-                      ],
-                    ),
-                  ),
-                if (status != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: status == 'failed'
-                        ? GestureDetector(
-                            onTap: widget.onRetry,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.error_outline,
-                                  size: 13,
-                                  color: colors.error,
+                            children: [
+                              if (time != null) ...[
+                                const WidgetSpan(
+                                  child: SizedBox(width: AppSpacing.s8),
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Failed – Tap to retry',
-                                  style: TextStyle(
-                                    color: colors.error,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
+                                TextSpan(
+                                  text: TimeOfDay.fromDateTime(
+                                    time,
+                                  ).format(context),
+                                  style: AppTextStyles.meta.copyWith(
+                                    color: colors.textSecondary.withValues(
+                                      alpha: 0.7,
+                                    ),
                                   ),
                                 ),
                               ],
+                              if (_message.edited)
+                                TextSpan(
+                                  text: '  (edited)',
+                                  style: AppTextStyles.meta.copyWith(
+                                    color: colors.textHint,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      // Until the message has reactions, add-reaction sits in the
+                      // sender line on hover, so the row keeps its height.
+                      if (canReact && !hasReactions && _hovered)
+                        IconButton(
+                          onPressed: _openEmojiPicker,
+                          tooltip: 'Add reaction',
+                          iconSize: 18,
+                          style: IconButton.styleFrom(
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints.tightFor(
+                            width: 28,
+                            height: 20,
+                          ),
+                          icon: Icon(
+                            Icons.add_reaction_outlined,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ?widget.saveAction,
+                      if (canForward ||
+                          widget.onEdit != null ||
+                          widget.onDelete != null)
+                        _ChannelMessageMenu(
+                          onForward: canForward ? _openForward : null,
+                          onForwardAttachment: canForward
+                              ? (attachment) => _openForward(attachment)
+                              : null,
+                          attachments: _message.media
+                              .whereType<Map<dynamic, dynamic>>()
+                              .toList(),
+                          onEdit: widget.onEdit,
+                          onDelete: widget.onDelete,
+                        ),
+                    ],
+                  ),
+                  if (_message.text.isNotEmpty || _message.media.isEmpty)
+                    ReportMessageMenu(
+                      senderName: _message.senderName,
+                      messageText: _message.text,
+                      copyText: channelMessagePlainText(_message.text),
+                      child: MessageLinkScope(
+                        builder: (context, links) => SelectableText.rich(
+                          // On desktop a right-click opens the text's own menu
+                          // (Select all, Copy), so "Copy text" is added to it.
+                          contextMenuBuilder: (context, editableTextState) =>
+                              AdaptiveTextSelectionToolbar.buttonItems(
+                                anchors: editableTextState.contextMenuAnchors,
+                                buttonItems: [
+                                  ContextMenuButtonItem(
+                                    label: 'Copy text',
+                                    onPressed: () {
+                                      editableTextState.hideToolbar();
+                                      copyMessageText(
+                                        this.context,
+                                        channelMessagePlainText(_message.text),
+                                      );
+                                    },
+                                  ),
+                                  ...editableTextState.contextMenuButtonItems,
+                                ],
+                              ),
+                          buildInlineMarkdownSpan(
+                            _message.text,
+                            AppTextStyles.body.copyWith(
+                              color: colors.textPrimary,
                             ),
-                          )
-                        : Text(
-                            status == 'sending' ? 'Sending...' : '',
-                            style: TextStyle(
-                              color: colors.textHint,
-                              fontSize: 11,
+                            plainText: links.span,
+                            mentions: MentionHighlight(
+                              colors: colors,
+                              // Only a message with an @ needs the user.
+                              selfUsername: _message.text.contains('@')
+                                  ? ref
+                                        .watch(authNotifierProvider)
+                                        .user
+                                        ?.username
+                                  : null,
                             ),
                           ),
-                  ),
-              ],
+                        ),
+                      ),
+                    ),
+                  if (_message.media.isNotEmpty) ...[
+                    if (_message.text.isNotEmpty) const SizedBox(height: 8),
+                    MessageAttachmentList(media: _message.media, isMe: false),
+                  ],
+                  if (hasReactions)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.s4),
+                      child: Wrap(
+                        spacing: AppSpacing.s4,
+                        runSpacing: AppSpacing.s4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final reaction in _message.reactions)
+                            _ReactionPill(
+                              reaction: reaction,
+                              reacted: _didUserReact(reaction),
+                              busy: _busyEmojis.contains(reaction.emoji),
+                              onTap: () => _toggleReaction(
+                                reaction.emoji,
+                                reactionId: reaction.reactionId,
+                              ),
+                            ),
+                          if (canReact)
+                            IconButton(
+                              onPressed: _openEmojiPicker,
+                              icon: Icon(
+                                Icons.add_reaction_outlined,
+                                size: AppSizes.icon16,
+                                color: colors.textSecondary,
+                              ),
+                              tooltip: 'Add reaction',
+                              style: IconButton.styleFrom(
+                                backgroundColor: colors.textPrimary.withValues(
+                                  alpha: 0.05,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadii.r12,
+                                  ),
+                                ),
+                              ),
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 36,
+                                height: 24,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  if (status != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: status == 'failed'
+                          ? GestureDetector(
+                              onTap: widget.onRetry,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    size: 13,
+                                    color: colors.error,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    'Failed – Tap to retry',
+                                    style: TextStyle(
+                                      color: colors.error,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : Text(
+                              status == 'sending' ? 'Sending...' : '',
+                              style: TextStyle(
+                                color: colors.textHint,
+                                fontSize: 11,
+                              ),
+                            ),
+                    ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -862,30 +916,32 @@ class _ReactionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final background = reacted ? colors.primary : colors.background;
-    final border = reacted ? colors.primary : colors.divider;
-    final foreground = reacted ? colors.onPrimary : colors.textSecondary;
+    final background = reacted
+        ? colors.primaryBg
+        : colors.textPrimary.withValues(alpha: 0.05);
+    final foreground = reacted ? colors.primary : colors.textSecondary;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadii.r12),
+      side: reacted ? BorderSide(color: colors.primary) : BorderSide.none,
+    );
 
     return Material(
       color: background,
-      shape: StadiumBorder(side: BorderSide(color: border)),
+      shape: shape,
       child: InkWell(
         onTap: busy ? null : onTap,
-        customBorder: const StadiumBorder(),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+        customBorder: shape,
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(reaction.emoji, style: const TextStyle(fontSize: 14)),
-              const SizedBox(width: 4),
+              const SizedBox(width: AppSpacing.s4),
               Text(
                 '${reaction.count}',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: foreground,
-                ),
+                style: AppTextStyles.badge.copyWith(color: foreground),
               ),
             ],
           ),

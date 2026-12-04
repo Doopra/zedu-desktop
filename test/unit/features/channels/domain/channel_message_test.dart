@@ -18,6 +18,17 @@ void main() {
     expect(message.createdAt, DateTime.utc(2026, 10, 21, 5, 14, 46).toLocal());
   });
 
+  test('ChannelMessage.fromJson ignores the server status', () {
+    final message = ChannelMessage.fromJson({
+      'thread_id': 't-1',
+      'full_name': 'Ada Lovelace',
+      'message': 'hello',
+      'status': 'success',
+    });
+
+    expect(message.status, isNull);
+  });
+
   test('ChannelMessage.fromJson falls back and strips HTML', () {
     final message = ChannelMessage.fromJson({
       'full_name': ' ',
