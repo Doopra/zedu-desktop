@@ -202,6 +202,55 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('workspace search loads and highlights an older channel result', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page([
+        for (var index = 0; index < 30; index++)
+          ChannelMessage(
+            id: 'recent-$index',
+            senderName: 'Ada',
+            text: 'recent $index',
+          ),
+      ], hasMore: true),
+    );
+    stubPage(
+      2,
+      _page(const [
+        ChannelMessage(
+          id: 'old-hit',
+          senderName: 'Ada',
+          text: 'Exact older match',
+        ),
+      ]),
+    );
+    await pumpList(tester);
+    expect(find.text('Exact older match'), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChannelMessageList)),
+    );
+    container
+        .read(messageSearchTargetProvider.notifier)
+        .open('ch-1', 'old-hit');
+    await tester.pumpAndSettle();
+    final exact = find.text('Exact older match');
+    expect(exact, findsOneWidget);
+    expect(exact.hitTestable(), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: exact,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.key is GlobalKey,
+        ),
+      ),
+      findsOneWidget,
+    );
+    verify(() => repository.fetchChannelMessages('ch-1', page: 2)).called(1);
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('shows an inline retry when an older page fails', (tester) async {
     stubPage(
       1,

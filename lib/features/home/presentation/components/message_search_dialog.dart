@@ -19,7 +19,8 @@ class MessageSearchDialog extends ConsumerStatefulWidget {
     super.key,
     required this.people,
     required this.channels,
-    required this.onOpenResult,
+    this.onOpenResult,
+    this.conversations = const [],
     this.debounce = const Duration(milliseconds: 300),
   });
 
@@ -30,7 +31,8 @@ class MessageSearchDialog extends ConsumerStatefulWidget {
   final List<MessageSearchChannelOption> channels;
 
   /// Called with the picked result, after the dialog closes.
-  final ValueChanged<SearchResultModel> onOpenResult;
+  final ValueChanged<SearchResultModel>? onOpenResult;
+  final List<DmConversation> conversations;
 
   /// How long typing pauses before a search runs.
   final Duration debounce;
@@ -60,8 +62,8 @@ class _MessageSearchDialogState extends ConsumerState<MessageSearchDialog> {
   }
 
   void _open(SearchResultModel result) {
-    Navigator.of(context).pop();
-    widget.onOpenResult(result);
+    Navigator.of(context).pop(result);
+    widget.onOpenResult?.call(result);
   }
 
   @override
@@ -166,7 +168,12 @@ class _MessageSearchDialogState extends ConsumerState<MessageSearchDialog> {
             ),
             Divider(height: 1, color: colors.divider),
             Flexible(
-              child: _Results(state: state, onOpen: _open),
+              child: _Results(
+                state: state,
+                onOpen: _open,
+                channels: widget.channels,
+                conversations: widget.conversations,
+              ),
             ),
           ],
         ),
@@ -249,7 +256,15 @@ class _FilterMenu<T> extends StatelessWidget {
 }
 
 class _Results extends ConsumerWidget {
-  const _Results({required this.state, required this.onOpen});
+  const _Results({
+    required this.state,
+    required this.onOpen,
+    required this.channels,
+    required this.conversations,
+  });
+
+  final List<MessageSearchChannelOption> channels;
+  final List<DmConversation> conversations;
 
   final MessageSearchState state;
   final ValueChanged<SearchResultModel> onOpen;
@@ -316,7 +331,42 @@ class _Results extends ConsumerWidget {
                 Divider(height: 1, color: colors.divider),
             itemBuilder: (context, index) {
               if (index < results.length) {
-                return _ResultTile(result: results[index], onTap: onOpen);
+                final result = results[index];
+                final channel = channels
+                    .where((item) => item.id == result.channelId)
+                    .firstOrNull;
+                final dm = conversations
+                    .where((item) => item.channelId == result.channelId)
+                    .firstOrNull;
+                final type = result.channelType?.toLowerCase() ?? '';
+                final isGroup = (dm?.channelType.toLowerCase() ?? type)
+                    .contains('group');
+                final isChannel =
+                    channel != null ||
+                    (dm == null &&
+                        !isGroup &&
+                        !type.contains('dm') &&
+                        !type.contains('direct') &&
+                        (type.isNotEmpty || result.channelName.isNotEmpty));
+                final name =
+                    channel?.name ?? dm?.username ?? result.channelName;
+                final (icon, source) = isChannel
+                    ? (Icons.tag, name.isEmpty ? 'Channel' : 'in #$name')
+                    : isGroup
+                    ? (
+                        Icons.group_outlined,
+                        name.isEmpty ? 'Group DM' : 'Group DM · $name',
+                      )
+                    : (
+                        Icons.chat_bubble_outline,
+                        name.isEmpty ? 'Direct message' : 'DM · $name',
+                      );
+                return _ResultTile(
+                  result: result,
+                  onTap: onOpen,
+                  source: source,
+                  sourceIcon: icon,
+                );
               }
               return Padding(
                 padding: const EdgeInsets.all(8),
@@ -346,7 +396,15 @@ class _Results extends ConsumerWidget {
 }
 
 class _ResultTile extends StatelessWidget {
-  const _ResultTile({required this.result, required this.onTap});
+  const _ResultTile({
+    required this.result,
+    required this.onTap,
+    required this.source,
+    required this.sourceIcon,
+  });
+
+  final String source;
+  final IconData sourceIcon;
 
   final SearchResultModel result;
   final ValueChanged<SearchResultModel> onTap;
@@ -354,11 +412,10 @@ class _ResultTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final where = result.channelName.isEmpty ? '' : 'in #${result.channelName}';
     final when = result.createdAt == null
         ? ''
         : _formatWhen(result.createdAt!.toLocal());
-    final meta = [where, when].where((part) => part.isNotEmpty).join(' · ');
+    final meta = when.isEmpty ? source : '$source · $when';
 
     return InkWell(
       onTap: () => onTap(result),
@@ -379,13 +436,16 @@ class _ResultTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (meta.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  Text(
+                const SizedBox(width: 8),
+                Icon(sourceIcon, size: 14, color: colors.textSecondary),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
                     meta,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontSize: 12, color: colors.textSecondary),
                   ),
-                ],
+                ),
               ],
             ),
             const SizedBox(height: 4),
@@ -425,12 +485,75 @@ String _formatWhen(DateTime time) {
 
 /// Opens [MessageSearchDialog] with the workspace's people and channels for
 /// its From and In filters (#2825). A picked channel result opens that
-/// channel; any other result (a direct message) opens Direct messages.
-Future<void> showMessageSearch(BuildContext context) {
-  return showDialog<void>(
+/// channel or conversation and jumps to the matched message.
+Future<void> showMessageSearch(BuildContext context) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final org = container.read(currentOrgIdProvider);
+  final result = await showDialog<SearchResultModel>(
     context: context,
     builder: (_) => const _MessageSearchLoader(),
   );
+  if (result == null ||
+      !context.mounted ||
+      container.read(currentOrgIdProvider) != org) {
+    return;
+  }
+
+  final channel = container
+      .read(channelProvider)
+      .value
+      ?.where((channel) => channel.id == result.channelId)
+      .firstOrNull;
+  if (channel != null) {
+    container
+        .read(activeChatProvider.notifier)
+        .selectChannel(channel.name, channelId: channel.id);
+    container.read(homeSidebarProvider.notifier).setType(HomeSidebarType.home);
+    container
+        .read(messageSearchTargetProvider.notifier)
+        .open(result.channelId, result.id);
+    return;
+  }
+
+  DmConversation? conversation;
+  try {
+    final list = container.read(dmListProvider.notifier);
+    var conversations = await container.read(dmListProvider.future);
+    for (var page = 0; page < 50; page++) {
+      if (!context.mounted || container.read(currentOrgIdProvider) != org) {
+        return;
+      }
+      conversation = conversations
+          .where((dm) => dm.channelId == result.channelId)
+          .firstOrNull;
+      if (conversation != null || !list.hasMore) break;
+      await list.loadMore();
+      if (!context.mounted || container.read(currentOrgIdProvider) != org) {
+        return;
+      }
+      final next = container.read(dmListProvider).value;
+      if (next == null ||
+          list.loadMoreFailed ||
+          identical(next, conversations)) {
+        break;
+      }
+      conversations = next;
+    }
+  } catch (_) {
+    // The conversation list can fail to load or the user may lose access.
+  }
+  if (!context.mounted || container.read(currentOrgIdProvider) != org) return;
+  if (conversation == null) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Couldn't open that conversation.")),
+    );
+    return;
+  }
+  container.read(selectedDmProvider.notifier).select(conversation);
+  container.read(homeSidebarProvider.notifier).setType(HomeSidebarType.dms);
+  container
+      .read(messageSearchTargetProvider.notifier)
+      .open(result.channelId, result.id);
 }
 
 class _MessageSearchLoader extends ConsumerWidget {
@@ -454,19 +577,7 @@ class _MessageSearchLoader extends ConsumerWidget {
           if (!channel.archived)
             MessageSearchChannelOption(id: channel.id, name: channel.name),
       ],
-      onOpenResult: (result) {
-        final channel = channels
-            .where((c) => c.id == result.channelId)
-            .firstOrNull;
-        if (channel != null) {
-          ref.read(homeSidebarProvider.notifier).setType(HomeSidebarType.home);
-          ref
-              .read(activeChatProvider.notifier)
-              .selectChannel(channel.name, channelId: channel.id);
-        } else {
-          ref.read(homeSidebarProvider.notifier).setType(HomeSidebarType.dms);
-        }
-      },
+      conversations: ref.watch(dmListProvider).value ?? const [],
     );
   }
 }

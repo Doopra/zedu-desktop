@@ -512,7 +512,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
         if (_isDisposed) return false;
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
-      if (_isDisposed || !hasMore) break;
+      if (_isDisposed || isLoaded() || !hasMore) break;
       final before = page;
       await loadMore();
       if (_isDisposed || page == before) return false;
