@@ -695,27 +695,44 @@ void openNotificationConversation(
     final matching = conversations.where(
       (c) => c.channelId == notification.channelId,
     );
+    final known = matching.isNotEmpty ? matching.first : null;
     final isGroup =
         notification.kind == AppNotificationKind.groupDirectMessage ||
-        (matching.isNotEmpty &&
-            matching.first.channelType.toLowerCase().contains('group'));
+        (known?.isGroupConversation ?? false);
+    final participantId = known?.participantId ?? notification.participantId;
+    if (!isGroup && participantId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Conversation unavailable. Refresh your DM list.'),
+        ),
+      );
+      return;
+    }
+    // Home shows a DM from selectedDmProvider, so the conversation itself
+    // must be selected. A DM not loaded in the list yet is opened from what
+    // the notification carries, as a desktop notification click does.
+    final conversation =
+        known ??
+        DmConversation(
+          channelId: notification.channelId,
+          username: isGroup && notification.channelName.isNotEmpty
+              ? notification.channelName
+              : notification.displaySender,
+          participantId: participantId,
+          avatarUrl: notification.avatarUrl.isEmpty
+              ? null
+              : notification.avatarUrl,
+          channelType: isGroup ? 'group_dm' : 'dm',
+          previewMessage: notification.message,
+          unreadCount: 0,
+        );
     sidebar.setType(HomeSidebarType.dms);
     if (isGroup) {
       activeChat.selectGroupDm(notification.channelId);
     } else {
-      final participantId = matching.isNotEmpty
-          ? matching.first.participantId
-          : notification.participantId;
-      if (participantId.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Conversation unavailable. Refresh your DM list.'),
-          ),
-        );
-        return;
-      }
       activeChat.selectDirectMessage(participantId);
     }
+    ref.read(selectedDmProvider.notifier).select(conversation);
   } else {
     sidebar.setType(HomeSidebarType.home);
     activeChat.selectChannel(
