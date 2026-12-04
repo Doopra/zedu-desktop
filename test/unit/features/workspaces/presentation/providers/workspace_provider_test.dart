@@ -30,12 +30,40 @@ void main() {
       );
     }
 
-    void stubOrganisations(List<Map<String, dynamic>> orgs) {
+    void stubMemberCount(String orgId, int count) {
+      when(
+        () => mockApi.get<Map<String, dynamic>>(
+          path: '/organisations/$orgId/users',
+          queryParameters: const {'page': 1, 'limit': 1},
+        ),
+      ).thenAnswer(
+        (_) async => ApiResponseModel(
+          data: {
+            'data': [
+              if (count > 0) {'id': 'member-1'},
+            ],
+            'pagination': {'total_items': count},
+          },
+          statusCode: 200,
+        ),
+      );
+    }
+
+    void stubOrganisations(
+      List<Map<String, dynamic>> orgs, {
+      Map<String, int> memberCounts = const {},
+    }) {
       when(
         () => mockApi.get<Map<String, dynamic>>(path: '/users/organisations'),
       ).thenAnswer(
         (_) async => ApiResponseModel(data: {'data': orgs}, statusCode: 200),
       );
+      for (final org in orgs) {
+        final id = org['id'];
+        if (id is String) {
+          stubMemberCount(id, memberCounts[id] ?? 0);
+        }
+      }
     }
 
     Future<WorkspaceState> loadWorkspaces(ProviderContainer container) async {
@@ -193,6 +221,55 @@ void main() {
       expect(state.workspaces.every((w) => w.unreadCount == 0), isTrue);
     });
 
+    test(
+      'shows each organisation member total from pagination metadata',
+      () async {
+        registerConfig(usesMockData: false);
+        stubOrganisations(
+          [
+            {'id': 'org-1', 'name': 'Empty Workspace'},
+            {'id': 'org-2', 'name': 'One Member Workspace'},
+            {'id': 'org-3', 'name': 'Large Workspace'},
+          ],
+          memberCounts: {'org-1': 0, 'org-2': 1, 'org-3': 67},
+        );
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        final state = await loadWorkspaces(container);
+
+        expect(state.workspaces.map((w) => w.membersCount), [0, 1, 67]);
+        expect(state.workspaces.map((w) => w.membersLabel), [
+          '0 members',
+          '1 member',
+          '67 members',
+        ]);
+      },
+    );
+
+    test(
+      'keeps the workspace list when a member count request fails',
+      () async {
+        registerConfig(usesMockData: false);
+        stubOrganisations([
+          {'id': 'org-1', 'name': 'Riverside Academy'},
+        ]);
+        when(
+          () => mockApi.get<Map<String, dynamic>>(
+            path: '/organisations/org-1/users',
+            queryParameters: const {'page': 1, 'limit': 1},
+          ),
+        ).thenThrow(Exception('member count unavailable'));
+        final container = ProviderContainer();
+        addTearDown(container.dispose);
+
+        final state = await loadWorkspaces(container);
+
+        expect(state.workspaces.map((w) => w.id), ['org-1']);
+        expect(state.errorMessage, isNull);
+      },
+    );
+
     test('leaving the only organisation clears the selection', () async {
       registerConfig(usesMockData: false);
       stubOrganisations([
@@ -342,15 +419,30 @@ void main() {
       // decides when (and how) every request finishes.
       late List<Completer<ApiResponseModel<Map<String, dynamic>>>> requests;
 
-      ApiResponseModel<Map<String, dynamic>> orgs(String id) =>
-          ApiResponseModel(
+      ApiResponseModel<Map<String, dynamic>> orgs(String id) {
+        when(
+          () => mockApi.get<Map<String, dynamic>>(
+            path: '/organisations/$id/users',
+            queryParameters: const {'page': 1, 'limit': 1},
+          ),
+        ).thenAnswer(
+          (_) async => ApiResponseModel(
             data: {
-              'data': [
-                {'id': id, 'name': 'Org $id'},
-              ],
+              'data': const <Map<String, dynamic>>[],
+              'pagination': {'total_items': 1},
             },
             statusCode: 200,
-          );
+          ),
+        );
+        return ApiResponseModel(
+          data: {
+            'data': [
+              {'id': id, 'name': 'Org $id'},
+            ],
+          },
+          statusCode: 200,
+        );
+      }
 
       Future<ProviderContainer> startStaleFetch() async {
         registerConfig(usesMockData: false);

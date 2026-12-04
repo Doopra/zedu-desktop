@@ -58,6 +58,123 @@ void main() {
     if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
   });
 
+  testWidgets('chat header distinguishes active and inactive participants', (
+    tester,
+  ) async {
+    final repository = MockDmRepository();
+    when(
+      () => repository.getMessages(any(), page: any(named: 'page')),
+    ).thenAnswer((_) async => []);
+    final storage = MockSecureStorageService();
+    when(() => storage.readData(any())).thenAnswer((_) async => null);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(FakeSignedInAuthNotifier.new),
+          dmRepositoryProvider.overrideWithValue(repository),
+          dmDraftStoreProvider.overrideWith(
+            (ref) => DmDraftStore(storage, userId: 'user-1', orgId: 'org-1'),
+          ),
+        ],
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: DmChatArea(
+              conversation: DmConversation.fromJson({
+                'channel_id': 'channel-1',
+                'username': 'Ada',
+                'participant_id': 'user-2',
+                'participant_online': 1,
+                'participants': [
+                  {'user_id': 'user-2', 'online': null},
+                ],
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.byType(PresenceDot), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(FakeSignedInAuthNotifier.new),
+          dmRepositoryProvider.overrideWithValue(repository),
+          dmDraftStoreProvider.overrideWith(
+            (ref) => DmDraftStore(storage, userId: 'user-1', orgId: 'org-1'),
+          ),
+        ],
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: DmChatArea(
+              conversation: DmConversation(
+                channelId: 'channel-1',
+                username: 'Ada',
+                participantId: 'user-2',
+                participantOnline: false,
+                previewMessage: '',
+                unreadCount: 0,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inactive'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(FakeSignedInAuthNotifier.new),
+          dmRepositoryProvider.overrideWithValue(repository),
+          dmDraftStoreProvider.overrideWith(
+            (ref) => DmDraftStore(storage, userId: 'user-1', orgId: 'org-1'),
+          ),
+        ],
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: DmChatArea(
+              conversation: DmConversation.fromJson({
+                'channel_id': 'channel-1',
+                'username': 'Design team',
+                'channel_type': 'group_dm',
+                'participants': [
+                  {'user_id': 'a', 'username': 'Ada', 'is_online': '1'},
+                  {'user_id': 'b', 'username': 'Bea', 'online': false},
+                  {'user_id': 'c', 'username': 'Cam', 'deactivated': 1},
+                ],
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inactive'), findsNothing);
+    expect(find.byType(PresenceDot), findsNothing);
+    await tester.tap(find.byTooltip('Group members'));
+    await tester.pumpAndSettle();
+    for (final (name, status) in [
+      ('Ada', 'Active'),
+      ('Bea', 'Inactive'),
+      ('Cam', 'Deactivated'),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, name),
+          matching: find.text(status),
+        ),
+        findsOneWidget,
+      );
+    }
+  });
   testWidgets(
     'open group header uses refreshed list membership without reselection',
     (tester) async {
@@ -936,8 +1053,11 @@ void main() {
       await pumpChat(tester, [message('m1', 'call me on **0801**')]);
 
       final text = find.text('call me on 0801', findRichText: true);
-      final start = tester.getTopLeft(text) + const Offset(1, 4);
-      final end = tester.getTopRight(text) + const Offset(-1, 4);
+      // Drag along the middle of the line: the body style's line height
+      // leaves leading above the glyphs.
+      final middle = tester.getCenter(text).dy;
+      final start = Offset(tester.getTopLeft(text).dx + 1, middle);
+      final end = Offset(tester.getTopRight(text).dx - 1, middle);
       final gesture = await tester.startGesture(
         start,
         kind: PointerDeviceKind.mouse,

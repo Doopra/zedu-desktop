@@ -27,7 +27,7 @@ class _FakeAuthNotifier extends AuthNotifier {
 }
 
 void main() {
-  testWidgets('navigation labels use labelSmall and fit the 50px rail', (
+  testWidgets('navigation labels use the rail style and fit the rail', (
     tester,
   ) async {
     // Use the app font instead of Flutter test's fallback font for layout.
@@ -57,7 +57,7 @@ void main() {
     final rail = tester.getSize(find.byType(AppSidebarRail));
     expect(rail.width, AppSidebarRail.width);
 
-    final labelStyle = AppTheme.light.textTheme.labelSmall!;
+    final labelStyle = AppTextStyles.rail;
     for (final label in ['Home', 'DMs', 'People', 'Files', 'Buzz']) {
       final text = tester.widget<Text>(find.text(label));
       expect(text.style?.fontSize, labelStyle.fontSize);

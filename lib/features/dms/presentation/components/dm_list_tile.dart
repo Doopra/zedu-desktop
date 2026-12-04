@@ -114,23 +114,39 @@ class DmListTile extends ConsumerWidget {
 
     return Row(
       children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: colors.primary,
-          foregroundImage: conversation.effectiveAvatarUrl != null
-              ? NetworkImage(conversation.effectiveAvatarUrl!)
-              : null,
-          onForegroundImageError: conversation.effectiveAvatarUrl != null
-              ? ignoreAvatarError
-              : null,
-          child: Text(
-            avatarInitial(conversation.displayName),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: colors.primary,
+              foregroundImage: conversation.effectiveAvatarUrl != null
+                  ? NetworkImage(conversation.effectiveAvatarUrl!)
+                  : null,
+              onForegroundImageError: conversation.effectiveAvatarUrl != null
+                  ? ignoreAvatarError
+                  : null,
+              child: Text(
+                avatarInitial(conversation.displayName),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
             ),
-          ),
+            if (!isOwnSpace &&
+                !conversation.isGroupConversation &&
+                !conversation.participantDeactivated)
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: PresenceDot(
+                  online: conversation.participantOnline,
+                  size: 10,
+                ),
+              ),
+          ],
         ),
         const SizedBox(width: 10),
         Expanded(

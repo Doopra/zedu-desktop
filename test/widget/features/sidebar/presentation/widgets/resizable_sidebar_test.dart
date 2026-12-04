@@ -17,7 +17,7 @@ void main() {
       find.byKey(const ValueKey('resizable-sidebar-handle-line')),
     );
 
-    expect(handle.color, AppPalette.light.borderOutline);
+    expect(handle.color, AppPalette.light.divider.withValues(alpha: 0.3));
   });
 
   testWidgets('reports the width while dragging and starts from initialWidth', (
