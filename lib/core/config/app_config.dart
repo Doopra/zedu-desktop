@@ -12,6 +12,13 @@ import 'package:zedu/core/core.dart';
 const String kDefaultDesktopGoogleClientId =
     '764182056638-08g88e196e643mhpa2tuv5dpr7iumd1j.apps.googleusercontent.com';
 
+/// Whether [value] can be sent to Google as an OAuth client id: set, and not
+/// the `your-…` placeholder from an env template.
+bool isUsableGoogleClientId(String? value) {
+  final id = value?.trim() ?? '';
+  return id.isNotEmpty && !id.startsWith('your-');
+}
+
 /// Zedu's staging API host. Debug and profile builds fall back to it, so local
 /// development never writes to production by accident.
 const String kStagingApiBaseUrl = 'https://api.staging.zedu.chat/api/v1/';
@@ -44,12 +51,11 @@ const String kDefaultContactSalesUrl = 'https://zedu.chat/contact-sales';
 /// says "not available yet", so these builds hide unfinished features.
 const bool kStoreBuild = bool.fromEnvironment('STORE_BUILD');
 
-/// Whether login and sign-up show the Google and Apple buttons. Off in Store
-/// builds while the desktop Google code exchange with the backend fails
-/// (`unauthorized_client`); `SOCIAL_SIGN_IN` overrides it either way.
+/// Whether login and sign-up show the Sign in with Google button. On in every
+/// build, the Store's included; `--dart-define=SOCIAL_SIGN_IN=false` hides it.
 const bool kSocialSignInEnabled = bool.fromEnvironment(
   'SOCIAL_SIGN_IN',
-  defaultValue: !kStoreBuild,
+  defaultValue: true,
 );
 
 /// Whether features that are not wired to the backend yet show up: local-only
@@ -146,9 +152,11 @@ class AppConfig {
         ? _parseBool(envUsesMock, defaultValue: false)
         : false; // Changed to false so real backend is used by default
 
-    final googleClientId = defineClientId.isNotEmpty
+    // A template placeholder ("your-google-client-id-here…") is not a client:
+    // Google rejects it with "OAuth client was not found".
+    final googleClientId = isUsableGoogleClientId(defineClientId)
         ? defineClientId
-        : (envClientId?.isNotEmpty ?? false)
+        : isUsableGoogleClientId(envClientId)
         ? envClientId!
         : kDefaultDesktopGoogleClientId;
 
