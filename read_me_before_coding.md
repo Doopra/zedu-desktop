@@ -2,6 +2,60 @@
 
 Notes for anyone, human or LLM agent, about to change or test this app. Read `AGENTS.md` and `CONTRIBUTING.md` too; they win where this file disagrees.
 
+## How to test a change
+
+Three layers, in this order. Don't start the next while the one before fails.
+
+1. **Unit and widget tests:** `flutter test`. No network.
+2. **CLI end-to-end:** `zedu.exe --cli <command>`, against the real staging backend, no window. Catches API, parsing, sign-in and data-store bugs without the UI in the way.
+3. **GUI end-to-end:** `zedu.exe --guitest <script.yaml>`, the real app driven from inside itself.
+
+## Testing against the backend: `--cli`
+
+`zedu.exe --cli <command> [values] [options]` runs one command with **no window** and exits. It uses the same providers and repositories as the app (`lib/cli/`), so the answer is what the screens would get. Never add a CLI-only path to the backend: a command calls what the GUI calls.
+
+- **Debug builds only.** Release builds ignore `--cli`. On Windows the runner keeps the window hidden for the whole run (`windows/runner/main.cpp`).
+- **Same session as the debug app.** `--login` stores the token where the debug GUI looks, and `--logout` signs that out too.
+- **Output.** The result is JSON on stdout; a failure is `{"error": ..., "exit_code": n}` on stderr. The engine and some plugins print their own lines to stdout as well, so pass `--out <file>`: the JSON alone also goes there. Scripts read that file.
+- **Exit codes:** `0` ok, `1` the command failed (server error, unknown id), `2` wrong command line, `3` not signed in.
+- **Logs:** `--verbose` copies the app's own `AppLogger` lines to stderr.
+- `--org <id>` picks the workspace, switching to it the way the workspace switcher does.
+
+Run `--cli --help` for the full list. The main commands:
+
+| Command | Does |
+|---|---|
+| `--auth-status` | Whether a session is stored, and whose. |
+| `--login --credentials-file <file>` | Signs in with `EMAIL=` / `PASSWORD=` from the file (values never printed). |
+| `--logout` | Signs out. |
+| `--workspaces` | The workspaces and the selected one. |
+| `--channels` / `--channel-messages <id> [--page n]` | Channel list / a page of a channel's history, newest first. |
+| `--dms` / `--dm-messages <channel id> [--page n]` | DM list as the sidebar shows it (`started: false` rows have no channel yet) / a page of a DM's history. |
+| `--dm-open <participant id>` | Opens or starts a DM, as clicking it does; prints the channel id. |
+| `--send-dm <channel id> <text>` / `--send-channel <channel id> <text>` | Sends a message. |
+
+Running one by hand (PowerShell):
+
+```powershell
+$p = Start-Process build\windows\x64\runner\Debug\zedu.exe -ArgumentList '--cli','--dms','--out',"$env:TEMP\dms.json" `
+unner\Debug\zedu.exe -ArgumentList '--cli','--dms','--out',"$env:TEMP\dms.json" `
+    -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:TEMP\o.txt" -RedirectStandardError "$env:TEMP\e.txt"
+"Exit: $($p.ExitCode)"; Get-Content "$env:TEMP\dms.json"
+```
+
+### The end-to-end scripts
+
+`test/e2e/<feature>.ps1` run commands and check the JSON. `_helpers.ps1` has `Invoke-ZeduCli`, `Assert-Exit`, `Assert-That`, `Skip-Test` and `Write-Summary`. Each script prints `[PASS]`, `[FAIL]` or `[SKIP]` lines and a summary, and exits 1 if anything failed.
+
+```powershell
+.\test\e2e\run_all.ps1        # every suite; auth.ps1 first
+.\test\e2e\dms.ps1            # one suite
+```
+
+They sign in with the staging test account (see Signing in below; override with `-CredentialsFile` or `$env:ZEDU_TEST_CREDENTIALS`). Without the file, signed-in checks are skipped, not failed. `auth.ps1` signs out and back in, and leaves the account signed in. `dms.ps1` sends one message, to the test account's own note-to-self DM. `channels.ps1` posts only when given `-SendTo <channel id>`, because channels are shared.
+
+When you add a command: put it in `cliCommands` (`lib/cli/cli_commands.dart`), give it a stable JSON shape in `cli_json.dart`, cover the parsing in `test/unit/cli/`, and add checks to the feature's script.
+
 ## Testing the running app: `--guitest`
 
 **Never drive the desktop with computer use, synthetic mouse or keyboard input, or screen captures of other windows to test Zedu.** It takes over the user's screen. Debug from the command line first (unit and widget tests, the logs). When you need to see or exercise the real app, use the built-in GUI test runner: the app runs a YAML script of steps itself and exits.
