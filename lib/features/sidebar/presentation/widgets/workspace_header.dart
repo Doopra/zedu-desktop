@@ -82,7 +82,11 @@ class _WorkspaceSwitcherHeaderState
     return Container(
       key: _headerKey,
       height: AppSpacing.s48,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
+      // Slack keeps its header actions 12 px from the sidebar edge.
+      padding: const EdgeInsets.only(
+        left: AppSpacing.s16,
+        right: AppSpacing.s12,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -126,10 +130,11 @@ class _WorkspaceSwitcherHeaderState
                 ref.read(selectedDmProvider.notifier).select(null);
                 ref.read(activeChatProvider.notifier).selectNewGroupChat();
               },
+              // 22 px draws an 18 px glyph, the size of Slack's.
               icon: Icon(
                 Icons.edit_note,
                 color: colors.onPrimary.withValues(alpha: 0.7),
-                size: 20,
+                size: 22,
               ),
               padding: EdgeInsets.zero,
               constraints: const BoxConstraints(),

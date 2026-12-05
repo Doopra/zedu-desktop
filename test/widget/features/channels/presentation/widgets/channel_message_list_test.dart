@@ -770,6 +770,7 @@ void main() {
         ]),
       );
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       expect(find.text('Forward message'), findsOneWidget);
@@ -792,6 +793,7 @@ void main() {
         ]),
       );
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       expect(find.text('Forward message'), findsOneWidget);
@@ -800,6 +802,10 @@ void main() {
     testWidgets('only your own messages get the actions menu', (tester) async {
       await pumpList(tester, const Success([mine, theirs]));
 
+      // The menu sits in the hover toolbar, so it shows on hover only.
+      final mouse = await hoverOver(tester, find.text('not yours'));
+      expect(actions, findsNothing);
+      await hoverOver(tester, find.text('my typo'), mouse);
       expect(actions, findsOneWidget);
       expect(
         find.descendant(
@@ -818,6 +824,7 @@ void main() {
     ) async {
       await pumpList(tester, const Success([mine]));
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit message'));
@@ -842,6 +849,7 @@ void main() {
     testWidgets('Delete asks first, then deletes and reloads', (tester) async {
       await pumpList(tester, const Success([mine]));
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete message'));
@@ -861,6 +869,7 @@ void main() {
     testWidgets('cancelling the delete changes nothing', (tester) async {
       await pumpList(tester, const Success([mine]));
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete message'));
@@ -886,6 +895,7 @@ void main() {
       ).thenAnswer((_) async => const Failure(ApiFailure(message: 'offline')));
       await pumpList(tester, const Success([mine]));
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit message'));
@@ -904,6 +914,33 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     });
+  });
+
+  testWidgets('a follow-up from the same sender shows no second header', (
+    tester,
+  ) async {
+    final at = DateTime(2026, 12, 5, 10);
+    await pumpList(
+      tester,
+      Success([
+        ChannelMessage(
+          senderName: 'Ada',
+          text: 'first line',
+          userId: 'u-2',
+          createdAt: at,
+        ),
+        ChannelMessage(
+          senderName: 'Ada',
+          text: 'second line',
+          userId: 'u-2',
+          createdAt: at.add(const Duration(minutes: 1)),
+        ),
+      ]),
+    );
+
+    expect(find.text('first line'), findsOneWidget);
+    expect(find.text('second line'), findsOneWidget);
+    expect(find.byType(AppAvatar), findsOneWidget);
   });
 
   const reactedMessage = ChannelMessage(
@@ -1104,4 +1141,22 @@ void main() {
       AppPalette.light.mentionHighlightBg,
     );
   });
+}
+
+/// Moves a mouse over [target], as message actions show only on hover.
+/// Pass the [mouse] from an earlier call to move the same pointer again.
+Future<TestGesture> hoverOver(
+  WidgetTester tester,
+  Finder target, [
+  TestGesture? mouse,
+]) async {
+  var gesture = mouse;
+  if (gesture == null) {
+    gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+  }
+  await gesture.moveTo(tester.getCenter(target));
+  await tester.pumpAndSettle();
+  return gesture;
 }

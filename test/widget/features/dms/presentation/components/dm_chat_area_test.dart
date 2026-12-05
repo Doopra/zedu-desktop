@@ -651,7 +651,7 @@ void main() {
             .widget<TextField>(find.byType(TextField).last)
             .decoration!
             .hintText,
-        startsWith('Message Bola '),
+        'Message Bola',
       );
     });
 
@@ -712,7 +712,7 @@ void main() {
           .widget<TextField>(find.byType(TextField).last)
           .decoration!
           .hintText;
-      expect(hint, startsWith('Message @ada '));
+      expect(hint, 'Message @ada');
       expect(hint, isNot(contains('Ada_Lovelace')));
 
       await tester.tap(find.byTooltip('More options'));
@@ -897,6 +897,32 @@ void main() {
       ]);
 
       expect(find.text('(edited)'), findsOneWidget);
+    });
+
+    // Message avatars only; the conversation header has its own.
+    final messageAvatars = find.byWidgetPredicate(
+      (w) => w is AppAvatar && w.size == AppSizes.avatar36,
+    );
+
+    testWidgets('a follow-up from the same sender shows no second header', (
+      tester,
+    ) async {
+      await pumpChat(tester, [
+        message('m2', 'second line'),
+        message('m1', 'first line'),
+      ]);
+
+      expect(find.text('second line', findRichText: true), findsOneWidget);
+      expect(messageAvatars, findsOneWidget);
+    });
+
+    testWidgets('each sender starts a new group', (tester) async {
+      await pumpChat(tester, [
+        ownMessage('m2', 'my reply'),
+        message('m1', 'their message'),
+      ]);
+
+      expect(messageAvatars, findsNWidgets(2));
     });
 
     testWidgets('highlights an @mention as its own span', (tester) async {
