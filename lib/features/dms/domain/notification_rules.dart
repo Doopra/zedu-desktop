@@ -40,3 +40,27 @@ bool _inQuietHours(NotificationPreferences preferences, DateTime now) {
   }
   return minute >= from && minute < to;
 }
+
+/// The id the server gives an @channel mention.
+const _channelMentionId = '00000000-0000-0000-0000-000000000000';
+
+/// Whether a channel message may notify: never in a channel [muted] on this
+/// device, and with [NotificationMode.mentionsOnly] only when it mentions
+/// [userId] or @channel. The rest of the preferences are checked by
+/// [desktopNotificationAllowed].
+bool channelNotificationAllowed({
+  required bool muted,
+  required NotificationMode? mode,
+  required Map<String, dynamic> message,
+  required String userId,
+}) {
+  if (muted) return false;
+  if (mode != NotificationMode.mentionsOnly) return true;
+  final mentions = message['mentions'];
+  if (mentions is! List) return false;
+  return mentions.any((mention) {
+    if (mention is! Map) return false;
+    final id = mention['id']?.toString() ?? '';
+    return id == _channelMentionId || (userId.isNotEmpty && id == userId);
+  });
+}
