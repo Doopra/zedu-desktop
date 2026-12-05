@@ -130,4 +130,37 @@ void main() {
       expect(template, isNot(contains('GOOGLE_CLIENT_SECRET')));
     });
   });
+
+  group('connectUrlForApi', () {
+    test('uses the realtime server on the API host', () {
+      expect(
+        connectUrlForApi('https://api.staging.zedu.chat/api/v1/'),
+        'wss://api.staging.zedu.chat/centrifugo/connection/websocket',
+      );
+      expect(
+        connectUrlForApi('https://api.zedu.chat/api/v1/'),
+        'wss://api.zedu.chat/centrifugo/connection/websocket',
+      );
+    });
+
+    test('keeps a local port and plain websocket for http', () {
+      expect(
+        connectUrlForApi('http://localhost:8019/api/v1/'),
+        'ws://localhost:8019/centrifugo/connection/websocket',
+      );
+    });
+
+    test('falls back to production for an address with no host', () {
+      expect(connectUrlForApi('not a url'), kDefaultConnectUrl);
+    });
+
+    test('the bundled .env.example leaves CONNECT_URL unset', () {
+      final template = File('.env.example').readAsStringSync();
+
+      expect(
+        template,
+        isNot(contains(RegExp(r'^CONNECT_URL=', multiLine: true))),
+      );
+    });
+  });
 }

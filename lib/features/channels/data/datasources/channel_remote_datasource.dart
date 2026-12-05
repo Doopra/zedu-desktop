@@ -165,9 +165,16 @@ class ChannelRemoteDataSourceImpl implements ChannelRemoteDataSource {
     if (data == null) return const {};
     final counts = <String, int>{};
     for (final entry in data) {
-      final channel = Channel.fromJson(entry as Map<String, dynamic>);
+      final json = entry as Map<String, dynamic>;
+      final channel = Channel.fromJson(json);
       if (channel.id.isEmpty) continue;
-      counts[channel.id] = channel.unreadCount;
+      // The badge counts new posts since the user last read the channel:
+      // `thread_count`, the count the web app shows and the realtime
+      // unread event carries. `unread_count` counts thread replies instead.
+      counts[channel.id] = switch (json['thread_count']) {
+        final int threads => threads,
+        _ => channel.unreadCount,
+      };
     }
     return counts;
   }

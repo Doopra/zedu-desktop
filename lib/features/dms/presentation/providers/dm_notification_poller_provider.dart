@@ -19,11 +19,28 @@ class DmNotificationPollerNotifier extends Notifier<void> {
   /// Active per-conversation poll timers.
   final Map<String, StreamSubscription<void>> _pollingTimers = {};
 
+  /// How often each conversation is polled. While realtime events arrive,
+  /// polling is only a fallback and does not notify, because the realtime
+  /// event already did.
+  static const pollInterval = Duration(seconds: 10);
+  static const fallbackPollInterval = Duration(seconds: 60);
+
+  bool get _realtimeConnected => ref.read(realtimeConnectedProvider);
+
   @override
   void build() {
     ref.onDispose(() {
       for (final channelId in _pollingTimers.keys.toList()) {
         _stopPoller(channelId);
+      }
+    });
+
+    // Restart every poller at the cadence that matches the connection.
+    ref.listen(realtimeConnectedProvider, (previous, next) {
+      if (previous == next) return;
+      for (final channelId in _pollingTimers.keys.toList()) {
+        _pollingTimers.remove(channelId)?.cancel();
+        _startPoller(channelId, primeImmediately: false);
       }
     });
 
@@ -58,7 +75,10 @@ class DmNotificationPollerNotifier extends Notifier<void> {
 
   void _startPoller(String channelId, {required bool primeImmediately}) {
     _pollingTimers[channelId] =
-        Stream<int>.periodic(const Duration(seconds: 10), (i) => i).listen((_) {
+        Stream<int>.periodic(
+          _realtimeConnected ? fallbackPollInterval : pollInterval,
+          (i) => i,
+        ).listen((_) {
           unawaited(_checkForNewMessages(channelId));
         });
     if (primeImmediately) {
@@ -71,6 +91,13 @@ class DmNotificationPollerNotifier extends Notifier<void> {
     _pollingTimers[channelId]?.cancel();
     _pollingTimers.remove(channelId);
     _seenIds.remove(channelId);
+  }
+
+  /// Records messages a realtime event already announced, so the next poll
+  /// does not notify about them again. A conversation not polled yet takes
+  /// them in with the rest of its history on its first poll.
+  void markDelivered(String channelId, Iterable<String> messageIds) {
+    _seenIds[channelId]?.addAll(messageIds);
   }
 
   Future<void> _checkForNewMessages(String channelId) async {
@@ -113,7 +140,7 @@ class DmNotificationPollerNotifier extends Notifier<void> {
               msg,
               countUnread: fromSomeoneElse,
             );
-        if (!fromSomeoneElse) continue;
+        if (!fromSomeoneElse || _realtimeConnected) continue;
 
         final senderName = (msg['sender_name'] ?? msg['username'] ?? 'Someone')
             .toString();

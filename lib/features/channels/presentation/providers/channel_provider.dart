@@ -14,7 +14,14 @@ final channelRepositoryProvider = Provider<ChannelRepository>((ref) {
 
 /// Refreshes the sidebar's counts while the app is running.
 final channelUnreadPollerProvider = Provider<void>((ref) {
+  // Realtime events refresh the counts as messages arrive; while they do,
+  // polling only runs every sixth tick (once a minute) to catch what they
+  // missed. Read on each tick rather than watched: nothing listens to this
+  // provider, so a rebuild would stop the timer instead of restarting it.
+  var tick = 0;
   final timer = Timer.periodic(const Duration(seconds: 10), (_) {
+    tick++;
+    if (ref.read(realtimeConnectedProvider) && tick % 6 != 0) return;
     if (ref.exists(channelProvider)) {
       unawaited(ref.read(channelProvider.notifier).refreshUnreadCounts());
     }
@@ -108,6 +115,28 @@ class ChannelNotifier extends AsyncNotifier<List<Channel>> {
     } finally {
       _pollingUnread = false;
     }
+  }
+
+  /// Sets one channel's unread count from a realtime event, without asking
+  /// the server for every count. The open channel stays at zero, as in
+  /// [refreshUnreadCounts]. A poll already in flight is dropped, so its older
+  /// counts cannot overwrite this one.
+  void applyUnreadCount(String channelId, int count) {
+    final channels = state.value;
+    if (channels == null) return;
+    _unreadVersion++;
+    final active = ref.read(activeChatProvider);
+    final showingChannel =
+        ref.read(homeSidebarProvider) == HomeSidebarType.home;
+    final index = channels.indexWhere((c) => c.id == channelId);
+    if (index < 0) return;
+    final channel = channels[index];
+    final next = showingChannel && _isOpen(channel, active) ? 0 : count;
+    if (next == channel.unreadCount) return;
+    state = AsyncData([
+      for (var i = 0; i < channels.length; i++)
+        i == index ? channel.copyWith(unreadCount: next) : channels[i],
+    ]);
   }
 
   void _updateUnreadCounts(Map<String, int> counts) {

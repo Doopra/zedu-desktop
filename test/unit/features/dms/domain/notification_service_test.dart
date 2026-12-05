@@ -222,4 +222,7 @@ class _FakeDmListNotifier extends AsyncNotifier<List<DmConversation>>
     Map<String, dynamic> message, {
     bool countUnread = false,
   }) {}
+
+  @override
+  void applyRealtimeUpdate(Map<String, dynamic> json) {}
 }

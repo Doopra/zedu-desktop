@@ -197,6 +197,10 @@ class ChatHistoryNotifier extends ChangeNotifier {
         });
   }
 
+  /// Fetches new messages now instead of at the next tick, e.g. when a
+  /// realtime event says one arrived.
+  Future<void> pollNow() => _pollForNewMessages();
+
   /// True while a poll request is running. A slow response must not be
   /// overlapped by the next tick, or requests pile up (#2656).
   bool _pollInFlight = false;

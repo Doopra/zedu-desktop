@@ -83,6 +83,13 @@ abstract final class AppLogger {
     Object? error,
     StackTrace? stackTrace,
   }) {
+    StartupLog.record(
+      level.name,
+      tag,
+      message,
+      error: error,
+      stackTrace: stackTrace,
+    );
     if (kReleaseMode && level.value < LogLevel.warning.value) return;
 
     dev.log(

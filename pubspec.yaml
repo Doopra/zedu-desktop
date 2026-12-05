@@ -36,6 +36,7 @@ dependencies:
   window_manager: ^0.5.1
   hotkey_manager: ^0.2.3
   package_info_plus: ^9.0.1
+  centrifuge: ^0.21.0
 
 dev_dependencies:
   flutter_test:

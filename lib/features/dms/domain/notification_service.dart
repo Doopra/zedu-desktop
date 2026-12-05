@@ -115,39 +115,15 @@ class NotificationService {
     if (settings.isMuted(senderId)) return;
 
     if (!forceShow) {
-      final allowed = desktopNotificationAllowed(
-        preferences: _ref.read(desktopNotificationPreferencesProvider).value,
-        status: authState.user?.status,
-        now: DateTime.now(),
+      final selectedChannel = _ref.read(selectedDmProvider)?.channelId;
+      final allowed = await _passesGates(
+        senderId: senderId,
+        isOpen: selectedChannel == channelId,
       );
       if (!allowed) return;
-
-      final isFocused = await (_isFocused?.call() ?? _defaultIsFocused());
-      final selectedChannel = _ref.read(selectedDmProvider)?.channelId;
-
-      if (isFocused && selectedChannel == channelId) {
-        return;
-      }
-
-      final now = DateTime.now();
-      final lastTime = _lastNotificationTimes[senderId];
-      if (lastTime != null && now.difference(lastTime).inSeconds < 5) {
-        return;
-      }
-      _lastNotificationTimes[senderId] = now;
     }
 
-    String contentPreview = (message['content'] ?? '').toString();
-    if (contentPreview.isEmpty) {
-      final media = message['media'] as List<dynamic>? ?? [];
-      if (media.isNotEmpty) {
-        contentPreview = 'Sent an attachment';
-      } else {
-        contentPreview = 'New message';
-      }
-    }
-
-    contentPreview = notificationPreview(contentPreview);
+    final contentPreview = _previewOf(message);
 
     final notification = LocalNotification(
       title: 'New DM from $senderName',
@@ -164,6 +140,91 @@ class NotificationService {
     try {
       await notification.show();
     } catch (_) {}
+  }
+
+  /// Shows a desktop notification for a message in a channel, with the same
+  /// rules as a DM: never for your own messages, Do Not Disturb, mutes, the
+  /// saved preferences, the channel being open in a focused window, and one
+  /// banner per sender every 5 seconds. Clicking it opens the channel.
+  Future<void> handleIncomingChannelMessage(
+    Map<String, dynamic> message, {
+    required String channelId,
+    required String channelName,
+    required String senderName,
+  }) async {
+    final senderId = (message['user_id'] ?? message['userId']).toString();
+    final currentUserId = _ref.read(authNotifierProvider).user?.id ?? '';
+    if (senderId == currentUserId || senderId == 'me') return;
+    if (_ref.read(notificationSettingsProvider).isDndActive) return;
+    if (_ref.read(notificationSettingsProvider).isMuted(senderId)) return;
+
+    final active = _ref.read(activeChatProvider);
+    final isOpen =
+        _ref.read(homeSidebarProvider) == HomeSidebarType.home &&
+        active.type == ActiveChatType.channel &&
+        active.channelId == channelId;
+    if (!await _passesGates(senderId: senderId, isOpen: isOpen)) return;
+
+    final notification = LocalNotification(
+      title: channelName.isEmpty ? senderName : '$senderName in #$channelName',
+      body: _previewOf(message),
+    );
+    notification.onClick = () => handleChannelNotificationClick(
+      channelId: channelId,
+      channelName: channelName,
+    );
+
+    try {
+      await notification.show();
+    } catch (_) {}
+  }
+
+  /// The preferences, focus and per-sender throttle checks shared by DM and
+  /// channel notifications. [isOpen] is whether the conversation is the one
+  /// on screen. Records the time when it lets a notification through.
+  Future<bool> _passesGates({
+    required String senderId,
+    required bool isOpen,
+  }) async {
+    final allowed = desktopNotificationAllowed(
+      preferences: _ref.read(desktopNotificationPreferencesProvider).value,
+      status: _ref.read(authNotifierProvider).user?.status,
+      now: DateTime.now(),
+    );
+    if (!allowed) return false;
+
+    final isFocused = await (_isFocused?.call() ?? _defaultIsFocused());
+    if (isFocused && isOpen) return false;
+
+    final now = DateTime.now();
+    final lastTime = _lastNotificationTimes[senderId];
+    if (lastTime != null && now.difference(lastTime).inSeconds < 5) {
+      return false;
+    }
+    _lastNotificationTimes[senderId] = now;
+    return true;
+  }
+
+  static String _previewOf(Map<String, dynamic> message) {
+    final content = (message['content'] ?? '').toString();
+    if (content.isNotEmpty) return notificationPreview(content);
+    final media = message['media'];
+    return media is List && media.isNotEmpty
+        ? 'Sent an attachment'
+        : 'New message';
+  }
+
+  /// Opens the channel a notification was about.
+  Future<void> handleChannelNotificationClick({
+    required String channelId,
+    required String channelName,
+  }) async {
+    await (_bringToFront?.call() ?? _defaultBringToFront());
+    _ref.read(homeSidebarProvider.notifier).setType(HomeSidebarType.home);
+    _ref
+        .read(activeChatProvider.notifier)
+        .selectChannel(channelName, channelId: channelId);
+    _goHome();
   }
 
   /// Handles a user clicking on a desktop notification.
@@ -198,7 +259,10 @@ class NotificationService {
     );
 
     _ref.read(selectedDmProvider.notifier).select(conversation);
+    _goHome();
+  }
 
+  void _goHome() {
     final router =
         _router ??
         (locator.isRegistered<GoRouter>()

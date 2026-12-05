@@ -70,11 +70,28 @@ const String kReportEmail = 'support@emerj.net';
 const String kTermsUrl = 'https://zedu.chat/terms-of-service';
 const String kPrivacyUrl = 'https://zedu.chat/policy';
 
-/// The live Centrifugo websocket, used when `CONNECT_URL` comes from neither
-/// `--dart-define` nor `.env`. It carries realtime events such as incoming
-/// Buzz calls; the web app reads the same URL from `NEXT_PUBLIC_CONNECT_URL`.
+/// The live Centrifugo websocket. It carries realtime events such as new
+/// messages and incoming Buzz calls; the web app reads the same URL from
+/// `NEXT_PUBLIC_CONNECT_URL`.
 const String kDefaultConnectUrl =
     'wss://api.zedu.chat/centrifugo/connection/websocket';
+
+/// The Centrifugo websocket served next to [apiBaseUrl], so a staging build
+/// talks to staging's realtime server: `https://host/api/v1/` becomes
+/// `wss://host/centrifugo/connection/websocket`. Falls back to
+/// [kDefaultConnectUrl] when [apiBaseUrl] has no host.
+String connectUrlForApi(String apiBaseUrl) {
+  final uri = Uri.tryParse(apiBaseUrl.trim());
+  if (uri == null || uri.host.isEmpty) return kDefaultConnectUrl;
+  return uri
+      .replace(
+        scheme: uri.scheme == 'http' ? 'ws' : 'wss',
+        path: '/centrifugo/connection/websocket',
+        query: null,
+        fragment: null,
+      )
+      .toString();
+}
 
 /// Default repository URL for the Zedu Desktop app.
 const String kDefaultRepoUrl = 'https://github.com/zeduchat/zedu-desktop';
@@ -187,7 +204,7 @@ class AppConfig {
         ? defineConnectUrl
         : (envConnectUrl?.isNotEmpty ?? false)
         ? envConnectUrl!
-        : kDefaultConnectUrl;
+        : connectUrlForApi(apiBaseUrl);
 
     return AppConfig(
       apiBaseUrl: apiBaseUrl,

@@ -265,6 +265,50 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     ]);
   }
 
+  /// Applies a realtime unread update, which carries the conversation in the
+  /// same shape as the list endpoint. A conversation already listed takes the
+  /// server's unread count (zero while it is open) and its newest message; a
+  /// conversation not listed yet, such as a first message from someone, is
+  /// added to the top.
+  void applyRealtimeUpdate(Map<String, dynamic> json) {
+    final current = state.value;
+    if (current == null) return;
+    final DmConversation update;
+    try {
+      update = DmConversation.fromJson(json);
+    } catch (_) {
+      return;
+    }
+    if (update.channelId.isEmpty) return;
+
+    final index = current.indexWhere((c) => c.channelId == update.channelId);
+    if (index < 0) {
+      state = AsyncValue.data([update, ...current]);
+      return;
+    }
+
+    final latest = update.previewThreads.firstOrNull;
+    if (latest != null) {
+      recordIncomingMessage(update.channelId, {
+        'thread_id': latest.threadId,
+        'content': latest.message,
+        'user_id': latest.userId,
+        'username': latest.username,
+        'created_at': latest.createdAt.toUtc().toIso8601String(),
+      });
+    }
+    final isOpen =
+        ref.read(homeSidebarProvider) == HomeSidebarType.dms &&
+        ref.read(selectedDmProvider)?.channelId == update.channelId;
+    final list = state.value ?? current;
+    state = AsyncValue.data([
+      for (final item in list)
+        item.channelId == update.channelId
+            ? item.withUnreadCount(isOpen ? 0 : update.unreadCount)
+            : item,
+    ]);
+  }
+
   /// Records a message that just arrived in [channelId], so the conversation
   /// shows it as its preview and moves up the recent-activity order. A message
   /// older than what the list already shows, or for a channel not in the list,
