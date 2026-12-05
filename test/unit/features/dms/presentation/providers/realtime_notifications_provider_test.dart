@@ -59,6 +59,16 @@ class _FakeDmListNotifier extends DmListNotifier {
   ];
 }
 
+/// The workspaces the user belongs to; tests change the list.
+class _FakeWorkspaceNotifier extends WorkspaceNotifier {
+  @override
+  WorkspaceState build() => const WorkspaceState();
+
+  void setIds(List<String> ids) => state = WorkspaceState(
+    workspaces: [for (final id in ids) Workspace(id: id, name: id, avatar: '')],
+  );
+}
+
 class _OrgNotifier extends Notifier<String> {
   @override
   String build() => 'org-1';
@@ -161,6 +171,7 @@ void main() {
         channelId: any(named: 'channelId'),
         channelName: any(named: 'channelName'),
         senderName: any(named: 'senderName'),
+        orgId: any(named: 'orgId'),
       ),
     ).thenAnswer((_) async {});
 
@@ -173,9 +184,13 @@ void main() {
         dmListProvider.overrideWith(_FakeDmListNotifier.new),
         notificationServiceProvider.overrideWithValue(notifications),
         channelProvider.overrideWith(_FakeChannelNotifier.new),
+        workspaceProvider.overrideWith(_FakeWorkspaceNotifier.new),
       ],
     );
   });
+
+  _FakeWorkspaceNotifier workspaces() =>
+      container.read(workspaceProvider.notifier) as _FakeWorkspaceNotifier;
 
   tearDown(() => container.dispose());
 
@@ -240,9 +255,149 @@ void main() {
         channelId: 'ch-1',
         channelName: 'general',
         senderName: 'Ada Lovelace',
+        orgId: null,
       ),
     ).called(1);
     verifyNever(() => notifications.handleIncomingMessage(any(), any(), any()));
+  });
+
+  test('a webhook post in a channel notifies with the bot name', () async {
+    await start();
+
+    transport.channels['org-1/user-1']!.controller.add({
+      'notification_type': 'new_message',
+      'section': 'thread_message',
+      'data': {
+        'channel_id': 'ch-9',
+        'channel_name': 'bookings-notifications',
+        'org_id': 'org-1',
+        'thread_id': 'thread-1',
+        'user_id': '00000000-0000-0000-0000-000000000000',
+        'username': 'Bookly Bot',
+        'full_name': '',
+        'message': 'Booking #HN505103B has not been confirmed',
+        'type': 'message',
+      },
+    });
+    await pumpEventQueue();
+
+    final captured = verify(
+      () => notifications.handleIncomingChannelMessage(
+        captureAny(),
+        channelId: 'ch-9',
+        channelName: 'bookings-notifications',
+        senderName: 'Bookly Bot',
+        orgId: null,
+      ),
+    ).captured;
+    expect(
+      (captured.single as Map<String, dynamic>)['content'],
+      'Booking #HN505103B has not been confirmed',
+    );
+  });
+
+  group('other workspaces', () {
+    test('subscribes to the user channel in every workspace', () async {
+      workspaces().setIds(['org-1', 'org-2', 'org-3']);
+      await start();
+
+      expect(transport.channels.keys.toSet(), {
+        'org-1/user-1',
+        'org-2/user-1',
+        'org-3/user-1',
+      });
+      expect(
+        transport.channels.values.every((channel) => channel.subscribed),
+        isTrue,
+      );
+    });
+
+    test('a channel message there notifies with its workspace', () async {
+      workspaces().setIds(['org-1', 'org-2']);
+      await start();
+
+      transport.channels['org-2/user-1']!.controller.add(
+        _event('thread_message', channelId: 'ch-2', channelType: 'public'),
+      );
+      await pumpEventQueue();
+
+      verify(
+        () => notifications.handleIncomingChannelMessage(
+          any(),
+          channelId: 'ch-2',
+          channelName: 'general',
+          senderName: 'Ada Lovelace',
+          orgId: 'org-2',
+        ),
+      ).called(1);
+    });
+
+    test('DMs and unread changes there wait for the switch', () async {
+      workspaces().setIds(['org-1', 'org-2']);
+      await start();
+
+      final other = transport.channels['org-2/user-1']!.controller;
+      other.add(_event('thread_message'));
+      other.add({
+        'notification_type': 'unread_thread_change',
+        'section': 'dm_channels_section',
+        'data': {'channel_id': 'dm-1', 'thread_count': 5},
+      });
+      await pumpEventQueue();
+
+      verifyNever(
+        () => notifications.handleIncomingMessage(any(), any(), any()),
+      );
+      expect(container.read(dmListProvider).value!.single.unreadCount, 0);
+    });
+
+    test('a new workspace keeps the live subscriptions', () async {
+      workspaces().setIds(['org-1']);
+      await start();
+      final first = transport.channels['org-1/user-1']!;
+
+      workspaces().setIds(['org-1', 'org-2']);
+      container.read(realtimeNotificationsProvider);
+      await pumpEventQueue();
+
+      expect(transport.channels['org-1/user-1'], same(first));
+      expect(first.unsubscribed, isFalse);
+      expect(transport.channels['org-2/user-1']!.subscribed, isTrue);
+    });
+
+    test(
+      'switching workspace swaps which channel is applied in full',
+      () async {
+        workspaces().setIds(['org-1', 'org-2']);
+        await start();
+
+        container.read(_orgProvider.notifier).set('org-2');
+        container.read(realtimeNotificationsProvider);
+        await pumpEventQueue();
+
+        expect(transport.channels['org-1/user-1']!.unsubscribed, isFalse);
+        transport.channels['org-2/user-1']!.controller.add(
+          _event('thread_message'),
+        );
+        transport.channels['org-1/user-1']!.controller.add(
+          _event('reply_message', channelId: 'ch-1', channelType: 'public'),
+        );
+        await pumpEventQueue();
+
+        verify(
+          () => notifications.handleIncomingMessage(any(), 'dm-1', any()),
+        ).called(1);
+        verify(
+          () => notifications.handleIncomingChannelMessage(
+            any(),
+            channelId: 'ch-1',
+            channelName: any(named: 'channelName'),
+            senderName: any(named: 'senderName'),
+            orgId: 'org-1',
+          ),
+        ).called(1);
+      },
+    );
   });
 
   test('switching workspace moves the subscription', () async {

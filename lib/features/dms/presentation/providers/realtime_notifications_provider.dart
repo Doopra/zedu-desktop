@@ -35,13 +35,96 @@ class RealtimeConnectedNotifier extends Notifier<bool> {
   }
 }
 
-/// Listens to the signed-in user's realtime channel, `{orgId}/{userId}`, which
-/// the backend publishes new messages and unread changes to, and applies each
-/// event as it arrives: the desktop notification, the conversation's preview
-/// and order, the unread counts and the open chat.
+/// One publication and the realtime channel it arrived on.
+typedef RealtimePublication = ({String channel, Map<String, dynamic> data});
+
+/// Keeps one subscription per realtime channel. [sync] only subscribes to the
+/// channels that are new and drops the ones no longer wanted, so a channel
+/// that stays wanted keeps its live subscription across rebuilds.
+class RealtimeSubscriptions {
+  RealtimeSubscriptions(this._transport);
+
+  static const _tag = 'Realtime';
+
+  final RealtimeTransport _transport;
+  final _live = <String, (RealtimeChannel, StreamSubscription<Object?>)>{};
+  final _leaving = <String, Future<void>>{};
+  final _publications = StreamController<RealtimePublication>.broadcast();
+
+  /// Every publication on every subscribed channel.
+  Stream<RealtimePublication> get publications => _publications.stream;
+
+  /// The channels currently subscribed.
+  Set<String> get channels => _live.keys.toSet();
+
+  /// Subscribes to every channel in [wanted] and unsubscribes from the rest.
+  /// A channel that fails to subscribe is logged and left out.
+  Future<void> sync(Set<String> wanted) async {
+    for (final name in _live.keys.toList()) {
+      if (wanted.contains(name)) continue;
+      final (channel, listener) = _live.remove(name)!;
+      unawaited(listener.cancel());
+      _leaving[name] = _unsubscribe(name, channel);
+    }
+    await Future.wait([
+      for (final name in wanted)
+        if (!_live.containsKey(name)) _subscribe(name),
+    ]);
+  }
+
+  Future<void> _unsubscribe(String name, RealtimeChannel channel) async {
+    try {
+      await channel.unsubscribe();
+    } catch (_) {}
+    _leaving.remove(name);
+  }
+
+  Future<void> _subscribe(String name) async {
+    // A channel dropped a moment ago must finish leaving before it is
+    // joined again, or the old subscription would be reused and removed.
+    final leaving = _leaving[name];
+    if (leaving != null) await leaving;
+    if (_live.containsKey(name)) return;
+    final channel = _transport.channel(name);
+    _live[name] = (
+      channel,
+      channel.messages.listen(
+        (data) => _publications.add((channel: name, data: data)),
+      ),
+    );
+    try {
+      await channel.subscribe();
+    } catch (error) {
+      AppLogger.w('Could not subscribe to $name - $error', tag: _tag);
+    }
+  }
+
+  Future<void> dispose() async {
+    await sync(const {});
+    await _publications.close();
+  }
+}
+
+final realtimeSubscriptionsProvider = Provider<RealtimeSubscriptions?>((ref) {
+  final transport = ref.watch(realtimeTransportProvider);
+  if (transport == null) return null;
+  final subscriptions = RealtimeSubscriptions(transport);
+  ref.onDispose(() => unawaited(subscriptions.dispose()));
+  return subscriptions;
+});
+
+/// Listens to the signed-in user's realtime channel in every workspace,
+/// `{orgId}/{userId}`, which the backend publishes new messages and unread
+/// changes to.
 ///
-/// Rebuilds when the user or the workspace changes, so the subscription
-/// always follows the selected workspace.
+/// Events from the selected workspace are applied in full as they arrive: the
+/// desktop notification, the conversation's preview and order, the unread
+/// counts and the open chat. From the other workspaces only new channel
+/// messages are used, for their desktop notification, as the web gets a push
+/// for every workspace.
+///
+/// Rebuilds when the user, the selected workspace or the list of workspaces
+/// changes.
 class RealtimeNotificationsNotifier extends Notifier<void> {
   static const _tag = 'Realtime';
 
@@ -51,41 +134,64 @@ class RealtimeNotificationsNotifier extends Notifier<void> {
       authNotifierProvider.select((s) => s.user?.id ?? ''),
     );
     final orgId = ref.watch(currentOrgIdProvider);
+    final workspaceIds = ref.watch(
+      workspaceProvider.select(
+        (s) => s.workspaces
+            .map((w) => w.id)
+            .where((id) => id.isNotEmpty)
+            .join(','),
+      ),
+    );
     final transport = ref.watch(realtimeTransportProvider);
-    if (transport == null) {
+    final subscriptions = ref.watch(realtimeSubscriptionsProvider);
+    if (transport == null || subscriptions == null) {
       AppLogger.d('Off: mock data', tag: _tag);
       return;
     }
 
     if (userId.isEmpty || orgId.isEmpty) {
       AppLogger.d('Waiting for sign-in and a workspace', tag: _tag);
-      unawaited(_disconnect(transport));
+      unawaited(_disconnect(transport, subscriptions));
       return;
     }
 
-    AppLogger.d('Subscribing to $orgId/$userId', tag: _tag);
-    final channel = transport.channel('$orgId/$userId');
-    final subscriptions = <StreamSubscription<Object?>>[
+    final own = '$orgId/$userId';
+    final wanted = {
+      own,
+      for (final id in workspaceIds.split(','))
+        if (id.isNotEmpty) '$id/$userId',
+    };
+    AppLogger.d('Subscribing to ${wanted.join(', ')}', tag: _tag);
+    final listeners = <StreamSubscription<Object?>>[
       transport.connectionChanges.listen(_setConnected),
-      channel.messages.listen(handleEvent),
+      subscriptions.publications.listen((publication) {
+        if (publication.channel == own) {
+          handleEvent(publication.data);
+        } else if (wanted.contains(publication.channel)) {
+          handleOtherWorkspaceEvent(
+            publication.channel.split('/').first,
+            publication.data,
+          );
+        }
+      }),
     ];
     ref.onDispose(() {
-      for (final subscription in subscriptions) {
-        unawaited(subscription.cancel());
+      for (final listener in listeners) {
+        unawaited(listener.cancel());
       }
-      unawaited(channel.unsubscribe());
     });
 
     _setConnected(transport.isConnected);
-    unawaited(_start(transport, channel));
+    unawaited(_start(transport, subscriptions, wanted));
   }
 
   Future<void> _start(
     RealtimeTransport transport,
-    RealtimeChannel channel,
+    RealtimeSubscriptions subscriptions,
+    Set<String> wanted,
   ) async {
     try {
-      await channel.subscribe();
+      await subscriptions.sync(wanted);
       if (!transport.isConnected) await transport.connect();
     } catch (error) {
       // The pollers keep running at full speed until the connection is up.
@@ -93,15 +199,30 @@ class RealtimeNotificationsNotifier extends Notifier<void> {
     }
   }
 
-  Future<void> _disconnect(RealtimeTransport transport) async {
+  Future<void> _disconnect(
+    RealtimeTransport transport,
+    RealtimeSubscriptions subscriptions,
+  ) async {
     _setConnected(false);
     try {
+      await subscriptions.sync(const {});
       await transport.disconnect();
     } catch (_) {}
   }
 
   void _setConnected(bool connected) {
     ref.read(realtimeConnectedProvider.notifier).set(connected);
+  }
+
+  /// Applies one realtime publication from a workspace other than the
+  /// selected one: a new channel message there raises its desktop
+  /// notification. Everything else waits until that workspace is opened.
+  void handleOtherWorkspaceEvent(String orgId, Map<String, dynamic> event) {
+    if (event['notification_type']?.toString() != 'new_message') return;
+    final rawData = event['data'];
+    if (rawData is! Map<String, dynamic>) return;
+    if (isDirectMessageEvent(rawData)) return;
+    _notifyChannelMessage(rawData, orgId: orgId);
   }
 
   /// Applies one realtime publication. Public so tests can feed events in.
@@ -181,8 +302,17 @@ class RealtimeNotificationsNotifier extends Notifier<void> {
   void _onChannelMessage(Map<String, dynamic> data) {
     final channelId = data['channel_id']?.toString() ?? '';
     if (channelId.isEmpty) return;
-    final message = _asMessage(data);
     _refreshOpenChat(channelId);
+    _notifyChannelMessage(data);
+  }
+
+  /// Raises the desktop notification for a channel message, unless it is the
+  /// user's own. [orgId] is the workspace it was posted in, when that is not
+  /// the selected one.
+  void _notifyChannelMessage(Map<String, dynamic> data, {String? orgId}) {
+    final channelId = data['channel_id']?.toString() ?? '';
+    if (channelId.isEmpty) return;
+    final message = _asMessage(data);
     if (!_fromSomeoneElse(message)) return;
 
     unawaited(
@@ -193,6 +323,7 @@ class RealtimeNotificationsNotifier extends Notifier<void> {
             channelId: channelId,
             channelName: data['channel_name']?.toString() ?? '',
             senderName: _senderName(data),
+            orgId: orgId,
           ),
     );
   }
