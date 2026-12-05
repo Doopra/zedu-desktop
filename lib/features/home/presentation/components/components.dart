@@ -13,6 +13,7 @@ export 'notification_preview_popover.dart';
 export 'dm_empty_state.dart';
 export 'sidebar_channel_list.dart';
 export 'sidebar_dm_section.dart';
+export 'sidebar_section_header.dart';
 export 'keyboard_shortcuts_dialog.dart';
 export 'formatting_help_dialog.dart';
 export 'quick_switcher.dart';

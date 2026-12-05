@@ -618,43 +618,57 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                                             vertical: AppSpacing.s8,
                                           ),
                                           sliver: SliverList(
-                                            delegate:
-                                                SliverChildBuilderDelegate((
-                                                  context,
-                                                  index,
-                                                ) {
-                                                  final msg = messages[index];
-                                                  final isTarget =
-                                                      _highlightedId != null &&
-                                                      msg['id']?.toString() ==
-                                                          _highlightedId;
-                                                  return Container(
-                                                    key: isTarget
-                                                        ? _jumpTargetKey
-                                                        : null,
-                                                    color: isTarget
-                                                        ? context.colors.primary
-                                                              .withValues(
-                                                                alpha: 0.12,
-                                                              )
-                                                        : null,
-                                                    child: _MessageBubble(
-                                                      message: msg,
-                                                      conversation:
-                                                          widget.conversation,
-                                                      channelId: widget
-                                                          .conversation
-                                                          .channelId,
-                                                      onEdit: (id, text) =>
-                                                          _composerKey
-                                                              .currentState
-                                                              ?.enterEditMode(
-                                                                id,
-                                                                text,
+                                            delegate: SliverChildBuilderDelegate((
+                                              context,
+                                              index,
+                                            ) {
+                                              final msg = messages[index];
+                                              final isTarget =
+                                                  _highlightedId != null &&
+                                                  msg['id']?.toString() ==
+                                                      _highlightedId;
+                                              return Container(
+                                                key: isTarget
+                                                    ? _jumpTargetKey
+                                                    : null,
+                                                color: isTarget
+                                                    ? context.colors.primary
+                                                          .withValues(
+                                                            alpha: 0.12,
+                                                          )
+                                                    : null,
+                                                child: _MessageBubble(
+                                                  compact:
+                                                      index + 1 <
+                                                          messages.length &&
+                                                      dmMessagesGroup(
+                                                        messages[index + 1],
+                                                        msg,
+                                                        isMine: ref
+                                                            .read(
+                                                              chatHistoryProvider(
+                                                                widget
+                                                                    .conversation
+                                                                    .channelId,
                                                               ),
-                                                    ),
-                                                  );
-                                                }, childCount: messages.length),
+                                                            )
+                                                            .isMyMessage,
+                                                      ),
+                                                  message: msg,
+                                                  conversation:
+                                                      widget.conversation,
+                                                  channelId: widget
+                                                      .conversation
+                                                      .channelId,
+                                                  onEdit: (id, text) =>
+                                                      _composerKey.currentState
+                                                          ?.enterEditMode(
+                                                            id,
+                                                            text,
+                                                          ),
+                                                ),
+                                              );
+                                            }, childCount: messages.length),
                                           ),
                                         ),
                                         if (historyState.isLoading)
@@ -1355,23 +1369,68 @@ const _bubbleMonths = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+/// Whether [newer] continues [older]'s group in a DM: the same sender, on
+/// the same day and less than 5 minutes later. A follow-up shows no avatar
+/// or name, as in Slack. The list is newest first, so [older] is the next
+/// item down. [isMine] tells the user's own messages apart, since a message
+/// still sending carries no server user id.
+bool dmMessagesGroup(
+  Map<String, dynamic> older,
+  Map<String, dynamic> newer, {
+  required bool Function(Map<String, dynamic>) isMine,
+}) {
+  final a = DateTime.tryParse(older['created_at']?.toString() ?? '')?.toLocal();
+  final b = DateTime.tryParse(newer['created_at']?.toString() ?? '')?.toLocal();
+  if (a == null || b == null) return false;
+  if (a.year != b.year || a.month != b.month || a.day != b.day) return false;
+  if (b.difference(a).abs() >= const Duration(minutes: 5)) return false;
+  final mine = isMine(older);
+  if (mine != isMine(newer)) return false;
+  if (mine) return true;
+  final olderId = older['user_id'] ?? older['userId'];
+  final newerId = newer['user_id'] ?? newer['userId'];
+  return olderId != null && olderId == newerId;
+}
+
 /// The text of a DM as people read it, without the Markdown marks, for
 /// "Copy text".
 String dmMessagePlainText(String text) =>
     buildInlineMarkdownSpan(text, const TextStyle()).toPlainText();
 
-class _MessageBubble extends ConsumerWidget {
+class _MessageBubble extends ConsumerStatefulWidget {
   final Map<String, dynamic> message;
   final DmConversation conversation;
   final String channelId;
   final void Function(String messageId, String content) onEdit;
+
+  /// A follow-up from the same sender (see [dmMessagesGroup]): no avatar and
+  /// no name line, as in Slack.
+  final bool compact;
 
   const _MessageBubble({
     required this.message,
     required this.conversation,
     required this.channelId,
     required this.onEdit,
+    this.compact = false,
   });
+
+  @override
+  ConsumerState<_MessageBubble> createState() => _MessageBubbleState();
+}
+
+class _MessageBubbleState extends ConsumerState<_MessageBubble> {
+  final _menuKey = GlobalKey<PopupMenuButtonState<Object>>();
+  bool _hovered = false;
+
+  /// Whether the "…" menu is open. The hover toolbar stays up while it is,
+  /// since the menu's barrier takes the pointer off the message.
+  bool _menuOpen = false;
+
+  Map<String, dynamic> get message => widget.message;
+  DmConversation get conversation => widget.conversation;
+  String get channelId => widget.channelId;
+  void Function(String messageId, String content) get onEdit => widget.onEdit;
 
   TextSpan _parseRichText(
     String text,
@@ -1509,7 +1568,7 @@ class _MessageBubble extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = context.colors;
     final history = ref.watch(chatHistoryProvider(channelId));
     final isMe = history.isMyMessage(message);
@@ -1602,175 +1661,233 @@ class _MessageBubble extends ConsumerWidget {
       );
     }
 
+    final menuEnabled = messageId.isNotEmpty && status == null;
+    final menu = _MessageMenu(
+      menuKey: _menuKey,
+      onOpenChanged: (open) => setState(() => _menuOpen = open),
+      isSaved: isSaved,
+      onPin: () => _pin(context, ref, messageId),
+      onToggleSave: toggleSaved,
+      onForward: openForward,
+      attachments: attachments,
+      onCopy: content.isEmpty
+          ? null
+          : () => copyMessageText(context, dmMessagePlainText(content)),
+      onEdit: isMe && content.isNotEmpty
+          ? () => onEdit(messageId, content)
+          : null,
+      onDelete: isMe ? () => _confirmDelete(context, ref, messageId) : null,
+      onReport: isMe || content.isEmpty
+          ? null
+          : () => reportContent(
+              context,
+              subject: 'Report: message from $senderName',
+              details: 'Message from $senderName:\n"$content"',
+            ),
+    );
+
+    final header = SizedBox(
+      height: 22,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(
+            senderName,
+            style: AppTextStyles.bodyStrong.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(width: AppSpacing.s8),
+          Text(
+            timeString,
+            style: AppTextStyles.meta.copyWith(
+              color: colors.textSecondary.withValues(alpha: 0.7),
+            ),
+          ),
+          if (messageWasEdited(message)) ...[
+            const SizedBox(width: AppSpacing.s4),
+            Text(
+              '(edited)',
+              style: AppTextStyles.meta.copyWith(color: colors.textHint),
+            ),
+          ],
+          if (isSaved) ...[
+            const SizedBox(width: 4),
+            Tooltip(
+              message: 'Saved',
+              child: Icon(Icons.bookmark, size: 12, color: colors.textHint),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    // The avatar column: the avatar on a group's first message; on a
+    // follow-up, its time on hover, without AM/PM so it fits (Slack).
+    final gutter = SizedBox(
+      width: AppSizes.avatar36,
+      child: widget.compact
+          ? (_hovered
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s4),
+                    child: Text(
+                      TimeOfDay.fromDateTime(
+                        createdAt,
+                      ).format(context).replaceAll(RegExp(r'\s?[AP]M$'), ''),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: AppTextStyles.meta.copyWith(
+                        color: colors.textHint,
+                        fontSize: 10,
+                      ),
+                    ),
+                  )
+                : null)
+          // Slack's measurements: the name's letters start level with the
+          // avatar's top.
+          : Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: AppAvatar(
+                size: AppSizes.avatar36,
+                initials: senderInitial,
+                imageUrl: senderAvatarUrl,
+              ),
+            ),
+    );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!widget.compact) ...[header, const SizedBox(height: AppSpacing.s2)],
+        if (content.isNotEmpty)
+          _buildMessageText(
+            content,
+            AppTextStyles.body.copyWith(color: colors.textPrimary),
+            MentionHighlight(
+              colors: colors,
+              // Only a message with an @ needs the user.
+              selfUsername: content.contains('@')
+                  ? ref.watch(authNotifierProvider).user?.username
+                  : null,
+            ),
+          ),
+        // A follow-up has no name line to carry the mark, so it goes under
+        // the text.
+        if (widget.compact && messageWasEdited(message))
+          Text(
+            '(edited)',
+            style: AppTextStyles.meta.copyWith(color: colors.textHint),
+          ),
+        if (media.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: content.isNotEmpty ? 8 : 0),
+            child: _AttachmentBubbleList(media: media),
+          ),
+        if (isMe && status != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: status == 'failed'
+                ? GestureDetector(
+                    onTap: () {
+                      ref
+                          .read(chatHistoryProvider(channelId))
+                          .retryMessage(messageId);
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 13,
+                          color: colors.error,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Failed – Tap to retry',
+                          style: TextStyle(
+                            color: colors.error,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Text(
+                    status == 'sending' ? 'Sending...' : '',
+                    style: TextStyle(color: colors.textHint, fontSize: 11),
+                  ),
+          ),
+      ],
+    );
+
     // Every message is a flat row, the sender's avatar on the left
-    // (docs/STYLE_GUIDE.md 6.5), the user's own included.
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
+    // (docs/STYLE_GUIDE.md 6.5), the user's own included. Its actions sit
+    // in a toolbar floating over the row's top-right corner on hover.
+    final row = Container(
+      color: _hovered ? colors.textPrimary.withValues(alpha: 0.04) : null,
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppAvatar(
-            size: AppSizes.avatar36,
-            initials: senderInitial,
-            imageUrl: senderAvatarUrl,
-          ),
+          gutter,
           const SizedBox(width: AppSpacing.s8),
-          Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  height: 22,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
-                    children: [
-                      Text(
-                        senderName,
-                        style: AppTextStyles.bodyStrong.copyWith(
-                          color: colors.textPrimary,
-                        ),
+          Expanded(child: body),
+        ],
+      ),
+    );
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onSecondaryTap: menuEnabled
+            ? () => _menuKey.currentState?.showButtonMenu()
+            : null,
+        onLongPress: menuEnabled
+            ? () => _menuKey.currentState?.showButtonMenu()
+            : null,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            row,
+            if (menuEnabled)
+              Positioned(
+                top: -AppSpacing.s8,
+                right: AppSpacing.s8,
+                // Kept in the tree at rest so right-click and long press can
+                // still open the menu; Offstage takes no room.
+                child: Offstage(
+                  offstage: !(_hovered || _menuOpen),
+                  child: Material(
+                    color: colors.background,
+                    elevation: 1,
+                    borderRadius: BorderRadius.circular(AppRadii.r6),
+                    child: Container(
+                      key: const Key('dm_message_hover_toolbar'),
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: colors.divider),
+                        borderRadius: BorderRadius.circular(AppRadii.r6),
                       ),
-                      const SizedBox(width: AppSpacing.s8),
-                      Text(
-                        timeString,
-                        style: AppTextStyles.meta.copyWith(
-                          color: colors.textSecondary.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      if (messageWasEdited(message)) ...[
-                        const SizedBox(width: AppSpacing.s4),
-                        Text(
-                          '(edited)',
-                          style: AppTextStyles.meta.copyWith(
-                            color: colors.textHint,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SaveLaterButton(
+                            channelId: channelId,
+                            threadId:
+                                message['thread_id']?.toString() ?? messageId,
                           ),
-                        ),
-                      ],
-                      if (status == null && messageId.isNotEmpty) ...[
-                        const SizedBox(width: AppSpacing.s4),
-                        SaveLaterButton(
-                          channelId: channelId,
-                          threadId:
-                              message['thread_id']?.toString() ?? messageId,
-                        ),
-                      ],
-                      if (isSaved) ...[
-                        const SizedBox(width: 4),
-                        Tooltip(
-                          message: 'Saved',
-                          child: Icon(
-                            Icons.bookmark,
-                            size: 12,
-                            color: colors.textHint,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (content.isNotEmpty)
-                  _MessageMenu(
-                    enabled: messageId.isNotEmpty && status == null,
-                    isOwnMessage: isMe,
-                    isSaved: isSaved,
-                    onPin: () => _pin(context, ref, messageId),
-                    onToggleSave: toggleSaved,
-                    onForward: openForward,
-                    attachments: attachments,
-                    onCopy: () =>
-                        copyMessageText(context, dmMessagePlainText(content)),
-                    onEdit: isMe && status == null
-                        ? () => onEdit(messageId, content)
-                        : null,
-                    onDelete: isMe && status == null
-                        ? () => _confirmDelete(context, ref, messageId)
-                        : null,
-                    onReport: isMe
-                        ? null
-                        : () => reportContent(
-                            context,
-                            subject: 'Report: message from $senderName',
-                            details: 'Message from $senderName:\n"$content"',
-                          ),
-                    child: _buildMessageText(
-                      content,
-                      AppTextStyles.body.copyWith(color: colors.textPrimary),
-                      MentionHighlight(
-                        colors: colors,
-                        // Only a message with an @ needs the user.
-                        selfUsername: content.contains('@')
-                            ? ref.watch(authNotifierProvider).user?.username
-                            : null,
+                          menu,
+                        ],
                       ),
                     ),
                   ),
-                if (media.isNotEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(top: content.isNotEmpty ? 8 : 0),
-                    child: content.isNotEmpty
-                        ? _AttachmentBubbleList(media: media)
-                        // No text to hang the menu on, so it goes on the
-                        // attachments (nothing to edit, but still saveable).
-                        : _MessageMenu(
-                            enabled: messageId.isNotEmpty && status == null,
-                            isOwnMessage: isMe,
-                            isSaved: isSaved,
-                            onPin: () => _pin(context, ref, messageId),
-                            onToggleSave: toggleSaved,
-                            onForward: openForward,
-                            attachments: attachments,
-                            onCopy: null,
-                            onEdit: null,
-                            onDelete: isMe && status == null
-                                ? () => _confirmDelete(context, ref, messageId)
-                                : null,
-                            child: _AttachmentBubbleList(media: media),
-                          ),
-                  ),
-                if (isMe && status != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: status == 'failed'
-                        ? GestureDetector(
-                            onTap: () {
-                              ref
-                                  .read(chatHistoryProvider(channelId))
-                                  .retryMessage(messageId);
-                            },
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.error_outline,
-                                  size: 13,
-                                  color: colors.error,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Failed – Tap to retry',
-                                  style: TextStyle(
-                                    color: colors.error,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : Text(
-                            status == 'sending' ? 'Sending...' : '',
-                            style: TextStyle(
-                              color: colors.textHint,
-                              fontSize: 11,
-                            ),
-                          ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1943,10 +2060,12 @@ class MessageAttachmentList extends StatelessWidget {
 /// Your own messages keep a fixed gutter for the button so the bubble never
 /// moves; incoming messages only grow one while hovered so the conversation
 /// keeps its alignment when the pointer is elsewhere.
-class _MessageMenu extends StatefulWidget {
+/// The "…" button with a message's actions. Its [menuKey] lets a
+/// right-click or long press on the row open the same menu.
+class _MessageMenu extends StatelessWidget {
   const _MessageMenu({
-    required this.enabled,
-    required this.isOwnMessage,
+    required this.menuKey,
+    required this.onOpenChanged,
     required this.isSaved,
     required this.onPin,
     required this.onToggleSave,
@@ -1956,11 +2075,10 @@ class _MessageMenu extends StatefulWidget {
     this.onReport,
     required this.onForward,
     required this.attachments,
-    required this.child,
   });
 
-  final bool enabled;
-  final bool isOwnMessage;
+  final GlobalKey<PopupMenuButtonState<Object>> menuKey;
+  final ValueChanged<bool> onOpenChanged;
   final bool isSaved;
   final VoidCallback onPin;
   final VoidCallback onToggleSave;
@@ -1976,87 +2094,70 @@ class _MessageMenu extends StatefulWidget {
   final VoidCallback? onReport;
   final void Function([Map<dynamic, dynamic>?]) onForward;
   final List<Map<dynamic, dynamic>> attachments;
-  final Widget child;
-
-  @override
-  State<_MessageMenu> createState() => _MessageMenuState();
-}
-
-class _MessageMenuState extends State<_MessageMenu> {
-  final _menuKey = GlobalKey<PopupMenuButtonState<Object>>();
-  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
-
-    final button = PopupMenuButton<Object>(
-      key: _menuKey,
-      tooltip: 'Message actions',
-      padding: EdgeInsets.zero,
-      iconSize: 18,
-      icon: const Icon(Icons.more_horiz, size: 18),
-      onSelected: (value) => switch (value) {
-        'copy' => widget.onCopy?.call(),
-        'pin' => widget.onPin(),
-        'edit' => widget.onEdit?.call(),
-        'save' => widget.onToggleSave(),
-        'report' => widget.onReport?.call(),
-        'forward' => widget.onForward(),
-        Map<dynamic, dynamic> attachment => widget.onForward(attachment),
-        'delete' => widget.onDelete?.call(),
-        _ => null,
-      },
-      itemBuilder: (_) => [
-        if (widget.onCopy != null)
-          const PopupMenuItem(value: 'copy', child: Text('Copy text')),
-        const PopupMenuItem(value: 'forward', child: Text('Forward message')),
-        for (final attachment in widget.attachments)
+    return SizedBox.square(
+      dimension: AppSizes.hit28,
+      child: PopupMenuButton<Object>(
+        key: menuKey,
+        tooltip: 'Message actions',
+        padding: EdgeInsets.zero,
+        iconSize: 18,
+        icon: Icon(
+          Icons.more_horiz,
+          size: 18,
+          color: context.colors.textSecondary,
+        ),
+        onOpened: () => onOpenChanged(true),
+        onCanceled: () => onOpenChanged(false),
+        onSelected: (value) {
+          onOpenChanged(false);
+          switch (value) {
+            case 'copy':
+              onCopy?.call();
+            case 'pin':
+              onPin();
+            case 'edit':
+              onEdit?.call();
+            case 'save':
+              onToggleSave();
+            case 'report':
+              onReport?.call();
+            case 'forward':
+              onForward();
+            case final Map<dynamic, dynamic> attachment:
+              onForward(attachment);
+            case 'delete':
+              onDelete?.call();
+          }
+        },
+        itemBuilder: (_) => [
+          if (onCopy != null)
+            const PopupMenuItem(value: 'copy', child: Text('Copy text')),
+          const PopupMenuItem(value: 'forward', child: Text('Forward message')),
+          for (final attachment in attachments)
+            PopupMenuItem(
+              value: attachment,
+              child: Text(
+                'Forward ${attachment['file_name'] ?? attachment['name'] ?? 'attachment'}',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          const PopupMenuItem(value: 'pin', child: Text('Pin message')),
+          if (onEdit != null)
+            const PopupMenuItem(value: 'edit', child: Text('Edit message')),
           PopupMenuItem(
-            value: attachment,
+            value: 'save',
             child: Text(
-              'Forward ${attachment['file_name'] ?? attachment['name'] ?? 'attachment'}',
-              overflow: TextOverflow.ellipsis,
+              isSaved ? 'Remove from Saved items' : 'Save to Saved items',
             ),
           ),
-        const PopupMenuItem(value: 'pin', child: Text('Pin message')),
-        if (widget.onEdit != null)
-          const PopupMenuItem(value: 'edit', child: Text('Edit message')),
-        PopupMenuItem(
-          value: 'save',
-          child: Text(
-            widget.isSaved ? 'Remove from Saved items' : 'Save to Saved items',
-          ),
-        ),
-        if (widget.onDelete != null)
-          const PopupMenuItem(value: 'delete', child: Text('Delete message')),
-        if (widget.onReport != null)
-          const PopupMenuItem(value: 'report', child: Text('Report message')),
-      ],
-    );
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onSecondaryTap: () => _menuKey.currentState?.showButtonMenu(),
-        onLongPress: () => _menuKey.currentState?.showButtonMenu(),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          // Every message is left-aligned, so the button goes after the text
-          // for the user's own messages too.
-          children: [
-            Flexible(child: widget.child),
-            // Kept in the tree at rest so the right-click and long-press
-            // handlers can still open its menu; Offstage takes no room.
-            Offstage(
-              offstage: !_hovered,
-              // A small box, so showing it on hover doesn't make the row
-              // taller.
-              child: SizedBox(width: 28, height: 20, child: button),
-            ),
-          ],
-        ),
+          if (onDelete != null)
+            const PopupMenuItem(value: 'delete', child: Text('Delete message')),
+          if (onReport != null)
+            const PopupMenuItem(value: 'report', child: Text('Report message')),
+        ],
       ),
     );
   }

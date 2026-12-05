@@ -371,72 +371,23 @@ class _WorkspaceNavigationSidebarState
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Tapping the heading collapses or expands the section.
-                  Semantics(
-                    button: true,
+                  SidebarSectionHeader(
+                    label: 'Channels',
+                    icon: const SidebarChannelsSectionIcon(),
                     expanded: _channelsExpanded,
-                    child: InkWell(
-                      onTap: () => setState(
-                        () => _channelsExpanded = !_channelsExpanded,
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.s8 + 6,
-                          AppSpacing.s16,
-                          AppSpacing.s8,
-                          0,
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _channelsExpanded
-                                  ? Icons.arrow_drop_down
-                                  : Icons.arrow_right,
-                              color: colors.onPrimary.withValues(alpha: 0.7),
-                              size: AppSizes.icon20,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                'Channels',
-                                style: AppTextStyles.body.copyWith(
-                                  color: colors.onPrimary.withValues(
-                                    alpha: 0.7,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const _ChannelsMenu(),
-                          ],
-                        ),
-                      ),
-                    ),
+                    onToggle: () =>
+                        setState(() => _channelsExpanded = !_channelsExpanded),
+                    trailing: const _ChannelsMenu(),
                   ),
                   if (_channelsExpanded) ...[
                     SidebarChannelList(onNavigate: widget.onNavigate),
                     const _AddChannelButton(),
                   ],
                   const SidebarDmSection(),
-                  const SizedBox(height: AppSpacing.s16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.s8 + 6,
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.arrow_right,
-                          color: colors.onPrimary.withValues(alpha: 0.7),
-                          size: AppSizes.icon20,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'People',
-                          style: AppTextStyles.body.copyWith(
-                            color: colors.onPrimary.withValues(alpha: 0.7),
-                          ),
-                        ),
-                      ],
-                    ),
+                  const SidebarSectionHeader(
+                    label: 'People',
+                    icon: Icon(Icons.people_outline),
+                    expanded: false,
                   ),
                 ],
               ),
@@ -461,6 +412,12 @@ class _ChannelsMenu extends ConsumerWidget {
       tooltip: 'Channel actions',
       iconSize: 18,
       padding: EdgeInsets.zero,
+      // A 28 px button, so the section header row stays 28 px tall.
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(AppSizes.hit28),
+        maximumSize: const Size.square(AppSizes.hit28),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       constraints: const BoxConstraints(minWidth: 180),
       icon: Icon(
         Icons.more_horiz,
@@ -511,23 +468,24 @@ class _AddChannelButton extends StatelessWidget {
         child: SizedBox(
           height: AppSizes.sidebarRow,
           child: Padding(
-            padding: const EdgeInsets.only(left: AppSpacing.s20),
+            padding: const EdgeInsets.only(left: AppSizes.sidebarRowLead),
             child: Row(
               children: [
-                Container(
-                  width: AppSizes.icon20,
-                  height: AppSizes.icon20,
-                  decoration: BoxDecoration(
-                    color: colors.onPrimary.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(AppRadii.r4),
-                  ),
-                  child: Icon(
-                    Icons.add,
-                    color: colors.onPrimary,
-                    size: AppSizes.icon16,
+                SizedBox.square(
+                  dimension: AppSizes.sidebarIconBox,
+                  child: Center(
+                    child: Container(
+                      width: AppSizes.avatar16,
+                      height: AppSizes.avatar16,
+                      decoration: BoxDecoration(
+                        color: colors.onPrimary.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(AppRadii.r4),
+                      ),
+                      child: Icon(Icons.add, color: colors.onPrimary, size: 14),
+                    ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.s8),
+                const SizedBox(width: AppSizes.sidebarIconGap),
                 Text(
                   'Add channel',
                   style: AppTextStyles.body.copyWith(
@@ -973,24 +931,18 @@ class _HeaderAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    return Container(
-      height: AppSizes.hit28,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.borderOutline),
-        borderRadius: BorderRadius.circular(AppRadii.r8),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: AppSizes.icon16, color: colors.textPrimary),
-          const SizedBox(width: AppSpacing.s8),
-          Text(
-            label,
-            style: AppTextStyles.secondaryStrong.copyWith(
-              color: colors.textPrimary,
-            ),
+    // Icon only, as Slack's header actions are; the label is the tooltip.
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        excludeSemantics: true,
+        child: SizedBox.square(
+          dimension: AppSizes.hit28,
+          child: Center(
+            child: Icon(icon, size: AppSizes.icon20, color: colors.textPrimary),
           ),
-        ],
+        ),
       ),
     );
   }

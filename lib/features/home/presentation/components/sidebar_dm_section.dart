@@ -16,50 +16,28 @@ class SidebarDmSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.s8 + 6,
-            AppSpacing.s16,
-            AppSpacing.s8,
-            0,
-          ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.arrow_drop_down,
-                color: colors.onPrimary.withValues(alpha: 0.7),
-                size: AppSizes.icon20,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Direct messages',
-                  style: AppTextStyles.body.copyWith(
-                    color: colors.onPrimary.withValues(alpha: 0.7),
-                  ),
-                ),
-              ),
-              // Opens the same new-message flow as the compose button in
-              // the workspace header.
-              IconButton(
-                tooltip: 'New message',
-                onPressed: () {
-                  ref.read(selectedDmProvider.notifier).select(null);
-                  ref.read(activeChatProvider.notifier).selectNewGroupChat();
-                },
-                icon: Icon(
-                  Icons.edit_note,
-                  semanticLabel: 'New message',
-                  color: colors.onPrimary.withValues(alpha: 0.7),
-                  size: 20,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: AppSizes.hit28,
-                  height: AppSizes.hit28,
-                ),
-              ),
-            ],
+        SidebarSectionHeader(
+          label: 'Direct messages',
+          icon: const Icon(Icons.chat_bubble_outline),
+          // Opens the same new-message flow as the compose button in the
+          // workspace header.
+          trailing: IconButton(
+            tooltip: 'New message',
+            onPressed: () {
+              ref.read(selectedDmProvider.notifier).select(null);
+              ref.read(activeChatProvider.notifier).selectNewGroupChat();
+            },
+            icon: Icon(
+              Icons.edit_note,
+              semanticLabel: 'New message',
+              color: colors.onPrimary.withValues(alpha: 0.7),
+              size: 20,
+            ),
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.tightFor(
+              width: AppSizes.hit28,
+              height: AppSizes.hit28,
+            ),
           ),
         ),
         const SidebarDmList(),
@@ -210,41 +188,47 @@ class _SidebarDmItem extends StatelessWidget {
           onTap: onTap,
           onSecondaryTapUp: (details) => onSecondaryTap(details.globalPosition),
           child: Padding(
+            // Slack's measurements: badge 6 px from the row's right edge.
             padding: const EdgeInsets.only(
-              left: AppSpacing.s20,
-              right: AppSpacing.s12,
+              left: AppSizes.sidebarRowLead,
+              right: 6,
             ),
             child: Row(
               children: [
-                Container(
-                  width: AppSizes.avatar20,
-                  height: AppSizes.avatar20,
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    borderRadius: BorderRadius.circular(
-                      AppRadii.avatar(AppSizes.avatar20),
-                    ),
-                    image: hasAvatar
-                        ? DecorationImage(
-                            image: NetworkImage(avatarUrl),
-                            fit: BoxFit.cover,
-                          )
-                        : null,
-                  ),
-                  child: hasAvatar
-                      ? null
-                      : Text(
-                          avatarInitial(name),
-                          style: AppTextStyles.badge.copyWith(
-                            color: colors.onPrimary,
-                            fontSize: 10,
-                            height: 1,
-                          ),
+                SizedBox.square(
+                  dimension: AppSizes.sidebarIconBox,
+                  child: Center(
+                    child: Container(
+                      width: AppSizes.avatar16,
+                      height: AppSizes.avatar16,
+                      alignment: Alignment.center,
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        borderRadius: BorderRadius.circular(
+                          AppRadii.avatar(AppSizes.avatar16),
                         ),
+                        image: hasAvatar
+                            ? DecorationImage(
+                                image: NetworkImage(avatarUrl),
+                                fit: BoxFit.cover,
+                              )
+                            : null,
+                      ),
+                      child: hasAvatar
+                          ? null
+                          : Text(
+                              avatarInitial(name),
+                              style: AppTextStyles.badge.copyWith(
+                                color: colors.onPrimary,
+                                fontSize: 9,
+                                height: 1,
+                              ),
+                            ),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: AppSpacing.s8),
+                const SizedBox(width: AppSizes.sidebarIconGap),
                 Expanded(
                   child: Text(
                     label,

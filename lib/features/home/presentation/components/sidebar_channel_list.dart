@@ -133,7 +133,7 @@ class _PrivateHeading extends StatelessWidget {
           padding: const EdgeInsets.only(
             left: AppSpacing.s8 + 6,
             right: AppSpacing.s16,
-            top: AppSpacing.s16,
+            top: AppSpacing.s12,
           ),
           child: SizedBox(
             height: AppSizes.sidebarRow,
@@ -209,26 +209,25 @@ class _SidebarChannelItem extends StatelessWidget {
           onTap: onTap,
           onSecondaryTapUp: (details) => onSecondaryTap(details.globalPosition),
           child: Padding(
+            // Slack's measurements: badge 6 px from the row's right edge.
             padding: const EdgeInsets.only(
-              left: AppSpacing.s20,
-              right: AppSpacing.s12,
+              left: AppSizes.sidebarRowLead,
+              right: 6,
             ),
             child: Row(
               children: [
                 SizedBox.square(
-                  dimension: AppSizes.icon20,
+                  dimension: AppSizes.sidebarIconBox,
                   child: Center(
-                    child: isPrivate
-                        ? Icon(
-                            Icons.lock_outline,
-                            semanticLabel: 'Private channel',
-                            color: foreground,
-                            size: AppSizes.icon16,
-                          )
-                        : Text('#', style: labelStyle),
+                    child: Icon(
+                      isPrivate ? Icons.lock_outline : Icons.tag,
+                      semanticLabel: isPrivate ? 'Private channel' : null,
+                      color: foreground,
+                      size: AppSizes.sidebarIconBox,
+                    ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.s8),
+                const SizedBox(width: AppSizes.sidebarIconGap),
                 Expanded(
                   child: Text(
                     label,

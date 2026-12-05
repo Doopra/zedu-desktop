@@ -144,7 +144,8 @@ void main() {
     final sidebar = find.byType(SidebarChannelList);
     expect(sidebar, findsOneWidget);
     expect(find.text('Add channel'), findsOneWidget);
-    expect(find.byIcon(Icons.arrow_drop_down), findsWidgets);
+    // An open section shows its own icon, as in Slack.
+    expect(find.byKey(const Key('sidebar_section_icon')), findsWidgets);
 
     await tester.tap(find.text('Channels'));
     await tester.pumpAndSettle();
@@ -173,7 +174,7 @@ void main() {
           of: find.text('Channels'),
           matching: find.byType(InkWell),
         ),
-        matching: find.byIcon(Icons.arrow_drop_down),
+        matching: find.byKey(const Key('sidebar_section_icon')),
       ),
       findsOneWidget,
     );

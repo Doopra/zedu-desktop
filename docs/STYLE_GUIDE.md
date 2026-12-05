@@ -103,7 +103,8 @@ Avatars are **rounded squares**, not circles: 36 px uses radius 8, 24 px uses 6,
 |---|---|---|
 | `icon.16` | 16 | Inline icons: tab icons, row trailing icons, close button glyph |
 | `icon.20` | 20 | Sidebar row icons, composer toolbar icons, rail icons |
-| `avatar.20` | 20 | Sidebar DM rows, autocomplete rows |
+| `avatar.16` | 16 | Sidebar DM rows |
+| `avatar.20` | 20 | Autocomplete rows |
 | `avatar.24` | 24 | Conversation header (DM) |
 | `avatar.36` | 36 | Messages, DM list rows |
 | `hit.28` | 28 | Minimum icon-button box (toolbar, row actions) |
@@ -140,20 +141,25 @@ This is the navigation rail (Home, DMs, People and so on). It is the only rail: 
 
 ### 6.3 Sidebar
 
+Slack is the reference here. The values below were measured from Slack's Windows app at 1024×768 and 100% scale.
+
 - Default width **320** (resizable 220 to 480). Background `sidebar`. Right edge is a 1 px `divider` at 30% opacity.
 - Header row (workspace name):
-  - Height 48, horizontal padding 16.
+  - Height 48, padding 16 left and 12 right.
   - Name in `title.view` (18/900), with a 16 px chevron 4 px after it.
-- Every row has a **28 px height**, an 8 px inset from the sidebar edges, and radius 6.
-  - Section header row ("Channels", "Direct messages"):
-    - Layout: 6 px left padding, a 20 px icon box (disclosure caret or section icon), 6 px gap, then the label in `body` (15/400) at 70%.
-    - Existing trailing actions ("…", "new") use `hit.28` boxes.
-    - Sections are separated by 16 px.
+  - The compose button draws an 18 px glyph (`edit_note` at size 22), 13 px from the sidebar's right edge.
+- Every row has a **28 px height**, an 8 px inset from the sidebar edges, and radius 6. Rows follow each other with no gap, so they repeat every 28 px.
+  - Section header row ("Channels", "Direct messages", "People"):
+    - 10 px above the row (Slack's 27 px from the last row's text to the label).
+    - Layout: 8 px left padding, a 16 px icon box, 8 px gap, then the label in `body` (15/400) at 70%. The label starts 40 px from the sidebar edge.
+    - Open sections show their own icon: Channels a 14 px rounded square holding a `#`, Direct messages a chat bubble, People a people outline. A collapsed section shows a right caret instead, and hovering a section that can collapse shows a down caret.
+    - Trailing actions ("…", "new message") sit in `hit.28` boxes, so the row stays 28 px.
   - Channel row:
-    - Layout: 20 px left padding, a 20 px icon box (`#` glyph or lock), 8 px gap, then the name in `body`.
-    - The trailing badge is right-aligned with 12 px right padding.
-  - DM row: the same as a channel row, with an `avatar.20` (radius 4) in the icon box. Zedu's existing presence dot is 6 px and overlaps the avatar's bottom-right.
-  - "Add channel" row: the same as a channel row, with its existing `+` icon in a 20 px box (radius 4, `onPrimary` at 20%).
+    - Layout: 23 px left padding (`sidebarRowLead`), an 18 px icon box (`sidebarIconBox`) holding an 18 px `#` or lock glyph, 7 px gap (`sidebarIconGap`), then the name in `body`.
+    - The glyph ink is 14 px wide, starting 33 px from the sidebar edge, and the name starts at **56 px**, 9 px after the ink.
+    - The trailing badge has 6 px right padding.
+  - DM row: the same as a channel row, with an `avatar.16` (radius 4) centred in the icon box. Zedu's existing presence dot is 6 px and overlaps the avatar's bottom-right.
+  - "Add channel" row: the same as a channel row, with a 16 px tile (radius 4, `onPrimary` at 20%) holding a 14 px `+`.
 - States:
   - Read: `onPrimary` 70%, regular.
   - Unread: `onPrimary` 100%, bold.
@@ -168,21 +174,24 @@ This covers the header Zedu has today: one row, with no tabs added.
 - Height **48**, horizontal padding 20, and a 1 px `divider` below.
 - Title in `title.view` (18/900), with its `#` glyph in the same style. In DMs, the existing avatar is `avatar.24`, 8 px before the name.
 - Right-side controls (Start Buzz, member count, overflow) sit 4 px apart:
-  - Start Buzz: a small secondary button (see 6.9), height 28, `secondary.strong` label, `icon.16`.
+  - Start Buzz: an icon-only `hit.28` button with an `icon.20` in `textPrimary` and a tooltip, like Slack's huddle button.
   - Member count: `secondary.strong`, with an `icon.16`.
   - Overflow menu: a `hit.28` icon button.
 - Tabs: wherever Zedu shows tabs (for example in Settings or dialogs), the tab row is 38 px tall. Each tab has 16 px between tabs, a label in `secondary` (13), and an `icon.16` 6 px before the label if it has one. The active tab's label is `secondary.strong`, with a **2 px** `primary` underline.
 
 ### 6.5 Message list
 
+Slack is the reference here, as in 6.3.
+
 - Horizontal padding **20**. The list has no vertical gap between messages; spacing comes from each message's own padding.
 - **Message**:
-  - Padding 8 top and 8 bottom.
-  - `avatar.36` (radius 8) at the left.
+  - Padding 4 top and 4 bottom.
+  - `avatar.36` (radius 8) at the left, 5 px below the top of the content.
   - The content column starts **8 px** after the avatar, at 20 + 36 + 8 = **64 px** from the list edge.
-- First line: the sender in `body.strong` (15/700), **8 px** gap, then the timestamp in `meta` (12) at 70%. Their baselines align.
-- Body: `body` (15/400, line height 22), starting directly under the name line with no extra gap.
-- Hover: row background `textPrimary` at 4%. The existing actions button ("…") is a `hit.28` icon button, 8 px from the row's right edge.
+- First line: the sender in `body.strong` (15/700), **8 px** gap, then the timestamp in `meta` (12) at 70%. Their baselines align. The name's ink starts level with the avatar's top.
+- Body: `body` (15/400, line height 22), 2 px under the name line.
+- **Grouping** (channels and DMs): a message from the same sender, on the same day and less than 5 minutes after the one before, is a follow-up. It shows no avatar and no name line; its time appears in the avatar column, in `meta` at 10 px without AM/PM, on hover only. A date divider, the unread line or a system notice ends a group.
+- Hover: row background `textPrimary` at 4%. The message actions (add reaction where the view has reactions, save, "…") sit in a floating toolbar: `background` fill, elevation 1, radius 6, a 1 px `divider` border and 2 px padding, 8 px from the row's right edge and overlapping the row's top by 8 px. It shows on hover only, and stays while its menu is open. Right-click or long press on the row opens the same "…" menu. A follow-up that was edited shows `(edited)` under its text.
 - Mentions: Zedu already highlights them. The highlight has fill `#FFF5D1` (warning tint), radius 4 and horizontal padding 2, with text in `body.strong`.
 - **Reactions**:
   - Placement: in a row 4 px under the body, with 4 px between pills.
@@ -197,14 +206,16 @@ This covers the header Zedu has today: one row, with no tabs added.
 
 ### 6.6 Composer
 
+Slack is the reference here, as in 6.3.
+
 - Outer margin **20** left, right and bottom.
 - Box: radius 8, 1 px border `borderOutline`. On focus the border is 1 px `primary`. Fill white.
 - Sizes for the composer's existing parts. This applies to every composer Zedu has (channel, DM, new message) without changing which parts each one shows:
-  - Formatting toolbar row: height 36, horizontal padding 8, `hit.28` buttons with `icon.20`, 4 px apart.
-  - Text field: `body` (15), padding 12 horizontal and 8 vertical.
-  - Bottom action row: height 40, horizontal padding 8, `hit.28` buttons with `icon.20`, 4 px apart.
+  - Text field first: `body` (15), padding 12 horizontal and 12 vertical, so the placeholder sits 15 px below the box's top and the box is 80 px tall with one line.
+  - Bottom action row: height 40, horizontal padding 8, `hit.28` buttons with `icon.20`, 4 px apart, in Slack's order: `+` (more actions), Aa (formatting), emoji, @, then the send button at the right.
+  - Formatting toolbar row: hidden until the Aa button turns it on. When shown it sits above the text field: height 36, horizontal padding 8, `hit.28` buttons with `icon.20`, 4 px apart.
   - Send button: 28×28, radius 6, `primary` fill when enabled.
-- Placeholder text style: `body` in `textHint`. The wording isn't part of the guide.
+- Placeholder: `Message <name>`, in `body` and `textPrimary` at 70% (Slack's placeholder is darker than `textHint`). No keyboard hint in the placeholder.
 
 ### 6.7 DM list view
 
