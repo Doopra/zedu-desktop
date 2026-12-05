@@ -23,6 +23,16 @@ class DmMessageComposer extends ConsumerStatefulWidget {
   final ValueChanged<String>? onSend;
   final bool isChannel;
 
+  /// Set when the composer replies in a thread: the reply goes here instead
+  /// of into the channel, and the Up arrow does not edit channel messages.
+  /// Returns null once sent, or the error to show.
+  final Future<String?> Function(
+    String text,
+    List<XFile> files,
+    List<dynamic>? mentions,
+  )?
+  onSubmitReply;
+
   /// Recorder used for voice notes. Overridable so tests can avoid the
   /// platform microphone.
   final AudioRecorder? audioRecorder;
@@ -36,6 +46,7 @@ class DmMessageComposer extends ConsumerStatefulWidget {
     this.participants = const [],
     this.onSend,
     this.isChannel = false,
+    this.onSubmitReply,
     this.audioRecorder,
   });
 
@@ -494,6 +505,21 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
       _exitEditMode();
       _focusNode.requestFocus();
       return;
+    } else if (widget.onSubmitReply case final submitReply?) {
+      unawaited(
+        submitReply(text, [
+          ..._pendingFiles,
+          ?_voiceNote,
+        ], _mentionsIn(text)).then((error) {
+          if (error == null || !mounted) return;
+          AppToastService.show(
+            context,
+            type: AppToastType.error,
+            message: error,
+          );
+        }),
+      );
+      widget.onSend?.call(text);
     } else {
       ref
           .read(chatHistoryProvider(widget.channelId))
@@ -720,7 +746,9 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
       }
     }
 
-    if (key == LogicalKeyboardKey.arrowUp && _controller.text.isEmpty) {
+    if (key == LogicalKeyboardKey.arrowUp &&
+        _controller.text.isEmpty &&
+        widget.onSubmitReply == null) {
       if (widget.isChannel) {
         final own = _lastOwnChannelMessage();
         if (own != null) {

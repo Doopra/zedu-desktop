@@ -136,3 +136,163 @@ class SidebarChannelsSectionIcon extends StatelessWidget {
     );
   }
 }
+
+/// A one-line link in the Home sidebar, laid out like a section heading,
+/// such as Slack's "Threads" row at the top.
+class SidebarLinkRow extends StatelessWidget {
+  const SidebarLinkRow({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+    this.selected = false,
+    this.unread = 0,
+    this.topGap = 0,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  /// Whether the row's view is the one open, which Slack fills.
+  final bool selected;
+
+  /// Unseen items: the label turns bold and a count shows at the end.
+  final int unread;
+
+  final double topGap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final emphasised = selected || unread > 0;
+    final foreground = colors.onPrimary.withValues(alpha: emphasised ? 1 : 0.7);
+    final borderRadius = BorderRadius.circular(AppRadii.r6);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(AppSpacing.s8, topGap, AppSpacing.s8, 0),
+      child: Ink(
+        height: AppSizes.sidebarRow,
+        decoration: BoxDecoration(
+          color: selected ? colors.primary : Colors.transparent,
+          borderRadius: borderRadius,
+        ),
+        child: InkWell(
+          borderRadius: borderRadius,
+          hoverColor: colors.onPrimary.withValues(alpha: 0.1),
+          onTap: onTap,
+          child: Row(
+            children: [
+              const SizedBox(width: AppSpacing.s8),
+              SizedBox.square(
+                dimension: AppSizes.sidebarSectionIcon,
+                child: Icon(
+                  icon,
+                  color: foreground,
+                  size: AppSizes.sidebarSectionIcon,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.s8),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      (emphasised
+                              ? AppTextStyles.bodyStrong
+                              : AppTextStyles.body)
+                          .copyWith(color: foreground),
+                ),
+              ),
+              if (unread > 0)
+                Container(
+                  height: AppSizes.badge,
+                  constraints: const BoxConstraints(minWidth: AppSizes.badge),
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: colors.accent,
+                    borderRadius: BorderRadius.circular(AppSizes.badge / 2),
+                  ),
+                  child: Text(
+                    unread.unreadBadgeText,
+                    style: AppTextStyles.badge.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The outlined "View all channels" / "View all DMs" button that ends a
+/// sidebar section, as on Zedu's web app: an 8 px inset, radius 8, a 1 px
+/// border, the label at 8 px and a chevron at the right.
+class SidebarViewAllButton extends StatelessWidget {
+  const SidebarViewAllButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final foreground = colors.onPrimary.withValues(alpha: 0.9);
+    final borderRadius = BorderRadius.circular(AppRadii.r8);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s8,
+        AppSpacing.s4,
+        AppSpacing.s8,
+        0,
+      ),
+      child: Material(
+        type: MaterialType.transparency,
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadius,
+          side: BorderSide(color: colors.onPrimary.withValues(alpha: 0.15)),
+        ),
+        child: InkWell(
+          borderRadius: borderRadius,
+          hoverColor: colors.onPrimary.withValues(alpha: 0.1),
+          onTap: onTap,
+          child: SizedBox(
+            height: 30,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: AppSpacing.s8,
+                right: AppSpacing.s4,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.body.copyWith(color: foreground),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right,
+                    color: foreground,
+                    size: AppSizes.icon16,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

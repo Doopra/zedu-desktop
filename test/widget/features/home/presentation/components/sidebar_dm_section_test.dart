@@ -257,7 +257,9 @@ void main() {
     expect(chidiTop, lessThan(adaTop));
   });
 
-  testWidgets('selecting a DM opens it in the DMs tab', (tester) async {
+  testWidgets('selecting a DM opens it beside the Home sidebar', (
+    tester,
+  ) async {
     final ada = _dm('c-1', 'Ada Okafor', lastReadAt: newer);
     final container = await _pump(
       tester,
@@ -268,7 +270,12 @@ void main() {
     await tester.pump();
 
     expect(container.read(selectedDmProvider)?.channelId, 'c-1');
-    expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
+    // As in Slack, the sidebar stays on Home and the DM opens on the right.
+    expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+    expect(
+      container.read(activeChatProvider).type,
+      ActiveChatType.directMessage,
+    );
   });
 
   testWidgets('shows an empty message when there are no DMs', (tester) async {
@@ -351,7 +358,11 @@ void main() {
       await tester.pump();
 
       expect(container.read(selectedDmProvider)?.channelId, 'c-1');
-      expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
+      expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+      expect(
+        container.read(activeChatProvider).type,
+        ActiveChatType.directMessage,
+      );
     });
   });
 
@@ -382,5 +393,14 @@ void main() {
       tester.getTopLeft(find.text('Bola Ige')).dy,
       lessThan(tester.getTopLeft(find.text('Ada Okafor')).dy),
     );
+  });
+
+  testWidgets('View all DMs opens the DMs tab', (tester) async {
+    final container = await _pump(tester);
+
+    await tester.tap(find.text('View all DMs'));
+    await tester.pump();
+
+    expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
   });
 }

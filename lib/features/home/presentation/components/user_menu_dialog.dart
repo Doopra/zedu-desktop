@@ -347,6 +347,40 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
               Divider(height: 0, color: colors.divider),
               const SizedBox(height: 8),
 
+              // ── Help and legal ─────────────────────────────────────────────
+              _MenuItemButton(
+                icon: Icons.flag_outlined,
+                label: 'Report a problem',
+                onTap: () async {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  await reportContent(
+                    navigator.context,
+                    subject: 'Report a problem in Zedu',
+                    details: 'Describe the person, message or problem:',
+                  );
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.description_outlined,
+                label: 'Terms of Service',
+                onTap: () {
+                  Navigator.pop(context);
+                  launchUrl(Uri.parse(kTermsUrl));
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.privacy_tip_outlined,
+                label: 'Privacy Policy',
+                onTap: () {
+                  Navigator.pop(context);
+                  launchUrl(Uri.parse(kPrivacyUrl));
+                },
+              ),
+              const SizedBox(height: 8),
+              Divider(height: 0, color: colors.divider),
+              const SizedBox(height: 8),
+
               // ── Sign out ───────────────────────────────────────────────────
               // Ends the whole Zedu session, not just this workspace, so the
               // label names Zedu rather than the current organisation.

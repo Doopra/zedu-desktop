@@ -4,20 +4,118 @@ import 'dart:math' as math;
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
+/// A direct message. A DM with someone you haven't messaged yet has no
+/// channel, so it is created first (as the web does) and then opened.
 class DmChatArea extends ConsumerStatefulWidget {
   final DmConversation conversation;
 
   const DmChatArea({super.key, required this.conversation});
 
   @override
-  ConsumerState<DmChatArea> createState() => _DmChatAreaState();
+  ConsumerState<DmChatArea> createState() => _DmChatAreaStarterState();
 }
 
-class _DmChatAreaState extends ConsumerState<DmChatArea> {
+class _DmChatAreaStarterState extends ConsumerState<DmChatArea> {
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_startIfNeeded());
+  }
+
+  @override
+  void didUpdateWidget(covariant DmChatArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversation.conversationKey !=
+        widget.conversation.conversationKey) {
+      _failed = false;
+      unawaited(_startIfNeeded());
+    }
+  }
+
+  Future<void> _startIfNeeded() async {
+    final conversation = widget.conversation;
+    if (conversation.channelId.isNotEmpty) return;
+    final key = conversation.conversationKey;
+    try {
+      final orgId = ref.read(currentOrgIdProvider);
+      if (orgId.isEmpty || conversation.participantId.isEmpty) {
+        throw StateError('No organisation or participant to start the DM');
+      }
+      final opened = await ref
+          .read(dmRepositoryProvider)
+          .openConversation(
+            orgId: orgId,
+            participantId: conversation.participantId,
+          );
+      if (!mounted || widget.conversation.conversationKey != key) return;
+      final started = conversation.withChannel(opened.channelId);
+      ref.read(dmListProvider.notifier).replaceStarted(started);
+      ref.read(selectedDmProvider.notifier).select(started);
+      if (ref.read(activeChatProvider).type == ActiveChatType.directMessage) {
+        ref
+            .read(activeChatProvider.notifier)
+            .selectDirectMessage(opened.channelId);
+      }
+    } catch (error, stackTrace) {
+      AppLogger.e(
+        'Failed to start the direct message',
+        tag: 'DmChatArea',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted && widget.conversation.conversationKey == key) {
+        setState(() => _failed = true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.conversation.channelId.isNotEmpty) {
+      return _DmConversationView(
+        key: ValueKey(widget.conversation.channelId),
+        conversation: widget.conversation,
+      );
+    }
+    final colors = context.colors;
+    return ColoredBox(
+      key: const Key('dm_starting'),
+      color: colors.background,
+      child: Center(
+        child: _failed
+            ? _HistoryLoadError(
+                message: "Couldn't start this conversation.",
+                onRetry: () {
+                  setState(() => _failed = false);
+                  unawaited(_startIfNeeded());
+                },
+              )
+            : const SizedBox.square(
+                dimension: AppSizes.icon20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+      ),
+    );
+  }
+}
+
+class _DmConversationView extends ConsumerStatefulWidget {
+  final DmConversation conversation;
+
+  const _DmConversationView({super.key, required this.conversation});
+
+  @override
+  ConsumerState<_DmConversationView> createState() => _DmChatAreaState();
+}
+
+class _DmChatAreaState extends ConsumerState<_DmConversationView> {
   bool _isDragging = false;
   bool _searchOpen = false;
   final _composerKey = GlobalKey<DmMessageComposerState>();
   final _scrollController = ScrollController();
+  final _days = DayPinController();
   final _jumpTargetKey = GlobalKey();
   int _searchSequence = 0;
   int _scrollSequence = 0;
@@ -58,7 +156,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
   }
 
   @override
-  void didUpdateWidget(covariant DmChatArea oldWidget) {
+  void didUpdateWidget(covariant _DmConversationView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.conversation.channelId != widget.conversation.channelId) {
       _unreadSince = _unreadSinceFor(widget.conversation);
@@ -78,6 +176,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
   void dispose() {
     _highlightTimer?.cancel();
     _scrollController.dispose();
+    _days.dispose();
     super.dispose();
   }
 
@@ -480,11 +579,24 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
 
   /// Floats the "Jump to first unread" button over the message list while it
   /// is offered. The Stack stays either way so the list keeps its scroll.
+  /// The local time a message was sent, or null when it has none.
+  static DateTime? _messageDay(Map<String, dynamic> message) =>
+      DateTime.tryParse(message['created_at']?.toString() ?? '')?.toLocal();
+
   Widget _withJumpToUnread(Widget list) {
     return Stack(
       fit: StackFit.expand,
       children: [
         list,
+        // The day being read stays pinned at the top while its divider is
+        // scrolled away, as in Slack. The jump button takes its place.
+        if (_unreadSince == null)
+          Positioned(
+            top: AppSpacing.s8,
+            left: 0,
+            right: 0,
+            child: PinnedDayLabel(controller: _days),
+          ),
         if (_unreadSince != null)
           Positioned(
             top: 12,
@@ -584,6 +696,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                                 return NotificationListener<ScrollNotification>(
                                   onNotification:
                                       (ScrollNotification scrollInfo) {
+                                        _days.scheduleUpdate();
                                         if (!historyState.isLoading &&
                                             historyState.hasMore &&
                                             !historyState.loadFailed &&
@@ -609,6 +722,7 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                                   child: SelectionArea(
                                     contextMenuBuilder: null,
                                     child: CustomScrollView(
+                                      key: _days.viewportKey,
                                       controller: _scrollController,
                                       reverse: true,
                                       slivers: [
@@ -623,11 +737,29 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                                               index,
                                             ) {
                                               final msg = messages[index];
+                                              // Newest first: the next item is the older one. A day
+                                              // starts at the oldest message or after another day's.
+                                              final day = _messageDay(msg);
+                                              final olderDay =
+                                                  index + 1 < messages.length
+                                                  ? _messageDay(
+                                                      messages[index + 1],
+                                                    )
+                                                  : null;
+                                              final startsDay =
+                                                  day != null &&
+                                                  (index + 1 ==
+                                                          messages.length ||
+                                                      (olderDay != null &&
+                                                          !DateUtils.isSameDay(
+                                                            day,
+                                                            olderDay,
+                                                          )));
                                               final isTarget =
                                                   _highlightedId != null &&
                                                   msg['id']?.toString() ==
                                                       _highlightedId;
-                                              return Container(
+                                              final bubble = Container(
                                                 key: isTarget
                                                     ? _jumpTargetKey
                                                     : null,
@@ -667,6 +799,31 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
                                                             text,
                                                           ),
                                                 ),
+                                              );
+                                              return DayTrackedItem(
+                                                controller: _days,
+                                                label: day == null
+                                                    ? null
+                                                    : channelDayLabel(day),
+                                                startsDay: startsDay,
+                                                child: startsDay
+                                                    ? Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .stretch,
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          ChannelDayDivider(
+                                                            label:
+                                                                channelDayLabel(
+                                                                  day,
+                                                                ),
+                                                          ),
+                                                          bubble,
+                                                        ],
+                                                      )
+                                                    : bubble,
                                               );
                                             }, childCount: messages.length),
                                           ),
@@ -1364,11 +1521,6 @@ class _DmChatHeader extends StatelessWidget {
   }
 }
 
-const _bubbleMonths = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// Whether [newer] continues [older]'s group in a DM: the same sender, on
 /// the same day and less than 5 minutes later. A follow-up shows no avatar
 /// or name, as in Slack. The list is newest first, so [older] is the next
@@ -1588,15 +1740,8 @@ class _MessageBubbleState extends ConsumerState<_MessageBubble> {
         : (createdAt.hour == 0 ? 12 : createdAt.hour);
     final minute = createdAt.minute.toString().padLeft(2, '0');
     final period = createdAt.hour >= 12 ? 'PM' : 'AM';
-    var timeString = '$hour:$minute $period';
-    final now = DateTime.now();
-    if (createdAt.year != now.year ||
-        createdAt.month != now.month ||
-        createdAt.day != now.day) {
-      // Without the day, a message from last week reads as today.
-      timeString =
-          '${_bubbleMonths[createdAt.month - 1]} ${createdAt.day}, $timeString';
-    }
+    // The day divider above each day's first message carries the date.
+    final timeString = '$hour:$minute $period';
 
     final senderName = isMe
         ? history.currentUserName

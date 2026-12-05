@@ -52,6 +52,32 @@ abstract class ChannelRepository {
     required String threadId,
   });
 
+  /// Every reply in the thread under [threadId], oldest first.
+  Future<Result<List<ChannelMessage>>> fetchThreadReplies({
+    required String channelId,
+    required String threadId,
+  });
+
+  /// Posts a reply into the thread under [threadId]. [media] holds files
+  /// that are already uploaded.
+  Future<Result<void>> sendThreadReply({
+    required String channelId,
+    required String threadId,
+    required String content,
+    List<Map<String, dynamic>> media = const [],
+    List<dynamic>? mentions,
+  });
+  Future<Result<void>> editThreadReply({
+    required String channelId,
+    required String threadId,
+    required String messageId,
+    required String content,
+  });
+  Future<Result<void>> deleteThreadReply({
+    required String channelId,
+    required String messageId,
+  });
+
   /// Usernames of the users who reacted with [reactionId] on [threadId].
   Future<Result<List<String>>> fetchReactionUsers({
     required String reactionId,
@@ -64,5 +90,6 @@ abstract class ChannelRepository {
     required String channelId,
     required String threadId,
     required String emoji,
+    String? messageId,
   });
 }

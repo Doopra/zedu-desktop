@@ -144,7 +144,12 @@ void main() {
     final search = find.byKey(const Key('home-search-messages'));
     final sidebar = find.byKey(const ValueKey('resizable-sidebar'));
 
-    await tester.tap(find.text('Threads'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarRail),
+        matching: find.text('Threads'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(container.read(homeSidebarProvider), HomeSidebarType.threads);
     expect(find.byType(ThreadsInboxBody), findsOneWidget);
@@ -172,7 +177,12 @@ void main() {
   ) async {
     final container = await pumpHome(tester);
 
-    await tester.tap(find.text('Threads'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarRail),
+        matching: find.text('Threads'),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('design'));
     await tester.pumpAndSettle();
@@ -185,7 +195,12 @@ void main() {
   testWidgets('New message opened from Threads stays open', (tester) async {
     final container = await pumpHome(tester);
 
-    await tester.tap(find.text('Threads'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AppSidebarRail),
+        matching: find.text('Threads'),
+      ),
+    );
     await tester.pumpAndSettle();
     container.read(activeChatProvider.notifier).selectNewGroupChat();
     await tester.pumpAndSettle();

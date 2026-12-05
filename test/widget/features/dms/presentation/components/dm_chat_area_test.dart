@@ -479,7 +479,7 @@ void main() {
       return repository;
     }
 
-    testWidgets('a bubble from another day carries its date (#3057)', (
+    testWidgets('each day starts with a divider naming it (#3057)', (
       tester,
     ) async {
       final now = DateTime.now();
@@ -501,9 +501,33 @@ void main() {
         },
       ]);
 
-      // Today keeps the bare clock; the older bubble names its day.
-      expect(find.text('9:05 AM'), findsOneWidget);
-      expect(find.textContaining(', 9:05 AM'), findsOneWidget);
+      // The dividers name the days, as in Slack, so the times stay bare.
+      expect(find.byType(ChannelDayDivider), findsNWidgets(2));
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text(channelDayLabel(earlier)), findsOneWidget);
+      expect(find.text('9:05 AM'), findsNWidgets(2));
+    });
+
+    testWidgets('messages on one day share a single divider', (tester) async {
+      final now = DateTime.now();
+      final at = DateTime(now.year, now.month, now.day, 9, 5);
+
+      await pumpChat(tester, [
+        {
+          'id': 'm-2',
+          'content': 'second',
+          'user_id': 'u-2',
+          'created_at': at.add(const Duration(hours: 1)).toIso8601String(),
+        },
+        {
+          'id': 'm-1',
+          'content': 'first',
+          'user_id': 'u-2',
+          'created_at': at.toIso8601String(),
+        },
+      ]);
+
+      expect(find.byType(ChannelDayDivider), findsOneWidget);
     });
 
     testWidgets('own space explains privacy and hides its system event', (

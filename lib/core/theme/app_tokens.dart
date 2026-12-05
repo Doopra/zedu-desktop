@@ -59,6 +59,13 @@ abstract final class AppSizes {
   /// Conversation header height (section 6.4).
   static const double conversationHeader = 48;
 
+  /// Thread side panel width (section 6.5, Threads).
+  static const double threadPanel = 300;
+
+  /// Below this width the chat area shows an open thread in place of the
+  /// channel, as Slack does in a narrow window.
+  static const double threadSideBySide = 700;
+
   /// Unread badge height (sections 6.2 and 6.3).
   static const double badge = 18;
 }

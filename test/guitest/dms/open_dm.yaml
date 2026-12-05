@@ -1,0 +1,45 @@
+# Signs in if needed, opens the first DM in the Home sidebar and checks that
+# its messages load.
+# Run: build\windows\x64\runner\Debug\zedu.exe --guitest test/guitest/dms/open_dm.yaml
+steps:
+  - type: wait_for
+    text: Login
+    timeout_ms: 8000
+    optional: true
+  - type: enter_text
+    field_index: 0
+    secret: EMAIL
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    optional: true
+  - type: enter_text
+    field_index: 1
+    secret: PASSWORD
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    optional: true
+  - type: tap
+    text: Remember me
+    optional: true
+  - type: tap
+    text: Login
+    optional: true
+  - type: wait_for
+    target: logged_in
+    timeout_ms: 30000
+  - type: wait_for
+    text: Direct messages
+    timeout_ms: 15000
+  - type: wait_for
+    key: sidebar_dm_row_0
+    timeout_ms: 15000
+  - type: log_texts
+    under_key: sidebar_dm_list
+  - type: tap
+    key: sidebar_dm_row_0
+  - type: wait
+    duration_ms: 4000
+  - type: log_texts
+    under_key: sidebar_dm_list
+  - type: screenshot
+    path: output/open_dm.png
+  - type: expect_no_text
+    text: Couldn't load messages.

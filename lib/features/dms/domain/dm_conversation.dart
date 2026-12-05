@@ -87,30 +87,38 @@ class DmConversation {
 
   DmConversation withUnreadCount(int count) => _withUnread(count);
 
-  DmConversation _withUnread(int count, {DmPreviewThread? thread}) =>
-      DmConversation(
-        channelId: channelId,
-        username: username,
-        participantId: participantId,
-        participantEmail: participantEmail,
-        avatarUrl: avatarUrl,
-        defaultAvatarUrl: defaultAvatarUrl,
-        participantOnline: participantOnline,
-        participantDeactivated: participantDeactivated,
-        channelType: channelType,
-        isFavourite: isFavourite,
-        threadCount: threadCount,
-        lastThreadId: lastThreadId,
-        lastReadAt: lastReadAt,
-        previewMessage: thread == null || thread.message.isEmpty
-            ? previewMessage
-            : thread.message,
-        previewThreads: thread == null
-            ? previewThreads
-            : [thread, ...previewThreads],
-        participants: participants,
-        unreadCount: count,
-      );
+  /// This conversation once the server has given it [channelId], for a DM
+  /// that had no channel yet.
+  DmConversation withChannel(String channelId) =>
+      _withUnread(unreadCount, channelId: channelId);
+
+  DmConversation _withUnread(
+    int count, {
+    DmPreviewThread? thread,
+    String? channelId,
+  }) => DmConversation(
+    channelId: channelId ?? this.channelId,
+    username: username,
+    participantId: participantId,
+    participantEmail: participantEmail,
+    avatarUrl: avatarUrl,
+    defaultAvatarUrl: defaultAvatarUrl,
+    participantOnline: participantOnline,
+    participantDeactivated: participantDeactivated,
+    channelType: channelType,
+    isFavourite: isFavourite,
+    threadCount: threadCount,
+    lastThreadId: lastThreadId,
+    lastReadAt: lastReadAt,
+    previewMessage: thread == null || thread.message.isEmpty
+        ? previewMessage
+        : thread.message,
+    previewThreads: thread == null
+        ? previewThreads
+        : [thread, ...previewThreads],
+    participants: participants,
+    unreadCount: count,
+  );
 
   factory DmConversation.fromJson(Map<String, dynamic> json) {
     final rawThreads = json['preview_thread'];

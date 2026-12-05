@@ -34,6 +34,7 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
   late final int _unreadAtOpen = widget.unreadCount;
   final _firstUnreadKey = GlobalKey();
   final _scroll = ScrollController();
+  final _days = DayPinController();
   bool _jumped = false;
   final _searchKey = GlobalKey();
   ChannelMessage? _searchMessage;
@@ -107,6 +108,7 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
   void dispose() {
     _searchHighlight?.cancel();
     _scroll.dispose();
+    _days.dispose();
     super.dispose();
   }
 
@@ -221,6 +223,10 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
     ChannelHistoryState? history,
   }) {
     final firstUnread = _firstUnreadIndex(pendingCount, serverCount);
+    final openThread = ref.watch(openThreadProvider);
+    final openThreadId = openThread?.channelId == channelId
+        ? openThread!.threadId
+        : null;
     final offerJump =
         firstUnread != null &&
         !_jumped &&
@@ -244,6 +250,7 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
         history != null && (history.hasMore || history.loadMoreError != null);
 
     final list = ListView.builder(
+      key: _days.viewportKey,
       reverse: true,
       controller: _scroll,
       padding: const EdgeInsets.symmetric(
@@ -296,6 +303,14 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
                 channelId: channelId,
                 message: message,
                 compact: compact,
+                onOpenThread: message.status == null && !message.isSystem
+                    ? () => ref
+                          .read(openThreadProvider.notifier)
+                          .open(channelId, message)
+                    : null,
+                threadOpen:
+                    openThreadId != null &&
+                    (message.threadId ?? message.id) == openThreadId,
                 saveAction:
                     message.status == null &&
                         (message.threadId ?? message.id) != null
@@ -310,11 +325,15 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
                           .retryMessage(message.id!)
                     : null,
                 onEdit: own
-                    ? () =>
-                          _editChannelMessage(context, ref, channelId, message)
+                    ? () => promptEditChannelMessage(
+                        context,
+                        ref,
+                        channelId,
+                        message,
+                      )
                     : null,
                 onDelete: own
-                    ? () => _deleteChannelMessage(
+                    ? () => confirmDeleteChannelMessage(
                         context,
                         ref,
                         channelId,
@@ -330,16 +349,23 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
             child: tile,
           );
         }
-        if (dayLabel == null && !startsUnread) return tile;
-        return Column(
-          key: startsUnread ? _firstUnreadKey : null,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (dayLabel != null) ChannelDayDivider(label: dayLabel),
-            if (startsUnread) const _UnreadDivider(),
-            tile,
-          ],
+        final item = dayLabel == null && !startsUnread
+            ? tile
+            : Column(
+                key: startsUnread ? _firstUnreadKey : null,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (dayLabel != null) ChannelDayDivider(label: dayLabel),
+                  if (startsUnread) const _UnreadDivider(),
+                  tile,
+                ],
+              );
+        return DayTrackedItem(
+          controller: _days,
+          label: time == null ? null : channelDayLabel(time),
+          startsDay: dayLabel != null,
+          child: item,
         );
       },
     );
@@ -348,7 +374,22 @@ class _ChannelMessageListState extends ConsumerState<ChannelMessageList> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        list,
+        NotificationListener<ScrollNotification>(
+          onNotification: (_) {
+            _days.scheduleUpdate();
+            return false;
+          },
+          child: list,
+        ),
+        // The day being read stays pinned at the top while its divider is
+        // scrolled away, as in Slack. The jump button takes its place.
+        if (!offerJump)
+          Positioned(
+            top: AppSpacing.s8,
+            left: 0,
+            right: 0,
+            child: PinnedDayLabel(controller: _days),
+          ),
         if (offerJump)
           Positioned(
             top: 8,
@@ -423,19 +464,20 @@ const _weekdays = [
   'Sunday',
 ];
 
+// Slack spells the month out in its day dividers.
 const _months = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
+  'January',
+  'February',
+  'March',
+  'April',
   'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 /// The label of the divider above a day's first message: "Today",
@@ -455,50 +497,6 @@ String channelDayLabel(DateTime day, {DateTime? now}) {
   if (daysAgo > 1 && daysAgo < 7) return weekday;
   final date = '$weekday, ${_months[day.month - 1]} ${day.day}';
   return day.year == today.year ? date : '$date, ${day.year}';
-}
-
-/// A line with the day's label, above the first message of each day.
-class ChannelDayDivider extends StatelessWidget {
-  const ChannelDayDivider({super.key, required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
-      child: Semantics(
-        header: true,
-        child: SizedBox(
-          height: 28,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Divider(height: 1, thickness: 1, color: colors.divider),
-              Container(
-                height: 28,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: colors.background,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: colors.divider),
-                ),
-                child: Text(
-                  label,
-                  style: AppTextStyles.secondaryStrong.copyWith(
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// The top of the list while older messages remain: loads the next page once
@@ -564,10 +562,23 @@ class ChannelMessageTile extends ConsumerStatefulWidget {
     this.onDelete,
     this.saveAction,
     this.compact = false,
+    this.onOpenThread,
+    this.threadOpen = false,
+    this.showDate = false,
   });
 
   final String channelId;
   final ChannelMessage message;
+
+  /// Opens the message's thread. Set for messages in the channel itself:
+  /// it adds "Reply in thread" to the hover toolbar, and the "N replies" row.
+  final VoidCallback? onOpenThread;
+
+  /// Whether this message's thread is open beside the list; Slack tints it.
+  final bool threadOpen;
+
+  /// Shows the date with the time, as Slack does in a thread.
+  final bool showDate;
 
   /// Continues the message above from the same sender: no avatar or name,
   /// and the time shows in the avatar's place on hover.
@@ -604,22 +615,33 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
 
     setState(() => _busyEmojis.add(emoji));
     final scaffoldMessenger = ScaffoldMessenger.maybeOf(context);
+    // A reply is reacted to through its thread, named by its own id.
+    final parentId = _message.parentId;
     try {
       final result = await ref
           .read(channelRepositoryProvider)
           .toggleReaction(
             channelId: widget.channelId,
-            threadId: messageId,
+            threadId: parentId ?? messageId,
             emoji: emoji,
+            messageId: parentId != null ? messageId : null,
           );
       switch (result) {
         case Success<bool>():
           ref.invalidate(channelHistoryProvider(widget.channelId));
+          if (parentId != null) {
+            ref.invalidate(
+              threadRepliesProvider((
+                channelId: widget.channelId,
+                threadId: parentId,
+              )),
+            );
+          }
           if (reactionId != null && reactionId.isNotEmpty) {
             ref.invalidate(
               reactionUsersProvider((
                 reactionId: reactionId,
-                threadId: messageId,
+                threadId: parentId ?? messageId,
               )),
             );
           }
@@ -693,6 +715,18 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
           constraints: const BoxConstraints.tightFor(width: 28, height: 28),
           icon: Icon(Icons.add_reaction_outlined, color: colors.textSecondary),
         ),
+      if (widget.onOpenThread != null && canForward)
+        IconButton(
+          onPressed: widget.onOpenThread,
+          tooltip: 'Reply in thread',
+          iconSize: 18,
+          style: IconButton.styleFrom(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+          icon: Icon(Icons.mode_comment_outlined, color: colors.textSecondary),
+        ),
       ?widget.saveAction,
       if (canForward || widget.onEdit != null || widget.onDelete != null)
         _ChannelMessageMenu(
@@ -717,7 +751,9 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
           if (time != null) ...[
             const WidgetSpan(child: SizedBox(width: AppSpacing.s8)),
             TextSpan(
-              text: TimeOfDay.fromDateTime(time).format(context),
+              text: widget.showDate
+                  ? threadTimeLabel(context, time)
+                  : TimeOfDay.fromDateTime(time).format(context),
               style: AppTextStyles.meta.copyWith(
                 color: colors.textSecondary.withValues(alpha: 0.7),
               ),
@@ -773,7 +809,9 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
         clipBehavior: Clip.none,
         children: [
           Container(
-            color: _hovered
+            color: widget.threadOpen
+                ? colors.mentionHighlightBg.withValues(alpha: 0.4)
+                : _hovered
                 ? colors.textPrimary.withValues(alpha: 0.04)
                 : Colors.transparent,
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
@@ -893,6 +931,12 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
                             ],
                           ),
                         ),
+                      if (widget.onOpenThread != null &&
+                          _message.replyCount > 0)
+                        ThreadRepliesRow(
+                          message: _message,
+                          onTap: widget.onOpenThread!,
+                        ),
                       if (status != null)
                         Padding(
                           padding: const EdgeInsets.only(top: 4),
@@ -958,7 +1002,7 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
   }
 
   bool _didUserReact(ChannelReaction reaction) {
-    final messageId = _message.id ?? '';
+    final messageId = _message.parentId ?? _message.id ?? '';
     final authState = ref.watch(authNotifierProvider);
     final user = authState.user;
     final String? myUsername = user == null
@@ -976,6 +1020,115 @@ class _ChannelMessageTileState extends ConsumerState<ChannelMessageTile> {
         .value;
     return users?.any((u) => u.toLowerCase() == myUsername) ?? false;
   }
+}
+
+/// "N replies" under a message with a thread: the latest repliers' avatars
+/// and a link-coloured count, as in Slack. Hovering shows when the last
+/// reply came.
+class ThreadRepliesRow extends StatefulWidget {
+  const ThreadRepliesRow({
+    super.key,
+    required this.message,
+    required this.onTap,
+  });
+
+  final ChannelMessage message;
+  final VoidCallback onTap;
+
+  /// Slack shows at most this many avatars.
+  static const maxAvatars = 4;
+
+  @override
+  State<ThreadRepliesRow> createState() => _ThreadRepliesRowState();
+}
+
+class _ThreadRepliesRowState extends State<ThreadRepliesRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final message = widget.message;
+    final count = message.replyCount;
+    final last = message.lastReplyAt;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.s4),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          key: const Key('thread_replies_row'),
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onTap,
+          child: SizedBox(
+            height: 28,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final replier in message.repliers.take(
+                  ThreadRepliesRow.maxAvatars,
+                )) ...[
+                  AppAvatar(
+                    size: AppSizes.avatar24,
+                    initials: avatarInitial(replier.name),
+                    imageUrl: replier.avatarUrl,
+                  ),
+                  const SizedBox(width: AppSpacing.s4),
+                ],
+                const SizedBox(width: AppSpacing.s4),
+                Text(
+                  count.countLabel('reply', 'replies'),
+                  style: AppTextStyles.secondaryStrong.copyWith(
+                    color: colors.mention,
+                    decoration: _hovered ? TextDecoration.underline : null,
+                    decorationColor: colors.mention,
+                  ),
+                ),
+                if (_hovered && last != null) ...[
+                  const SizedBox(width: AppSpacing.s8),
+                  Text(
+                    'Last reply ${lastReplyLabel(last)}',
+                    style: AppTextStyles.secondary.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How long ago a thread's last reply came, in Slack's words.
+String lastReplyLabel(DateTime time, {DateTime? now}) {
+  final diff = (now ?? DateTime.now()).difference(time);
+  if (diff.inMinutes < 1) return 'just now';
+  if (diff.inMinutes < 60) {
+    return '${diff.inMinutes.countLabel('minute')} ago';
+  }
+  if (diff.inHours < 24) return '${diff.inHours.countLabel('hour')} ago';
+  if (diff.inDays < 30) return '${diff.inDays.countLabel('day')} ago';
+  final months = diff.inDays ~/ 30;
+  if (months < 12) return '${months.countLabel('month')} ago';
+  return '${(diff.inDays ~/ 365).countLabel('year')} ago';
+}
+
+/// A message's time in a thread, with its day, as Slack shows it there:
+/// "Today at 5:59 PM", "Yesterday at …", or "Sep 28 at …".
+String threadTimeLabel(BuildContext context, DateTime time, {DateTime? now}) {
+  final clock = TimeOfDay.fromDateTime(time).format(context);
+  final today = DateUtils.dateOnly(now ?? DateTime.now());
+  final day = DateUtils.dateOnly(time);
+  final days = today.difference(day).inDays;
+  if (days == 0) return 'Today at $clock';
+  if (days == 1) return 'Yesterday at $clock';
+  final month = _months[time.month - 1].substring(0, 3);
+  final year = time.year == today.year ? '' : ', ${time.year}';
+  return '$month ${time.day}$year at $clock';
 }
 
 class _ReactionPill extends StatelessWidget {
@@ -1030,7 +1183,9 @@ class _ReactionPill extends StatelessWidget {
 }
 
 /// Asks for the new text of [message] and saves it (Ziki #2839).
-Future<void> _editChannelMessage(
+/// Asks for the new text of [message], a channel message or a thread reply,
+/// and saves it.
+Future<void> promptEditChannelMessage(
   BuildContext context,
   WidgetRef ref,
   String channelId,
@@ -1038,6 +1193,8 @@ Future<void> _editChannelMessage(
 ) async {
   final threadId = message.threadId;
   if (threadId == null) return;
+  final replyId = message.isReply ? message.id : null;
+  if (message.isReply && replyId == null) return;
   final edited = await showDialog<String>(
     context: context,
     builder: (_) => _EditChannelMessageDialog(initialText: message.text),
@@ -1045,17 +1202,26 @@ Future<void> _editChannelMessage(
   if (!context.mounted || edited == null) return;
   final text = edited.trim();
   if (text.isEmpty || text == message.text) return;
-  final result = await ref
-      .read(channelRepositoryProvider)
-      .editChannelMessage(
-        channelId: channelId,
-        threadId: threadId,
-        content: text,
-      );
+  final repository = ref.read(channelRepositoryProvider);
+  final result = replyId != null
+      ? await repository.editThreadReply(
+          channelId: channelId,
+          threadId: threadId,
+          messageId: replyId,
+          content: text,
+        )
+      : await repository.editChannelMessage(
+          channelId: channelId,
+          threadId: threadId,
+          content: text,
+        );
   if (!context.mounted) return;
   switch (result) {
     case Success():
       ref.invalidate(channelHistoryProvider(channelId));
+      ref.invalidate(
+        threadRepliesProvider((channelId: channelId, threadId: threadId)),
+      );
     case Failure():
       AppToastService.show(
         context,
@@ -1065,8 +1231,9 @@ Future<void> _editChannelMessage(
   }
 }
 
-/// Confirms, then deletes [message] for everyone (Ziki #2839).
-Future<void> _deleteChannelMessage(
+/// Confirms, then deletes [message], a channel message or a thread reply,
+/// for everyone (Ziki #2839).
+Future<void> confirmDeleteChannelMessage(
   BuildContext context,
   WidgetRef ref,
   String channelId,
@@ -1074,6 +1241,8 @@ Future<void> _deleteChannelMessage(
 ) async {
   final threadId = message.threadId;
   if (threadId == null) return;
+  final replyId = message.isReply ? message.id : null;
+  if (message.isReply && replyId == null) return;
   final colors = context.colors;
   final confirmed = await showDialog<bool>(
     context: context,
@@ -1094,13 +1263,30 @@ Future<void> _deleteChannelMessage(
     ),
   );
   if (!context.mounted || confirmed != true) return;
-  final result = await ref
-      .read(channelRepositoryProvider)
-      .deleteChannelMessage(channelId: channelId, threadId: threadId);
+  final repository = ref.read(channelRepositoryProvider);
+  final result = replyId != null
+      ? await repository.deleteThreadReply(
+          channelId: channelId,
+          messageId: replyId,
+        )
+      : await repository.deleteChannelMessage(
+          channelId: channelId,
+          threadId: threadId,
+        );
   if (!context.mounted) return;
   switch (result) {
     case Success():
       ref.invalidate(channelHistoryProvider(channelId));
+      ref.invalidate(
+        threadRepliesProvider((channelId: channelId, threadId: threadId)),
+      );
+      // A deleted message takes its thread with it.
+      final open = ref.read(openThreadProvider);
+      if (replyId == null &&
+          open?.channelId == channelId &&
+          open?.threadId == threadId) {
+        ref.read(openThreadProvider.notifier).close();
+      }
     case Failure():
       AppToastService.show(
         context,

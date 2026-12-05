@@ -283,7 +283,12 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
 
     final index = current.indexWhere((c) => c.channelId == update.channelId);
     if (index < 0) {
-      state = AsyncValue.data([update, ...current]);
+      // A DM just started with someone listed without a channel takes the
+      // place of that row instead of sitting beside it.
+      state = AsyncValue.data([
+        update,
+        ...current.where((c) => !_isPlaceholderFor(c, update)),
+      ]);
       return;
     }
 
@@ -308,6 +313,29 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
             : item,
     ]);
   }
+
+  /// Swaps the row for someone listed without a channel for [started], the
+  /// DM the server has just created with them, keeping its place.
+  void replaceStarted(DmConversation started) {
+    final current = state.value;
+    if (current == null || started.channelId.isEmpty) return;
+    final placeholder = current.indexWhere(
+      (c) => _isPlaceholderFor(c, started),
+    );
+    if (placeholder < 0) return;
+    state = AsyncValue.data([
+      for (final (i, item) in current.indexed)
+        if (i == placeholder)
+          started
+        else if (item.channelId != started.channelId)
+          item,
+    ]);
+  }
+
+  static bool _isPlaceholderFor(DmConversation row, DmConversation started) =>
+      row.channelId.isEmpty &&
+      row.participantId.isNotEmpty &&
+      row.participantId == started.participantId;
 
   /// Records a message that just arrived in [channelId], so the conversation
   /// shows it as its preview and moves up the recent-activity order. A message
