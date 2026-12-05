@@ -33,6 +33,10 @@ Run `--cli --help` for the full list. The main commands:
 | `--dms` / `--dm-messages <channel id> [--page n]` | DM list as the sidebar shows it (`started: false` rows have no channel yet) / a page of a DM's history. |
 | `--dm-open <participant id>` | Opens or starts a DM, as clicking it does; prints the channel id. |
 | `--send-dm <channel id> <text>` / `--send-channel <channel id> <text>` | Sends a message. |
+| `--delete-dm <channel id> <message id>` | Deletes one of your DM messages. |
+| `--db-status` | The local message store: file, size, and each stored conversation. |
+| `--sync-dm <id> [--pages n]` / `--sync-channel <id> [--pages n]` | Fetches the newest pages into the store, through the same code the chat screens use to save what they load. |
+| `--cached-messages <id> [--limit n]` | Reads a history from the store only. |
 
 Running one by hand (PowerShell):
 
@@ -55,6 +59,17 @@ unner\Debug\zedu.exe -ArgumentList '--cli','--dms','--out',"$env:TEMP\dms.json" 
 They sign in with the staging test account (see Signing in below; override with `-CredentialsFile` or `$env:ZEDU_TEST_CREDENTIALS`). Without the file, signed-in checks are skipped, not failed. `auth.ps1` signs out and back in, and leaves the account signed in. `dms.ps1` sends one message, to the test account's own note-to-self DM. `channels.ps1` posts only when given `-SendTo <channel id>`, because channels are shared.
 
 When you add a command: put it in `cliCommands` (`lib/cli/cli_commands.dart`), give it a stable JSON shape in `cli_json.dart`, cover the parsing in `test/unit/cli/`, and add checks to the feature's script.
+
+## The local message store
+
+Every DM and channel history the app loads is kept in a SQLite file per signed-in user (`<app support>/message_store/<user id>.sqlite`; `--cli --db-status` prints the path). Opening a conversation shows the stored newest page at once, then the server's page replaces it. The code:
+
+- `lib/core/message_store/`: `MessageStore`, the SQLite layer. It keeps the server's JSON unchanged, keyed by conversation and message id. Each newest page saved replaces what was stored for its span, so edits and deletions made elsewhere are picked up. When the server has nothing older, the span is the whole history. An empty page removes nothing.
+- `lib/features/message_cache/`: `MessageCache` (DM maps and `ChannelMessage`s to and from the store, keyed `dm:<id>` / `channel:<id>`), `messageCacheProvider` (one store per user, `null` in tests and while signed out), and `MessageSyncService` (used by `--sync-*`).
+- `ChatHistoryNotifier` (DMs) and `ChannelHistoryNotifier` save every page they fetch and read the stored page first. A channel view also has a `ChatHistoryNotifier` for its sends; it skips the store for known channels.
+- Signing out deletes the user's file.
+
+Check store changes with `test/e2e/message_store.ps1`, then `test/guitest/message_store/reopen_from_store.yaml`. That script proves a reopened channel and DM show the stored copy, using the "Showing N stored messages" debug log.
 
 ## Testing the running app: `--guitest`
 
@@ -106,9 +121,9 @@ steps:
     text: Couldn't load messages.
 ```
 
-Steps run in order. A failed step stops the run unless it has `continue_on_fail: true`. A step with `optional: true` logs `SKIP` when it fails and doesn't fail the run; use it for steps that only apply in some states, such as signing in when already signed in.
+Steps run in order. A failed step stops the run unless it has `continue_on_fail: true`. A step with `optional: true` logs `SKIP` when it fails and doesn't fail the run. A step with `when: logged_out` (or `when: logged_in`) runs only in that state and logs `SKIP` otherwise: use it for the sign-in steps. Don't make sign-in steps merely `optional`: when already signed in, "Login" text can still be found off-screen, and the next step would type the email into whatever text field comes first.
 
-Widgets are found by `key` (a `ValueKey<String>`, i.e. `Key('name')` in the code), by exact `text`, or by `text_contains`. Add `index: n` to pick the nth match. A match may be scrolled out of view: `tap` scrolls it in first. If a widget you need has no key, add a `Key('...')` to it in the code.
+Widgets are found by `key` (a `ValueKey<String>`, i.e. `Key('name')` in the code), by exact `text`, or by `text_contains`. Add `index: n` to pick the nth match, and `under_key: <key>` to search only inside that widget (e.g. `under_key: sidebar_dm_list`). A match may be scrolled out of view: `tap` scrolls it in first. If a widget you need has no key, add a `Key('...')` to it in the code.
 
 | Step | Parameters | Does |
 |---|---|---|
@@ -120,10 +135,12 @@ Widgets are found by `key` (a `ValueKey<String>`, i.e. `Key('name')` in the code
 | `expect_no_text` | matcher | Fails if it is shown. |
 | `log_texts` | optional `under_key` | Logs every visible text, or the text under that widget. |
 | `screenshot` | `path` (relative to the script) | Saves the app's current frame as a PNG. |
+| `clear_log` | | Forgets the app log lines seen so far, for `expect_log`. |
+| `expect_log` | `text_contains`; `timeout_ms` | Waits until an app log line since the start or the last `clear_log` contains the text. Use it to prove something happened inside the app, e.g. a history shown from the local store. |
 
 ### Signing in
 
-The debug build talks to the staging backend (`API_BASE_URL` in `.env`). Scripts sign in with the staging test account, whose credentials file lives outside the repo: `D:/Code/zedu-scratch/staging-test-account.env` (`EMAIL=`, `PASSWORD=`). Never print, log or commit those values. Mark the sign-in steps `optional: true` so a script works whether or not a session is already stored. See `test/guitest/dms/open_dm.yaml` for the full sequence.
+The debug build talks to the staging backend (`API_BASE_URL` in `.env`). Scripts sign in with the staging test account, whose credentials file lives outside the repo: `D:/Code/zedu-scratch/staging-test-account.env` (`EMAIL=`, `PASSWORD=`). Never print, log or commit those values. Give the sign-in steps `when: logged_out` so a script works whether or not a session is already stored. See `test/guitest/dms/open_dm.yaml` for the full sequence.
 
 ### Adding to the runner
 

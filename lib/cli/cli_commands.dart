@@ -401,7 +401,8 @@ Future<Object?> _dbStatus(CliContext context) async {
     'conversations': [
       for (final c in conversations)
         {
-          'id': c.conversationId,
+          // Stored as `dm:<id>` or `channel:<id>`.
+          'id': c.conversationId.substring(c.kind.length + 1),
           'kind': c.kind,
           'messages': c.messageCount,
           'pages_stored': c.pagesStored,
@@ -441,8 +442,9 @@ Future<Object?> _cachedMessages(CliContext context) async {
   final channelId = context.required(0, 'a channel id');
   final limit = context.args.intOption('limit', 50);
   final cache = await _cache(context);
-  final stored = cache.conversation(channelId);
-  final isChannel = stored?.kind == MessageCache.channelKind;
+  final channel = cache.channelConversation(channelId);
+  final stored = channel ?? cache.dmConversation(channelId);
+  final isChannel = channel != null;
   return {
     'channel_id': channelId,
     'kind': stored?.kind,

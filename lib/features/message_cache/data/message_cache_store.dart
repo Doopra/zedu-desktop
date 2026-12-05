@@ -16,17 +16,23 @@ class MessageCache {
   static const channelKind = 'channel';
   static const _tag = 'MessageCache';
 
+  /// The store keys DMs and channels apart, so the two JSON shapes never
+  /// mix even when one id is used both ways (a channel view also keeps a DM
+  /// history for its sends).
+  static String dmKey(String channelId) => '$dmKind:$channelId';
+  static String channelKey(String channelId) => '$channelKind:$channelId';
+
   // ── DMs ─────────────────────────────────────────────────────────────────
 
   /// The stored messages of the DM, newest first.
   List<Map<String, dynamic>> dmMessages(String channelId, {int? limit}) =>
-      _guard(() => store.messages(channelId, limit: limit), const []);
+      _guard(() => store.messages(dmKey(channelId), limit: limit), const []);
 
   /// Saves page 1 of the DM as the server returned it.
   void saveDmNewest(String channelId, List<Map<String, dynamic>> page) =>
       _guard(
         () => store.saveNewestPage(
-          channelId,
+          dmKey(channelId),
           dmKind,
           _dmRows(page),
           hasOlder: page.length >= DmRepository.pageSize,
@@ -41,7 +47,7 @@ class MessageCache {
     required int pageNumber,
   }) => _guard(
     () => store.saveOlderPage(
-      channelId,
+      dmKey(channelId),
       dmKind,
       _dmRows(page),
       pageNumber: pageNumber,
@@ -55,7 +61,7 @@ class MessageCache {
   void saveDmMessage(String channelId, Map<String, dynamic> message) {
     final rows = _dmRows([message]);
     if (rows.isEmpty) return;
-    _guard(() => store.saveMessage(channelId, rows.single), null);
+    _guard(() => store.saveMessage(dmKey(channelId), rows.single), null);
   }
 
   // ── Channels ────────────────────────────────────────────────────────────
@@ -64,7 +70,10 @@ class MessageCache {
   List<ChannelMessage> channelMessages(String channelId, {int? limit}) =>
       _guard(
         () => [
-          for (final json in store.messages(channelId, limit: limit))
+          for (final json in store.messages(
+            channelKey(channelId),
+            limit: limit,
+          ))
             ChannelMessage.fromJson(json),
         ],
         const [],
@@ -73,7 +82,7 @@ class MessageCache {
   /// Saves page 1 of the channel as the server returned it.
   void saveChannelNewest(String channelId, ChannelMessagePage page) => _guard(
     () => store.saveNewestPage(
-      channelId,
+      channelKey(channelId),
       channelKind,
       _channelRows(page.raw),
       hasOlder: page.hasMore,
@@ -88,7 +97,7 @@ class MessageCache {
     required int pageNumber,
   }) => _guard(
     () => store.saveOlderPage(
-      channelId,
+      channelKey(channelId),
       channelKind,
       _channelRows(page.raw),
       pageNumber: pageNumber,
@@ -99,17 +108,21 @@ class MessageCache {
 
   // ── Both ────────────────────────────────────────────────────────────────
 
-  /// Removes one message (DM message id or channel thread id).
-  void deleteMessage(String conversationId, String messageId) =>
-      _guard(() => store.deleteMessage(conversationId, messageId), null);
+  /// Removes one DM message.
+  void deleteDmMessage(String channelId, String messageId) =>
+      _guard(() => store.deleteMessage(dmKey(channelId), messageId), null);
 
-  /// Forgets a conversation's stored history.
-  void clearConversation(String conversationId) =>
-      _guard(() => store.clearConversation(conversationId), null);
+  /// Removes one channel message, by its thread id.
+  void deleteChannelMessage(String channelId, String threadId) =>
+      _guard(() => store.deleteMessage(channelKey(channelId), threadId), null);
 
-  /// What is stored for [conversationId], or null.
-  StoredConversation? conversation(String conversationId) =>
-      _guard(() => store.conversation(conversationId), null);
+  /// What is stored for the DM, or null.
+  StoredConversation? dmConversation(String channelId) =>
+      _guard(() => store.conversation(dmKey(channelId)), null);
+
+  /// What is stored for the channel, or null.
+  StoredConversation? channelConversation(String channelId) =>
+      _guard(() => store.conversation(channelKey(channelId)), null);
 
   /// The stores this process has open, by file, so [deleteForUser] can
   /// close one before deleting its file.

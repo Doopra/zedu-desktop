@@ -63,7 +63,10 @@ class GuiTestRunner {
     }
 
     final runner = GuiTestRunner._(file, steps, log);
-    AppLogger.sink = (line) => _write(log, '[APP] $line');
+    AppLogger.sink = (line) {
+      runner._appLines.add(line);
+      _write(log, '[APP] $line');
+    };
     WidgetsBinding.instance.addPostFrameCallback((_) => runner._run());
   }
 
@@ -81,6 +84,11 @@ class GuiTestRunner {
       final step = _steps[i];
       final type = step['type']?.toString() ?? '?';
       final label = 'step ${i + 1} $type ${_describe(step)}';
+      final when = step['when']?.toString();
+      if (when != null && !_holds(when)) {
+        _say('[GUITEST] SKIP $label: not $when');
+        continue;
+      }
       try {
         final detail = await _runStep(type, step);
         _say('[GUITEST] PASS $label${detail == null ? '' : ': $detail'}');
@@ -178,14 +186,42 @@ class GuiTestRunner {
 
   static String _describe(Map<String, Object?> step) => [
     for (final entry in step.entries)
-      if (entry.key != 'type') '${entry.key}=${entry.value}',
+      if (entry.key != 'type' && entry.key != 'when')
+        '${entry.key}=${entry.value}',
   ].join(' ');
 
   Duration _timeout(Map<String, Object?> step) =>
       Duration(milliseconds: (step['timeout_ms'] as int?) ?? 10000);
 
+  /// App log lines since the start or the last `clear_log` step, for
+  /// `expect_log`.
+  final List<String> _appLines = [];
+
+  /// Waits until an app log line since the last `clear_log` contains
+  /// `text_contains`, and returns it.
+  Future<String?> _expectLog(Map<String, Object?> step) async {
+    final text = step['text_contains']?.toString();
+    if (text == null || text.isEmpty) {
+      throw ArgumentError('expect_log needs text_contains');
+    }
+    final deadline = DateTime.now().add(_timeout(step));
+    while (true) {
+      final line = _appLines.where((l) => l.contains(text)).firstOrNull;
+      if (line != null) return line;
+      if (DateTime.now().isAfter(deadline)) {
+        throw StateError('no app log line contains "$text"');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
   Future<String?> _runStep(String type, Map<String, Object?> step) async {
     switch (type) {
+      case 'clear_log':
+        _appLines.clear();
+        return null;
+      case 'expect_log':
+        return _expectLog(step);
       case 'wait':
         await Future<void>.delayed(
           Duration(milliseconds: (step['duration_ms'] as int?) ?? 1000),
@@ -214,6 +250,19 @@ class GuiTestRunner {
       default:
         throw ArgumentError('unknown step type "$type"');
     }
+  }
+
+  /// Whether the `when` condition of a step holds: `logged_in` or
+  /// `logged_out`. Read from the screen the router shows.
+  static bool _holds(String condition) {
+    final onHome = AppRouter.router.state.matchedLocation.startsWith(
+      AppRouter.home,
+    );
+    return switch (condition) {
+      'logged_in' => onHome,
+      'logged_out' => !onHome,
+      _ => throw ArgumentError('unknown condition "$condition"'),
+    };
   }
 
   Future<String?> _waitFor(Map<String, Object?> step) async {
@@ -282,8 +331,9 @@ class GuiTestRunner {
   }
 
   /// The [index]th laid-out element whose key is `key`, whose text equals
-  /// `text`, or whose text contains `text_contains`. It may be scrolled out
-  /// of view: taps scroll it in first.
+  /// `text`, or whose text contains `text_contains`, searched under the
+  /// element keyed `under_key` when given. It may be scrolled out of view:
+  /// taps scroll it in first.
   Element? _find(Map<String, Object?> step) {
     final key = step['key']?.toString();
     final text = step['text']?.toString();
@@ -293,7 +343,7 @@ class GuiTestRunner {
       throw ArgumentError('give key, text or text_contains');
     }
     var seen = 0;
-    for (final element in _elements()) {
+    for (final element in _scope(step['under_key']?.toString())) {
       final widget = element.widget;
       final bool matches;
       if (key != null) {
@@ -312,22 +362,24 @@ class GuiTestRunner {
     return null;
   }
 
-  List<String> _texts({String? under}) {
-    Iterable<Element> scope = _elements();
-    if (under != null) {
-      final root = _find({'key': under});
-      if (root == null) throw StateError('no element with key $under');
-      final inside = <Element>[];
-      void visit(Element element) {
-        inside.add(element);
-        element.visitChildElements(visit);
-      }
-
-      visit(root);
-      scope = inside;
+  /// Every element, or those under the element keyed [under].
+  Iterable<Element> _scope(String? under) {
+    if (under == null) return _elements();
+    final root = _find({'key': under});
+    if (root == null) throw StateError('no element with key $under');
+    final inside = <Element>[];
+    void visit(Element element) {
+      inside.add(element);
+      element.visitChildElements(visit);
     }
+
+    visit(root);
+    return inside;
+  }
+
+  List<String> _texts({String? under}) {
     return [
-      for (final element in scope)
+      for (final element in _scope(under))
         if (element.widget is Text || element.widget is EditableText)
           if (_textOf(element.widget) case final text?)
             if (text.trim().isNotEmpty && _isOnScreen(element)) text,

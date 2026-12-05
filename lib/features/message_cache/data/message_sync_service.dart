@@ -56,7 +56,7 @@ class MessageSyncService {
     return MessageSyncResult(
       pages: fetchedPages,
       fetched: fetched,
-      stored: cache.conversation(channelId)?.messageCount ?? 0,
+      stored: cache.dmConversation(channelId)?.messageCount ?? 0,
       hasOlder: hasOlder,
     );
   }
@@ -91,7 +91,7 @@ class MessageSyncService {
     return MessageSyncResult(
       pages: fetchedPages,
       fetched: fetched,
-      stored: cache.conversation(channelId)?.messageCount ?? 0,
+      stored: cache.channelConversation(channelId)?.messageCount ?? 0,
       hasOlder: hasOlder,
     );
   }

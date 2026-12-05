@@ -141,9 +141,10 @@ class MessageStore {
   /// newest first.
   ///
   /// The page is the truth for the span it covers: a stored message sent
-  /// within that span that the page lacks was deleted, and is removed. An
-  /// empty page proves nothing (a failed or partial answer looks the same),
-  /// so it removes nothing.
+  /// within that span that the page lacks was deleted, and is removed. When
+  /// the server has nothing older ([hasOlder] false), the span is the whole
+  /// history. An empty page proves nothing (a failed or partial answer looks
+  /// the same), so it removes nothing.
   void saveNewestPage(
     String conversationId,
     String kind,
@@ -153,9 +154,12 @@ class MessageStore {
     _write(conversationId, () {
       _upsert(conversationId, page);
       if (page.isNotEmpty) {
-        final oldest = page
-            .map((m) => _time(m.createdAt))
-            .reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+        // With nothing older on the server, the page is the whole history.
+        final oldest = !hasOlder
+            ? ''
+            : page
+                  .map((m) => _time(m.createdAt))
+                  .reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
         final ids = page.map((m) => m.id).toList();
         _db.execute(
           'DELETE FROM messages WHERE conversation_id = ? AND created_at >= ? '

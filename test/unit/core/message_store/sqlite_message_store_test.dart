@@ -74,6 +74,20 @@ void main() {
     },
   );
 
+  test('a newest page with nothing older is the whole history', () {
+    store.saveNewestPage('c1', 'dm', [
+      _msg('c', 3),
+      _msg('b', 2),
+      _msg('a', 1),
+    ], hasOlder: false);
+    // 'a' was deleted; nothing is older than this page, so it goes too.
+    store.saveNewestPage('c1', 'dm', [
+      _msg('c', 3),
+      _msg('b', 2),
+    ], hasOlder: false);
+    expect(_ids(store.messages('c1')), ['c', 'b']);
+  });
+
   test('an empty newest page removes nothing', () {
     store.saveNewestPage('c1', 'dm', [_msg('a', 1)], hasOlder: false);
     store.saveNewestPage('c1', 'dm', const [], hasOlder: false);
