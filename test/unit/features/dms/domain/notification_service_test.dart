@@ -212,6 +212,9 @@ class _FakeDmListNotifier extends AsyncNotifier<List<DmConversation>>
   Future<void> loadMore() async {}
 
   @override
+  void replaceStarted(DmConversation started) {}
+
+  @override
   Future<void> refresh() async {
     state = AsyncData(_items);
   }

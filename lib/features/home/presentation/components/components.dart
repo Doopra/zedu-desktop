@@ -23,3 +23,4 @@ export 'top_bar_search_box.dart';
 export 'desktop_window_title_listener.dart';
 export 'sidebar_toggle_button.dart';
 export 'message_search_dialog.dart';
+export 'top_workspace_switcher.dart';

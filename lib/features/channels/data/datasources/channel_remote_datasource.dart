@@ -34,6 +34,9 @@ abstract class ChannelRemoteDataSource {
   /// How many messages one page of a channel's history holds.
   static const messagePageSize = 50;
 
+  /// Replies loaded per request, as the web app does.
+  static const threadReplyPageSize = 30;
+
   /// One page of a channel's messages, newest first. Page 1 is the newest.
   Future<ChannelMessagePage> fetchChannelMessages(
     String channelId, {
@@ -54,6 +57,37 @@ abstract class ChannelRemoteDataSource {
     required String threadId,
   });
 
+  /// One page of the replies in the thread under [threadId], newest first.
+  Future<ChannelMessagePage> fetchThreadReplies({
+    required String channelId,
+    required String threadId,
+    int page = 1,
+    int limit = threadReplyPageSize,
+  });
+
+  /// Posts a reply into the thread under [threadId].
+  Future<void> sendThreadReply({
+    required String channelId,
+    required String threadId,
+    required String content,
+    List<Map<String, dynamic>> media = const [],
+    List<dynamic>? mentions,
+  });
+
+  /// Replaces the text of the reply [messageId] in the thread [threadId].
+  Future<void> editThreadReply({
+    required String channelId,
+    required String threadId,
+    required String messageId,
+    required String content,
+  });
+
+  /// Deletes the reply [messageId] from its thread.
+  Future<void> deleteThreadReply({
+    required String channelId,
+    required String messageId,
+  });
+
   /// Usernames of the users who reacted with [reactionId] on [threadId].
   Future<List<String>> fetchReactionUsers({
     required String reactionId,
@@ -66,6 +100,7 @@ abstract class ChannelRemoteDataSource {
     required String channelId,
     required String threadId,
     required String emoji,
+    String? messageId,
   });
 
   /// Stars the channel for this user, or unstars it if it is already starred.
@@ -376,6 +411,90 @@ class ChannelRemoteDataSourceImpl implements ChannelRemoteDataSource {
   }
 
   @override
+  Future<ChannelMessagePage> fetchThreadReplies({
+    required String channelId,
+    required String threadId,
+    int page = 1,
+    int limit = ChannelRemoteDataSource.threadReplyPageSize,
+  }) async {
+    if (config.usesMockData) {
+      return const ChannelMessagePage(messages: [], hasMore: false);
+    }
+    final response = await apiBaseService.get<Map<String, dynamic>>(
+      path: '/threads/$threadId/channels/$channelId',
+      queryParameters: {'page': page, 'limit': limit},
+    );
+    final data = response.data['data'];
+    if (data == null) {
+      return const ChannelMessagePage(messages: [], hasMore: false);
+    }
+    final replies = (data as List)
+        .cast<Map<String, dynamic>>()
+        .map(ChannelMessage.replyFromJson)
+        .toList();
+    return ChannelMessagePage(
+      messages: replies,
+      hasMore: _hasMorePages(
+        response.data['pagination'],
+        page: page,
+        limit: limit,
+        received: replies.length,
+      ),
+    );
+  }
+
+  @override
+  Future<void> sendThreadReply({
+    required String channelId,
+    required String threadId,
+    required String content,
+    List<Map<String, dynamic>> media = const [],
+    List<dynamic>? mentions,
+  }) async {
+    if (config.usesMockData) throw _mockBuildFailure;
+    await apiBaseService.post<Map<String, dynamic>>(
+      path: '/channels/$channelId/messages',
+      data: {
+        // The server rejects an empty content, so a reply that is only a
+        // file carries an empty paragraph, like the web composer.
+        'content': content.isEmpty && media.isNotEmpty ? '<p></p>' : content,
+        'thread_id': threadId,
+        if (media.isNotEmpty) 'media': media,
+        'mentions': ?mentions,
+      },
+    );
+  }
+
+  @override
+  Future<void> editThreadReply({
+    required String channelId,
+    required String threadId,
+    required String messageId,
+    required String content,
+  }) async {
+    if (config.usesMockData) throw _mockBuildFailure;
+    await apiBaseService.put<Map<String, dynamic>>(
+      path: '/channels/$channelId/messages',
+      data: {
+        'content': content,
+        'thread_id': threadId,
+        'message_id': messageId,
+      },
+    );
+  }
+
+  @override
+  Future<void> deleteThreadReply({
+    required String channelId,
+    required String messageId,
+  }) async {
+    if (config.usesMockData) throw _mockBuildFailure;
+    await apiBaseService.delete<Map<String, dynamic>>(
+      path: '/channels/$channelId/messages/$messageId',
+    );
+  }
+
+  @override
   Future<ChannelMessagePage> fetchChannelMessages(
     String channelId, {
     int page = 1,
@@ -458,11 +577,18 @@ class ChannelRemoteDataSourceImpl implements ChannelRemoteDataSource {
     required String channelId,
     required String threadId,
     required String emoji,
+    String? messageId,
   }) async {
     if (config.usesMockData) throw _mockBuildFailure;
     final response = await apiBaseService.post<Map<String, dynamic>>(
       path: '/reactions/$channelId',
-      data: {'reaction': emoji, 'thread_id': threadId, 'type': 'thread'},
+      // A reply inside a thread is named by its own id, like the web app.
+      data: {
+        'reaction': emoji,
+        'thread_id': threadId,
+        'message_id': ?messageId,
+        'type': messageId != null ? 'reply' : 'thread',
+      },
     );
     final data = response.data['data'];
     // Toggle semantics: the user is removed when data comes back null/empty.

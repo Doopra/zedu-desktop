@@ -156,8 +156,6 @@ class _HomeAppBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
-    final userName =
-        ref.watch(authNotifierProvider).user?.fullname ?? 'Zedu User';
 
     return Container(
       height: 44,
@@ -177,7 +175,7 @@ class _HomeAppBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 12),
-          TopUserMenu(userName: userName),
+          const TopWorkspaceSwitcher(),
           const Spacer(),
           Flexible(
             child: Semantics(
@@ -323,6 +321,16 @@ class _ChatAreaSwitcher extends ConsumerWidget {
     if (state == HomeSidebarType.threads) {
       return const ThreadsInboxBody();
     }
+    // A DM picked in the Home sidebar opens here, beside the same sidebar,
+    // as in Slack.
+    if (state == HomeSidebarType.home &&
+        activeChat.type == ActiveChatType.directMessage &&
+        selectedDm != null) {
+      return DmChatArea(
+        key: ValueKey('home-dm-${selectedDm.conversationKey}'),
+        conversation: selectedDm,
+      );
+    }
     if (state == HomeSidebarType.later) {
       return LaterBody(
         key: ValueKey((
@@ -355,6 +363,7 @@ class _WorkspaceNavigationSidebarState
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final sidebarType = ref.watch(homeSidebarProvider);
 
     // A Material in the sidebar's colour, so the rows' selected and hover
     // ink paints on it instead of behind it.
@@ -370,6 +379,21 @@ class _WorkspaceNavigationSidebarState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // Slack's Threads row: the threads view opens on the right
+                  // and the sidebar stays as it is.
+                  SidebarLinkRow(
+                    key: const Key('sidebar_threads_row'),
+                    label: 'Threads',
+                    icon: Icons.forum_outlined,
+                    topGap: AppSpacing.s8,
+                    selected: sidebarType == HomeSidebarType.threads,
+                    unread: ref.watch(
+                      threadsInboxProvider.select((s) => s.unseenCount),
+                    ),
+                    onTap: () => ref
+                        .read(homeSidebarProvider.notifier)
+                        .setType(HomeSidebarType.threads),
+                  ),
                   // Tapping the heading collapses or expands the section.
                   SidebarSectionHeader(
                     label: 'Channels',
@@ -381,14 +405,21 @@ class _WorkspaceNavigationSidebarState
                   ),
                   if (_channelsExpanded) ...[
                     SidebarChannelList(onNavigate: widget.onNavigate),
-                    const _AddChannelButton(),
+                    // As on Zedu's web app, the section ends with the full
+                    // list; creating a channel is in the "…" menu.
+                    SidebarViewAllButton(
+                      key: const Key('sidebar_view_all_channels'),
+                      label: 'View all channels',
+                      onTap: () {
+                        widget.onNavigate?.call();
+                        ref
+                            .read(activeChatProvider.notifier)
+                            .selectChannelDirectory();
+                      },
+                    ),
                   ],
                   const SidebarDmSection(),
-                  const SidebarSectionHeader(
-                    label: 'People',
-                    icon: Icon(Icons.people_outline),
-                    expanded: false,
-                  ),
+                  const SizedBox(height: AppSpacing.s16),
                 ],
               ),
             ),
@@ -444,59 +475,6 @@ class _ChannelsMenu extends ConsumerWidget {
           child: Text('Browse channels'),
         ),
       ],
-    );
-  }
-}
-
-class _AddChannelButton extends StatelessWidget {
-  const _AddChannelButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-
-    final borderRadius = BorderRadius.circular(AppRadii.r6);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
-      child: InkWell(
-        borderRadius: borderRadius,
-        hoverColor: colors.onPrimary.withValues(alpha: 0.1),
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (_) => const CreateChannelModal(),
-        ),
-        child: SizedBox(
-          height: AppSizes.sidebarRow,
-          child: Padding(
-            padding: const EdgeInsets.only(left: AppSizes.sidebarRowLead),
-            child: Row(
-              children: [
-                SizedBox.square(
-                  dimension: AppSizes.sidebarIconBox,
-                  child: Center(
-                    child: Container(
-                      width: AppSizes.avatar16,
-                      height: AppSizes.avatar16,
-                      decoration: BoxDecoration(
-                        color: colors.onPrimary.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(AppRadii.r4),
-                      ),
-                      child: Icon(Icons.add, color: colors.onPrimary, size: 14),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSizes.sidebarIconGap),
-                Text(
-                  'Add channel',
-                  style: AppTextStyles.body.copyWith(
-                    color: colors.onPrimary.withValues(alpha: 0.7),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -590,6 +568,35 @@ class HomeChatArea extends ConsumerWidget {
           ),
       ],
     );
+    // The thread opened from this channel's messages, beside them as in
+    // Slack. A thread from another channel stays closed here.
+    final openThread = ref.watch(openThreadProvider);
+    final thread = channelId.isNotEmpty && openThread?.channelId == channelId
+        ? openThread
+        : null;
+    void closeThread() => ref.read(openThreadProvider.notifier).close();
+
+    if (thread != null) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final panel = ThreadPanel(
+            key: ValueKey('thread-${thread.threadId}'),
+            thread: thread,
+            participants: members,
+            onClose: closeThread,
+            fill: constraints.maxWidth < AppSizes.threadSideBySide,
+          );
+          if (constraints.maxWidth < AppSizes.threadSideBySide) return panel;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: chatColumn),
+              panel,
+            ],
+          );
+        },
+      );
+    }
     if (!searchOpen) return chatColumn;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,

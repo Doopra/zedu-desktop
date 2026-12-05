@@ -79,7 +79,8 @@ class _ProfileAvatar extends StatelessWidget {
   final User? user;
   final AppPalette colors;
 
-  static const double _size = 48;
+  /// Slack's measurements: a 36 px avatar at the foot of the rail.
+  static const double _size = AppSizes.hit36;
 
   String get _avatarUrl {
     final avatarUrl = user?.avatarUrl.trim() ?? '';
@@ -101,7 +102,7 @@ class _ProfileAvatar extends StatelessWidget {
       style: const TextStyle(
         color: Colors.white,
         fontWeight: FontWeight.w600,
-        fontSize: 18,
+        fontSize: 14,
       ),
     );
 

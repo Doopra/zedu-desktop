@@ -122,6 +122,7 @@ Out of scope for this guide. The window chrome stays as it is today:
 
 - **Native title bar.** Zedu keeps the operating system's own title bar and window controls. Don't replace it with a custom, frameless one.
 - **App top bar.** It stays as implemented: 44 px tall, background `sidebar`, with the Zedu logo, the workspace switcher dropdown and the search box (28 px tall, radius 6, 18 px icon, 13 px text).
+- **Workspace switcher (top bar).** A raised pill, `hit.28` tall, radius 6: `onPrimary` fill at 12% (20% on hover or while open), a 1 px `onPrimary` 12% border and a 1 px drop shadow. Inside, 4 px padding, a 20 px workspace tile (radius 4, initial on `accent`), 8 px gap, the current workspace's name in `secondary.strong` `onPrimary` (cut short past 200 px), 4 px gap, then a 16 px down chevron at 80%. Clicking it opens the workspace menu (6.8): the current workspace as the header block, "Switch workspace" in `meta`, one 44 px row per workspace with a check on the current one, then "Add a new organization".
 - **Workspace switching.** It stays in that top bar dropdown. Don't add a separate column of workspace icons. The references have one (the far-left strip of workspace tiles), but we don't copy it.
 
 The rest of this guide starts below the app top bar.
@@ -130,14 +131,16 @@ The rest of this guide starts below the app top bar.
 
 This is the navigation rail (Home, DMs, People and so on). It is the only rail: there is no second column of workspace icons.
 
-- Width **70**, background `sidebar`.
+Measured from Slack's Windows app at 100% scale.
+
+- Width **70** (69 plus a 1 px right border), background `sidebar`.
 - Item:
-  - **36×36** tile, radius 8, with a `icon.20` glyph centred in it.
+  - **36×36** tile, radius 6, with a `icon.20` glyph centred in it.
   - Label in `rail` (11/700), 4 px below the tile, centred.
-  - Item pitch is **68 px** (top of one tile to the next).
+  - Item pitch is **68 px** (top of one tile to the next). The first tile sits 13 px below the rail's top.
 - Selected item: tile filled with `onPrimary` at 20% (or `primary` on light surfaces), and the label at 100% opacity. Unselected labels are 80%.
-- Badge: `badge` style, 18 tall, min width 18, horizontal padding 6, fill `error`. It overlaps the tile's top-right corner by 6 px.
-- Bottom group (inbox, notifications, settings, profile): the same item size, separated from the top group by flexible space.
+- Badge: `badge` style at 10 px, 18 tall, min width 18, horizontal padding 5, fill `accent`, with a 2 px `sidebar` ring. It overhangs the tile's top-right corner by 6 px. DMs shows how many conversations have something unread.
+- Bottom group (notifications, settings; there is no inbox): **36 px circles** filled with `onPrimary` at 10% (20% when open), on a **52 px** pitch, separated from the top group by flexible space. The profile avatar below them is 36 px, radius 8, 20 px above the rail's bottom.
 
 ### 6.3 Sidebar
 
@@ -149,17 +152,21 @@ Slack is the reference here. The values below were measured from Slack's Windows
   - Name in `title.view` (18/900), with a 16 px chevron 4 px after it.
   - The compose button draws an 18 px glyph (`edit_note` at size 22), 13 px from the sidebar's right edge.
 - Every row has a **28 px height**, an 8 px inset from the sidebar edges, and radius 6. Rows follow each other with no gap, so they repeat every 28 px.
-  - Section header row ("Channels", "Direct messages", "People"):
+  - Order, top to bottom: the Threads row, Channels, Direct messages. There is no People section; people are on the rail.
+  - Link row (Threads): laid out like a section header (16 px icon box, label at 40 px) in `body` at 70%, bold and 100% with a count badge when there is something unseen, filled with `primary` when its view is open.
+  - "View all" button, as on Zedu's web app: 30 tall, 8 px inset from the sidebar edges and 4 px below the last row, radius 8, a 1 px border in `onPrimary` at 15%, no icon. The label in `body` at 90% starts 8 px inside the border, and a 16 px `>` sits 4 px from its right edge. Hover fills it with `onPrimary` at 10%.
+  - Section header row ("Channels", "Direct messages"):
     - 10 px above the row (Slack's 27 px from the last row's text to the label).
     - Layout: 8 px left padding, a 16 px icon box, 8 px gap, then the label in `body` (15/400) at 70%. The label starts 40 px from the sidebar edge.
-    - Open sections show their own icon: Channels a 14 px rounded square holding a `#`, Direct messages a chat bubble, People a people outline. A collapsed section shows a right caret instead, and hovering a section that can collapse shows a down caret.
+    - Open sections show their own icon: Channels a 14 px rounded square holding a `#`, Direct messages a chat bubble. A collapsed section shows a right caret instead, and hovering a section that can collapse shows a down caret.
     - Trailing actions ("…", "new message") sit in `hit.28` boxes, so the row stays 28 px.
   - Channel row:
     - Layout: 23 px left padding (`sidebarRowLead`), an 18 px icon box (`sidebarIconBox`) holding an 18 px `#` or lock glyph, 7 px gap (`sidebarIconGap`), then the name in `body`.
     - The glyph ink is 14 px wide, starting 33 px from the sidebar edge, and the name starts at **56 px**, 9 px after the ink.
     - The trailing badge has 6 px right padding.
   - DM row: the same as a channel row, with an `avatar.16` (radius 4) centred in the icon box. Zedu's existing presence dot is 6 px and overlaps the avatar's bottom-right.
-  - "Add channel" row: the same as a channel row, with a 16 px tile (radius 4, `onPrimary` at 20%) holding a 14 px `+`.
+  - Each section ends with a "View all" button: "View all channels" opens the channel directory and "View all DMs" the DMs tab. Creating a channel is in the Channels "…" menu.
+- Opening things: picking a channel, a DM or Threads opens it on the right and leaves this sidebar as it is, as in Slack. Only the rail switches the sidebar.
 - States:
   - Read: `onPrimary` 70%, regular.
   - Unread: `onPrimary` 100%, bold.
@@ -200,9 +207,23 @@ Slack is the reference here, as in 6.3.
   - Reacted by me: fill `primaryBg`, 1 px `primary` border, count in `primary`.
   - The existing add-reaction button uses the same pill size, icon only.
 - **Date divider**:
-  - A 1 px full-width `divider` line with a centred pill: height **28**, radius 14, horizontal padding 16, `secondary.strong` (13/700), white fill and a 1 px `divider` border.
-  - Spacing: 8 px above and below the line.
+  - Every day in a channel or DM starts with one: a 1 px `divider` line across the full width of the message area (past the list's side padding), with a centred pill: height **30**, fully rounded, horizontal padding 16, `secondary.strong` (13/700) in `textPrimary`, `background` fill and a 1 px `divider` border.
+  - Label: `Today`, `Yesterday`, then the weekday and full date (`Wednesday, October 28`), with the year only outside the current year.
+  - Spacing: 8 px above the pill and 4 px below it, which puts the next sender's name about 45 px below the pill's top, as in Slack.
+  - Pinned day: while the reader is inside a day whose divider has scrolled off the top, the same pill floats 8 px below the top of the message list, centred, with elevation 1. It hides while the day's own divider is in view and while the jump-to-unread bar is showing.
 - **System notice** ("joined the channel"): `secondary` (13) in `textSecondary`, aligned with the content column (64 px).
+- **Replies row** (a channel message with a thread):
+  - 4 px under the body: the latest repliers' `avatar.24` (at most 4, 4 px apart), 8 px, then `N replies` in `secondary.strong` (13/700) and `mention` (Slack's link blue). Row height 28.
+  - Hover underlines the count and adds `Last reply 3 hours ago` in `secondary`, `textSecondary`, 8 px after it. The whole row opens the thread.
+  - The hover toolbar gains "Reply in thread" (a speech bubble) before save.
+  - While its thread is open, the message row is tinted `mentionHighlightBg` at 40% (Slack's pale yellow).
+- **Thread panel**:
+  - Sits to the right of the channel, **300** wide, `background` fill. A soft shadow (`textPrimary` at 8%, 16 px blur, 2 px left) sets it apart instead of a border line.
+  - When the chat area is narrower than 700, the thread takes the whole chat area instead, as Slack does in a narrow window.
+  - Header: height 48 like the conversation header, no bottom border. `Thread` in `title.view` at 16 px from the left; the close button (`hit.28`, `icon.20`) 12 px from the right.
+  - Messages: 16 px side padding, 12 px above the parent. The parent and replies use the channel message row, with the day in each time (`Today at 5:59 PM`, `Sep 28 at 5:59 PM`) and the same grouping rules.
+  - Between the parent and the replies: `N replies` in `secondary` and `textSecondary`, then 8 px and a 1 px `divider` rule to the right edge, 2 px above and below.
+  - Composer: the 6.6 composer, placeholder `Reply…`.
 
 ### 6.6 Composer
 
@@ -363,7 +384,7 @@ These values were measured from main `bcc8f203` on Windows at 100% scaling and z
 | Message avatar | 32 px circle | 36 px rounded square, radius 8 | Resize and reshape |
 | Sender name | About 14 px bold | 15 px bold | Size |
 | Distance between one-line messages | **About 100 px** (avatar top to avatar top) | About 60 px (8 + 22 + 22 + 8) | Remove the extra padding and gaps |
-| Date divider | Plain 12 px "Today" on a line | 28 px pill, 13 px bold | Restyle |
+| Date divider | Plain 12 px "Today" on a line | 30 px pill, 13 px bold, pinned while scrolling | Restyle |
 | Reaction pill | 22 px | 24 px | Resize |
 | Composer | 1.5 px `primary` border all the time, 16 px margin, rows not on the size scale | 1 px border (`primary` only on focus), 20 px margin, rows 36 / field / 40 | Restyle every composer to the same sizes |
 | DM list row | 63 px, 14 px name, 12 px preview, circle avatar | 74 px, 15 px name, 15 px preview, rounded-square avatar | Larger text |

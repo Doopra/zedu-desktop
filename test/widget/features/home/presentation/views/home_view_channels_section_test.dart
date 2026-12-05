@@ -143,14 +143,14 @@ void main() {
     await pumpHome(tester);
     final sidebar = find.byType(SidebarChannelList);
     expect(sidebar, findsOneWidget);
-    expect(find.text('Add channel'), findsOneWidget);
+    expect(find.text('View all channels'), findsOneWidget);
     // An open section shows its own icon, as in Slack.
     expect(find.byKey(const Key('sidebar_section_icon')), findsWidgets);
 
     await tester.tap(find.text('Channels'));
     await tester.pumpAndSettle();
     expect(sidebar, findsNothing);
-    expect(find.text('Add channel'), findsNothing);
+    expect(find.text('View all channels'), findsNothing);
     expect(
       find.descendant(
         of: find.ancestor(
@@ -167,7 +167,7 @@ void main() {
     await tester.tap(find.text('Channels'));
     await tester.pumpAndSettle();
     expect(sidebar, findsOneWidget);
-    expect(find.text('Add channel'), findsOneWidget);
+    expect(find.text('View all channels'), findsOneWidget);
     expect(
       find.descendant(
         of: find.ancestor(
@@ -219,7 +219,69 @@ void main() {
       expect(container.read(activeChatProvider).channelId, 'c2');
       expect(find.byType(DmChatArea), findsNothing);
       expect(find.byType(HomeChatArea), findsOneWidget);
-      expect(find.text('Add channel'), findsOneWidget);
+      expect(find.text('View all channels'), findsOneWidget);
     });
   }
+
+  testWidgets(
+    'the sidebar runs Threads, Channels, Direct messages, no People',
+    (tester) async {
+      await pumpHome(tester);
+      final sidebar = find.byType(WorkspaceNavigationSidebar);
+      double top(String text) => tester
+          .getTopLeft(find.descendant(of: sidebar, matching: find.text(text)))
+          .dy;
+
+      expect(top('Threads'), lessThan(top('Channels')));
+      expect(top('Channels'), lessThan(top('View all channels')));
+      expect(top('View all channels'), lessThan(top('Direct messages')));
+      expect(
+        find.descendant(of: sidebar, matching: find.text('People')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: sidebar, matching: find.text('View all DMs')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('a DM picked in the sidebar opens on the right, sidebar kept', (
+    tester,
+  ) async {
+    final container = await pumpHome(tester);
+    final sidebar = find.byType(WorkspaceNavigationSidebar);
+    final dm = find.descendant(
+      of: sidebar,
+      matching: find.text('Conversation 00'),
+    );
+
+    await tester.tap(dm);
+    await tester.pumpAndSettle();
+
+    expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+    expect(sidebar, findsOneWidget);
+    expect(find.byType(DmChatArea), findsOneWidget);
+
+    // Picking a channel goes back to it, in the same sidebar.
+    await tester.tap(
+      find.descendant(of: sidebar, matching: find.text('random')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(DmChatArea), findsNothing);
+    expect(find.byType(HomeChatArea), findsOneWidget);
+  });
+
+  testWidgets('the Threads row opens Threads beside the same sidebar', (
+    tester,
+  ) async {
+    final container = await pumpHome(tester);
+
+    await tester.tap(find.byKey(const Key('sidebar_threads_row')));
+    await tester.pumpAndSettle();
+
+    expect(container.read(homeSidebarProvider), HomeSidebarType.threads);
+    expect(find.byType(WorkspaceNavigationSidebar), findsOneWidget);
+    expect(find.byType(ThreadsInboxBody), findsOneWidget);
+  });
 }

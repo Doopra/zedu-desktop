@@ -3,8 +3,8 @@ import 'package:zedu/features/features.dart';
 
 /// The Direct messages section of the Home sidebar: a heading with a compose
 /// button, then the user's own space as "[Name] (you)", then their other
-/// conversations in the same order as the DMs tab. Selecting one opens it in
-/// the DMs tab.
+/// conversations in the same order as the DMs tab, and "View all DMs".
+/// Selecting one opens it on the right, beside the same sidebar.
 class SidebarDmSection extends ConsumerWidget {
   const SidebarDmSection({super.key});
 
@@ -41,6 +41,13 @@ class SidebarDmSection extends ConsumerWidget {
           ),
         ),
         const SidebarDmList(),
+        SidebarViewAllButton(
+          key: const Key('sidebar_view_all_dms'),
+          label: 'View all DMs',
+          onTap: () => ref
+              .read(homeSidebarProvider.notifier)
+              .setType(HomeSidebarType.dms),
+        ),
       ],
     );
   }
@@ -80,8 +87,8 @@ class SidebarDmList extends ConsumerWidget {
     final actions = ref.watch(dmConversationActionsProvider);
     final userId = ref.watch(authNotifierProvider.select((s) => s.user?.id));
     final selected = ref.watch(selectedDmProvider);
-    final channelOpen = ref.watch(
-      activeChatProvider.select((c) => c.type == ActiveChatType.channel),
+    final dmOpen = ref.watch(
+      activeChatProvider.select((c) => c.type == ActiveChatType.directMessage),
     );
 
     Widget message(String text) => Padding(
@@ -112,6 +119,7 @@ class SidebarDmList extends ConsumerWidget {
     if (ordered.isEmpty) return message('No direct messages yet');
 
     return ConstrainedBox(
+      key: const Key('sidebar_dm_list'),
       constraints: const BoxConstraints(maxHeight: 200),
       // Transparent Material so each row's hover and selected ink paints
       // above the sidebar colour.
@@ -121,19 +129,25 @@ class SidebarDmList extends ConsumerWidget {
           shrinkWrap: true,
           padding: EdgeInsets.zero,
           children: [
-            for (final conversation in ordered)
+            for (final (index, conversation) in ordered.indexed)
               _SidebarDmItem(
+                key: Key('sidebar_dm_row_$index'),
                 conversation: conversation,
                 isOwnSpace: conversation.isOwnSpaceFor(userId),
-                // While a channel is open, no DM row is the open one.
+                // Only while a DM is open is a DM row the open one.
                 selected:
-                    !channelOpen &&
+                    dmOpen &&
                     selected?.conversationKey == conversation.conversationKey,
+                // Opens the conversation on the right; the sidebar stays on
+                // Home, as in Slack.
                 onTap: () {
                   ref.read(selectedDmProvider.notifier).select(conversation);
                   ref
+                      .read(activeChatProvider.notifier)
+                      .selectDirectMessage(conversation.channelId);
+                  ref
                       .read(homeSidebarProvider.notifier)
-                      .setType(HomeSidebarType.dms);
+                      .setType(HomeSidebarType.home);
                 },
                 onSecondaryTap: (position) =>
                     showDmRowMenu(context, ref, conversation, position),
@@ -155,6 +169,7 @@ class _SidebarDmItem extends StatelessWidget {
   final ValueChanged<Offset> onSecondaryTap;
 
   const _SidebarDmItem({
+    super.key,
     required this.conversation,
     required this.isOwnSpace,
     required this.selected,

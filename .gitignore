@@ -81,3 +81,7 @@ branch_structure.json
 
 # Golden test failure output (flutter test writes these next to the goldens)
 **/failures/*.png
+
+# GUI test runs (read_me_before_coding.md)
+test/guitest/**/*.log
+test/guitest/**/output/

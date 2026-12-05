@@ -229,7 +229,7 @@ class DmRepository {
     // Files are uploaded first (same as the web app); the message then
     // carries the file details the server returns, not a local file path.
     final uploaded = media != null && media.isNotEmpty
-        ? await _uploadFiles(media)
+        ? await uploadFiles(media)
         : const <Map<String, dynamic>>[];
 
     // The server requires a thread_id; like the web app, a new message
@@ -273,7 +273,9 @@ class DmRepository {
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  Future<List<Map<String, dynamic>>> _uploadFiles(List<XFile> files) async {
+  /// Uploads [files] and returns the file details the server gives back,
+  /// which a message's `media` carries.
+  Future<List<Map<String, dynamic>>> uploadFiles(List<XFile> files) async {
     final formData = FormData();
     for (final file in files) {
       final mime = file.mimeType;

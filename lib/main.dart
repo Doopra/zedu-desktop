@@ -1,10 +1,14 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show exit;
 
 import 'package:zedu/core/core.dart';
 import 'package:zedu/app/app.dart';
+import 'package:zedu/core/guitest/guitest_runner.dart';
 import 'package:zedu/core/window/window_startup.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> args) async {
+  // A GUI test run (debug and profile builds only, see read_me_before_coding.md).
+  final guiTestScript = GuiTestRunner.scriptPathFrom(args);
   StartupLog.begin();
   WidgetsFlutterBinding.ensureInitialized();
   installGlobalErrorHandlers();
@@ -24,10 +28,13 @@ Future<void> main() async {
       }
     },
   );
-  final isPrimary = await StartupLog.run(
-    'Single-instance check',
-    singleInstance.ensurePrimary,
-  );
+  // A test run may start beside a running Zedu.
+  final isPrimary =
+      guiTestScript != null ||
+      await StartupLog.run(
+        'Single-instance check',
+        singleInstance.ensurePrimary,
+      );
   if (!isPrimary) {
     StartupLog.step('Another Zedu window is already running; exiting');
     exit(0);
@@ -60,6 +67,7 @@ Future<void> main() async {
 
   StartupLog.step('runApp');
   runApp(const ProviderScope(child: App()));
+  if (guiTestScript != null) unawaited(GuiTestRunner.start(guiTestScript));
   WidgetsBinding.instance.addPostFrameCallback((_) {
     StartupLog.step('First frame drawn on ${currentRouteForLogs()}');
     StartupLog.finishAfter(const Duration(seconds: 20));

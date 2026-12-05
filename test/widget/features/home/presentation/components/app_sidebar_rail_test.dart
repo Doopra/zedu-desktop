@@ -125,6 +125,9 @@ void main() {
       ),
       findsOneWidget,
     );
+    // The rail has no Inbox button.
+    expect(find.byIcon(Icons.inbox_outlined), findsNothing);
+    expect(find.byTooltip('Inbox'), findsNothing);
   });
 
   testWidgets('notification bell shows an indicator for unread DMs', (
@@ -154,5 +157,75 @@ void main() {
       find.byKey(const Key('notification-unread-indicator')),
       findsOneWidget,
     );
+  });
+
+  Future<void> pumpRail(WidgetTester tester, DmListNotifier Function() dms) =>
+      tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+            dmListProvider.overrideWith(dms),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: const Scaffold(
+              body: SizedBox(
+                width: AppSidebarRail.width,
+                height: 900,
+                child: AppSidebarRail(activeType: HomeSidebarType.home),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  testWidgets('DMs shows a Slack count badge for unread conversations', (
+    tester,
+  ) async {
+    await pumpRail(tester, _DmListWithUnread.new);
+    await tester.pump();
+
+    final badge = find.byKey(const Key('rail_badge_DMs'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('1')),
+      findsOneWidget,
+    );
+    expect(tester.getSize(badge).height, AppSizes.badge);
+  });
+
+  testWidgets('no DMs badge when everything is read', (tester) async {
+    await pumpRail(tester, _EmptyDmList.new);
+    await tester.pump();
+
+    expect(find.byKey(const Key('rail_badge_DMs')), findsNothing);
+  });
+
+  testWidgets("the foot of the rail matches Slack's 36 px circles and avatar", (
+    tester,
+  ) async {
+    await pumpRail(tester, _EmptyDmList.new);
+    await tester.pump();
+
+    final avatar = find.byKey(const ValueKey('user_menu_avatar_initials'));
+    final avatarBox = find
+        .ancestor(of: avatar, matching: find.byType(Container))
+        .first;
+    expect(tester.getSize(avatarBox), const Size.square(AppSizes.hit36));
+    final settings = find
+        .ancestor(
+          of: find.byIcon(Icons.settings_outlined),
+          matching: find.byType(Container),
+        )
+        .first;
+    final bell = find
+        .ancestor(
+          of: find.byIcon(Icons.notifications_none_outlined),
+          matching: find.byType(Container),
+        )
+        .first;
+    expect(tester.getSize(settings), const Size.square(AppSizes.hit36));
+    // 36 px circles on a 52 px pitch.
+    expect(tester.getTopLeft(settings).dy - tester.getTopLeft(bell).dy, 52);
   });
 }
