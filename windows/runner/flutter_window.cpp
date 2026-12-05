@@ -7,7 +7,14 @@
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
-FlutterWindow::~FlutterWindow() {}
+FlutterWindow::~FlutterWindow() {
+  // Tear the controller down here, through reset(), which clears
+  // flutter_controller_ before deleting it. Left to the member destructor, the
+  // pointer stays set while the engine frees the view, and the focus messages
+  // that closing the view sends to this window reach MessageHandler, which
+  // hands them to the half-destroyed controller and crashes on quit.
+  flutter_controller_.reset();
+}
 
 bool FlutterWindow::OnCreate() {
   if (!Win32Window::OnCreate()) {
@@ -63,7 +70,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
   switch (message) {
     case WM_FONTCHANGE:
-      flutter_controller_->engine()->ReloadSystemFonts();
+      if (flutter_controller_) {
+        flutter_controller_->engine()->ReloadSystemFonts();
+      }
       break;
   }
 
