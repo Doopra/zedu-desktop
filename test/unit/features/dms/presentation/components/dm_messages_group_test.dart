@@ -41,12 +41,13 @@ void main() {
     });
 
     test("groups the user's own messages, sent or still sending", () {
+      // A message still sending carries 'me' instead of the server's id.
+      final sending = message(userId: 'me', at: '2026-12-05T10:01:00Z');
+      bool mine(Map<String, dynamic> m) =>
+          m['user_id'] == 'me-1' || m['user_id'] == 'me';
+
       expect(
-        dmMessagesGroup(message(userId: 'me-1'), {
-          'user_id': 'me',
-          'content': 'hi',
-          'created_at': '2026-12-05T10:01:00Z',
-        }, isMine: (m) => m['user_id'] == 'me-1' || m['user_id'] == 'me'),
+        dmMessagesGroup(message(userId: 'me-1'), sending, isMine: mine),
         isTrue,
       );
     });
