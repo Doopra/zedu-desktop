@@ -6,13 +6,14 @@ Instructions for AI coding agents working in `zedu-desktop` (Flutter, targeting 
 
 ## Hard rules
 
-- Work only on a ticket branch in the team's org fork (not a personal fork). Never push to `dev`, `central-staging` or `main`, and never target `zeduchat` directly. PRs go into `zedu-hng/zedu-desktop:dev`.
+- Work in `zeduchat/zedu-desktop`. Feature and fix PRs target `staging`. A manager agent promotes the green `staging` branch to `main` every six hours. Contributors and agents do not push directly to `main`.
 - Keep the change to what the ticket asks. No drive-by refactors, renames or dependency bumps.
 - Don't edit protected files (`.github/`, `AGENTS.md`, `CONTRIBUTING.md`, tooling config; full list in `CONTRIBUTING.md` Protected files). The **Protected files** check fails the PR unless a reviewer approved the change first.
 - One author per PR: commit only as the contributor, never mix in other people's commits.
 - Never commit `.env`. It's gitignored but listed as a pubspec asset, so the build needs it to exist locally (`cp .env.example .env`). Only put safe, non-secret values in `.env.example`.
 - Never hardcode secrets. Read config through `AppConfig.fromEnvironment()` (`lib/core/config/app_config.dart`): `--dart-define`, then `.env`, then the built-in default.
 - Don't hand-edit generated files: `linux/flutter/generated_plugin_registrant.*`, `linux/flutter/generated_plugins.cmake`, and the same files under `windows/flutter/`. Flutter regenerates them.
+- Test every change in three layers, in this order, before calling it done: **unit and widget tests** (`flutter test`), then **CLI end-to-end** (`zedu.exe --cli`, the scripts in `test/e2e/`), then **GUI end-to-end** (`zedu.exe --guitest`, the scripts in `test/guitest/`). Don't start a layer while the one before it fails. See **Tests** below.
 
 ## Commands
 
@@ -53,7 +54,7 @@ New features follow the same `data/` → `domain/` → `presentation/` split.
 - **Errors:** repositories return the sealed `Result` (`Success` / `Failure`) from `core/utils/result.dart`. Handle both cases; don't throw across layers.
 - **Networking:** go through `ApiBaseService` (`core/api_utils/api_client.dart`) from a feature's `*_remote_datasource.dart`. The auth interceptor attaches the token and reports 401s.
 - **Routing:** go_router. Add routes and path constants in `lib/core/navigator/app_router.dart`.
-- **Theming:** use `AppPalette` tokens, `app_typography.dart` styles and the context extensions in `core/utils/extensions.dart`. Don't hardcode colours or text styles. Only a light theme exists.
+- **Theming and layout:** follow `docs/STYLE_GUIDE.md` for every UI change. It fixes the exact font sizes, weights, spacing, radii, row heights and component specs. Use `AppPalette` tokens, `app_typography.dart` styles and the context extensions in `core/utils/extensions.dart`. Don't hardcode colours, text styles or off-grid sizes. If a value you need isn't in the guide, add it there in the same PR.
 - **Naming:** snake_case files with role suffixes (`_view.dart`, `_notifier.dart`, `_provider.dart`, `_state.dart`, `_repository_impl.dart`, `_remote_datasource.dart`, `_model.dart`, `_service.dart`); PascalCase classes.
 - **Mock data:** `USE_MOCK_DATA` and `lib/core/mock/` exist, and the chat websocket service is currently a mock stream. Check before assuming a feature talks to a real backend.
 
@@ -61,10 +62,18 @@ New features follow the same `data/` → `domain/` → `presentation/` split.
 
 `flutter_test` + `mocktail`. Tests mirror `lib/features` under `test/unit/features/...` and `test/widget/features/...`. Import `test/helpers/helpers.dart`, and wrap widgets with `buildTestMaterialApp` from `test/helpers/test_material_app.dart`. Follow the test-scope rules in `CONTRIBUTING.md`: tests for what the ticket changed, not retroactive coverage.
 
+Every change goes through three test layers, in this order. `read_me_before_coding.md` explains how to run each one.
+
+1. **Unit and widget tests:** `flutter test`. No network.
+2. **CLI end-to-end:** build the debug app, then run `test/e2e/run_all.ps1`. Each script drives `zedu.exe --cli`, which uses the app's own providers and repositories against the staging backend with no window. A change to an API call, a repository or stored data needs a CLI command and a check in the matching `test/e2e/` script, added in the same PR.
+3. **GUI end-to-end:** `zedu.exe --guitest <script.yaml>` for the screens the change touches. A UI change needs a script in `test/guitest/<feature>/`, or a step added to an existing one. Look at every screenshot it saves.
+
+Don't move on to a layer while the one before it fails. In the PR's test evidence, say which suites and scripts you ran and what they reported.
+
 ## Native projects
 
 `macos/Podfile.lock` and the `Runner.xcodeproj/project.pbxproj` files are committed. Commit changes to them only when the ticket changes native dependencies or project settings. Local Flutter versions newer than CI's 3.41.5 can rewrite `macos/Podfile`, `project.pbxproj` and `pubspec.lock` on `flutter build` or `pub get`; revert those changes unless the ticket needs them.
 
 ## PRs
 
-The PR title follows Conventional Commits (see `CONTRIBUTING.md`) and becomes the squashed commit on `dev`. Fill in every section of the PR template.
+The PR title follows Conventional Commits (see `CONTRIBUTING.md`). Fill in every section of the PR template. The manager agent handles the scheduled `staging` → `main` promotion.

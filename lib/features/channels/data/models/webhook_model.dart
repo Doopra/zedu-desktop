@@ -18,6 +18,8 @@ class WebhookModel {
   final bool isActive;
   final DateTime? createdAt;
 
+  /// Reads both this app's field names and the backend's (`webhook_name`,
+  /// `webhook_url`, `webhook_slug`, and `status` of `active` or `inactive`).
   factory WebhookModel.fromJson(Map<String, dynamic> json) {
     return WebhookModel(
       id: _asString(json['id']),
@@ -26,7 +28,7 @@ class WebhookModel {
       slug: _asString(json['webhook_slug'] ?? json['slug']),
       url: _asString(json['webhook_url'] ?? json['url']),
       isActive: json['status'] != null
-          ? json['status'] == 'active'
+          ? json['status'].toString().toLowerCase() == 'active'
           : _asBool(json['isActive'] ?? json['is_active']),
       createdAt: _parseDate(json['createdAt'] ?? json['created_at']),
     );

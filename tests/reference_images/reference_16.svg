@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="919.5" height="784.8" viewBox="0 0 919.5 784.8" font-family="Lato, Segoe UI, system-ui, sans-serif">
+<g transform="scale(0.7143)">
+  <defs>
+    <linearGradient id="topbar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#15815b"/><stop offset="1" stop-color="#147955"/>
+    </linearGradient>
+    <filter id="modalShadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="3" stdDeviation="7" flood-color="#000000" flood-opacity="0.16"/>
+    </filter>
+    <clipPath id="modalClip"><rect x="228" y="0" width="853.33" height="974" rx="12"/></clipPath>
+  </defs>
+
+
+  <rect x="0" y="0" width="1287.33" height="48" fill="url(#topbar)"/>
+  <rect x="0" y="48" width="458" height="1050.67" fill="#e8f3ef"/>
+  <rect x="458" y="48" width="829.33" height="1050.67" fill="#ffffff"/>
+
+  <g id="sidebar">
+  <text x="18.67" y="89.33" font-size="24.2" fill="#0a4032" font-weight="700">Northwind Labs</text>
+  <path d="M 207.02 78 L 211.69 82.67 L 216.36 78" stroke="#0a4032" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="17.33" y="124.67" width="424" height="46.67" rx="12" fill="#ffffff" stroke="#a9afae" stroke-width="1.33"/>
+  <g stroke="#1d1c1d" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 122.67 153.33 L 120 157.33 L 124 156 M 122 149.33 L 130 157.33 M 122.67 148.67 C 128 139.33 132.67 137.33 138.67 136.67 C 138.67 142.67 136 148 127.33 154 Z"/><circle cx="132.67" cy="142.67" r="2"/></g>
+  <text x="148" y="155.33" font-size="20.5" fill="#1d1c1d" font-weight="700">Upgrade</text>
+  <rect x="6.67" y="194" width="434.67" height="36" rx="8.67" fill="#fdfefe" stroke="#deeae7" stroke-width="1.33"/>
+  <g stroke="#366458" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 15.33 206.67 H 24 M 15.33 212 H 20.67 M 15.33 217.33 H 20.67"/><circle cx="26.67" cy="213.33" r="4"/><path d="M 29.67 216.33 L 32 218.67"/></g>
+  <text x="39.33" y="218.67" font-size="17.5" fill="#366458">Find a conversation...</text>
+  <text x="48.67" y="270" font-size="20.5" fill="#0a4032" font-weight="700">Threads</text>
+  <text x="48.67" y="307.33" font-size="20.5" fill="#366458">Huddles</text>
+  <text x="48.67" y="344.67" font-size="20.5" fill="#366458">Drafts &amp; sent</text>
+  <text x="48.67" y="382" font-size="20.5" fill="#366458">Saved</text>
+  <text x="48.67" y="419.33" font-size="20.5" fill="#366458">Directories</text>
+  <g stroke="#0a4032" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 27.33 254 a 8.67 8.67 0 1 1 -7.33 12.67 l -2 3.33 l 4 -0.67 a 8.67 8.67 0 0 0 5.33 -15.67"/><path d="M 23.33 260.67 h 8 M 23.33 265.33 h 5.33"/></g>
+  <g stroke="#366458" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 19.33 307.33 v 0 -5.33 a 8 8 0 0 1 16 0 v 0 5.33"/><rect x="18.67" y="300.67" width="4.67" height="8" rx="1.33"/><rect x="31.33" y="300.67" width="4.67" height="8" rx="1.33"/><path d="M 18.67 329.33 L 36 338 L 18.67 346.67 L 21.33 338 Z M 21.33 338 H 29.33"/><path d="M 22 367.33 h 10.67 v 16.67 0 l -5.33 -4 l -5.33 4 Z"/><rect x="20.67" y="403.33" width="14" height="17.33" rx="2"/><circle cx="27.67" cy="409.33" r="2.33"/><path d="M 23.67 416.67 a 4 3.33 0 0 1 8 0 M 18 407.33 h 2.67 M 18 412 h 2.67 M 18 416.67 h 2.67"/></g>
+  <path d="M12 447.33 H446" stroke="#ced8d4" stroke-width="1.33"/>
+  <path d="M 27.33 472.67 l 2.67 5.67 l 6.33 0.87 l -4.67 4.4 l 1.13 6.27 l -5.47 -3.07 l -5.47 3.07 l 1.13 -6.27 l -4.67 -4.4 l 6.33 -0.87 Z" stroke="#366458" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="48.67" y="489.33" font-size="20.5" fill="#366458">Starred</text>
+  <text x="39.33" y="524" font-size="16.7" fill="#366458">Drag and drop important channels here</text>
+  <g stroke="#366458" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="18.67" y="582.67" width="16.67" height="16.67" rx="4"/><path d="M 24.67 586 l -1.33 10 M 30 586 l -1.33 10 M 22 589.33 h 9.33 M 21.33 593.33 h 9.33"/></g>
+  <text x="48.67" y="598" font-size="20.5" fill="#366458">Channels</text>
+  <rect x="6" y="609.33" width="435.33" height="37.33" rx="8" fill="#0e674d"/>
+  <text x="40" y="636" font-size="23" fill="#ffffff">#</text>
+  <text x="70" y="636" font-size="20.5" fill="#ffffff">team-updates</text>
+  <text x="40" y="673.33" font-size="23" fill="#366458">#</text>
+  <text x="70" y="673.33" font-size="20.5" fill="#366458">watercooler</text>
+  <g stroke="#366458" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="42" y="700" width="13.33" height="10.67" rx="2"/><path d="M 44.67 700 v 0 -2.67 a 4 4 0 0 1 8 0 v 0 2.67"/></g>
+  <text x="70" y="710.67" font-size="20.5" fill="#366458">spend-approvals-q4</text>
+  <text x="40" y="748" font-size="23" fill="#366458">#</text>
+  <text x="70" y="748" font-size="20.5" fill="#366458">lobby</text>
+  <text x="40" y="785.33" font-size="23" fill="#0a4032" font-weight="700">#</text>
+  <text x="70" y="785.33" font-size="20.5" fill="#0a4032" font-weight="700">alerts-escalations</text>
+  <text x="40" y="822.67" font-size="23" fill="#0a4032" font-weight="700">#</text>
+  <text x="70" y="822.67" font-size="20.5" fill="#0a4032" font-weight="700">alerts-timesheets</text>
+  <text x="40" y="860" font-size="23" fill="#0a4032" font-weight="700">#</text>
+  <text x="70" y="860" font-size="20.5" fill="#0a4032" font-weight="700">travelbot-notifications</text>
+  <rect x="38.67" y="880" width="20" height="20" rx="4.67" fill="#ffffff"/>
+  <path d="M 44 890 h 9.33 M 48.67 885.33 v 0 9.33" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="70" y="896.67" font-size="20.5" fill="#366458">Add channels</text>
+  <g stroke="#366458" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 24 949.33 a 6.67 6.67 0 1 1 4 -4 M 24 949.33 l -4.67 1.33 l 1.33 -4.67"/><path d="M 26.67 934.67 a 6 6 0 0 1 9.33 6"/></g>
+  <text x="48.67" y="947.33" font-size="20.5" fill="#366458">Direct messages</text>
+  <rect x="38" y="968" width="22" height="22" rx="4.67" fill="#2bac76"/>
+  <text x="49" y="982.06" font-size="8.5" fill="#ffffff" font-weight="700" text-anchor="middle">TM</text>
+  <circle cx="58" cy="987.33" r="4.33" fill="#2bac76" stroke="#e8f3ef" stroke-width="2"/>
+  <text x="70" y="986" font-size="20.5" fill="#0a4032" font-weight="700">tomas</text>
+  <rect x="406" y="966.67" width="32.67" height="23.33" rx="11.67" fill="#007a5a"/>
+  <text x="422.33" y="983.33" font-size="15.5" fill="#ffffff" font-weight="700" text-anchor="middle">5</text>
+  <rect x="38" y="1005.33" width="22" height="22" rx="4.67" fill="#5a6fd6"/>
+  <text x="49" y="1019.39" font-size="8.5" fill="#ffffff" font-weight="700" text-anchor="middle">IN</text>
+  <circle cx="58" cy="1024.67" r="4.33" fill="#e8f3ef" stroke="#366458" stroke-width="1.33"/>
+  <text x="70" y="1023.33" font-size="20.5" fill="#0a4032" font-weight="700">ingrid</text>
+  <rect x="406" y="1004" width="32.67" height="23.33" rx="11.67" fill="#007a5a"/>
+  <text x="422.33" y="1020.67" font-size="15.5" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+  <rect x="38" y="1042.67" width="22" height="22" rx="4.67" fill="#e0a526"/>
+  <text x="49" y="1056.73" font-size="8.5" fill="#ffffff" font-weight="700" text-anchor="middle">NK</text>
+  <circle cx="58" cy="1062" r="4.33" fill="#2bac76" stroke="#e8f3ef" stroke-width="2"/>
+  <text x="70" y="1060.67" font-size="20.5" fill="#0a4032" font-weight="700">noor. k</text>
+  <rect x="406" y="1041.33" width="32.67" height="23.33" rx="11.67" fill="#007a5a"/>
+  <text x="422.33" y="1058" font-size="15.5" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+  <g stroke="#366458" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="24" cy="1100" r="3.33"/><circle cx="32" cy="1100" r="3.33"/></g>
+  <text x="48.67" y="1108" font-size="20.5" fill="#366458">Apps</text>
+  </g>
+
+  <g id="message-pane">
+  <rect x="1187.33" y="68" width="25.33" height="26" rx="5.33" fill="#1b8a8f" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="1200" y="84.67" font-size="7.5" fill="#ffffff" font-weight="700" text-anchor="middle">OD</text>
+  <rect x="1210" y="68" width="25.33" height="26" rx="5.33" fill="#2f86c9" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="1222.67" y="84.67" font-size="7.5" fill="#ffffff" font-weight="700" text-anchor="middle">LR</text>
+  <rect x="1232.67" y="68" width="25.33" height="26" rx="5.33" fill="#1aa6d6" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="1245.33" y="84.67" font-size="7.5" fill="#ffffff" font-weight="700" text-anchor="middle">KN</text>
+  <text x="1268.67" y="86.67" font-size="16.7" fill="#454447" font-weight="700">19</text>
+  <path d="M458 163.33 H1287.33" stroke="#dddddd" stroke-width="1.33"/>
+  <path d="M458 276 H1287.33" stroke="#dddddd" stroke-width="1.33"/>
+  <rect x="960" y="172" width="148" height="37.33" rx="18.67" fill="#ffffff" stroke="#dddddd" stroke-width="1.33"/>
+  <text x="980" y="196" font-size="17" fill="#1d1c1d" font-weight="700">Today</text>
+  <path d="M 1085.33 188.67 l 3.33 3.33 l 3.33 -3.33" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="960" y="257.33" width="148" height="37.33" rx="18.67" fill="#ffffff" stroke="#dddddd" stroke-width="1.33"/>
+  <text x="980" y="281.33" font-size="17" fill="#1d1c1d" font-weight="700">Yesterday</text>
+  <path d="M 1085.33 274 l 3.33 3.33 l 3.33 -3.33" stroke="#1d1c1d" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1084.67" y="361.33" font-size="20.5" fill="#1d1c1d">and archive old files? T</text>
+  <text x="1081.33" y="475.33" font-size="20.5" fill="#1d1c1d">on</text>
+  <text x="973.33" y="792" font-size="20.5" fill="#1d1c1d">will be refreshed in 45 minutes</text>
+  <text x="1082.67" y="905.33" font-size="20.5" fill="#1d1c1d">with you</text>
+  <rect x="543.33" y="962" width="32" height="32" rx="6.67" fill="#d9603b"/>
+  <text x="559.33" y="981.24" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">BX</text>
+  <rect x="580.67" y="962" width="32" height="32" rx="6.67" fill="#5a6fd6"/>
+  <text x="596.67" y="981.24" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">IN</text>
+  <text x="622.67" y="985.33" font-size="16.7" fill="#1264a3" font-weight="700">2 replies</text>
+  <circle cx="702.67" cy="979.33" r="4" fill="#b2123e"/>
+  <text x="714" y="985.33" font-size="16.7" fill="#b2123e">Unread</text>
+  <rect x="484.67" y="1016.67" width="48" height="48" rx="8" fill="#c2763d"/>
+  <text x="508.67" y="1045.71" font-size="14" fill="#ffffff" font-weight="700" text-anchor="middle">JS</text>
+  <text x="544.67" y="1034" font-size="20.5" fill="#1d1c1d" font-weight="700">jonas</text>
+  <text x="601.33" y="1034" font-size="15.8" fill="#616061">14:21</text>
+  <rect x="543.33" y="1045.33" width="90.67" height="25.33" rx="3.33" fill="#fff5d1"/>
+  <text x="546.67" y="1064" font-size="20.5" fill="#1d1c1d">@channel</text>
+  <text x="640" y="1064" font-size="20.5" fill="#1d1c1d">Hi all!</text>
+  <rect x="863.33" y="1094" width="253.33" height="46.67" rx="23.33" fill="#ffffff" stroke="#dddddd" stroke-width="1.33"/>
+  </g>
+
+  <g id="search-modal">
+  <rect x="228" y="0" width="853.33" height="974" rx="12" fill="#ffffff" filter="url(#modalShadow)"/>
+  <g clip-path="url(#modalClip)">
+  <g stroke="#454447" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="266.67" cy="30.67" r="9"/><path d="M 273.33 37.33 L 278.67 42.67"/></g>
+  <text x="303.33" y="39.33" font-size="20.5" fill="#1d1c1d" textLength="41.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="353.47" y="39.33" font-size="20.5" fill="#5e5d60">– Search</text>
+  <text x="999.33" y="39.33" font-size="17.5" fill="#454447" text-anchor="end">Clear</text>
+  <path d="M1022 21.33 V45.33" stroke="#dddddd" stroke-width="1.33"/>
+  <path d="M 1040 27.33 H 1058 M 1042.67 32 H 1055.33 M 1045.33 36.67 H 1052.67" stroke="#454447" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="228" y="64.67" width="853.33" height="1.33" fill="#dddddd"/>
+  <rect x="228" y="76.67" width="853.33" height="53.33" fill="#eaeaea"/>
+  <g stroke="#1d1c1d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="264" cy="102" r="8.67"/><path d="M 270.33 108.33 L 275.33 113.33"/></g>
+  <text x="298" y="110.67" font-size="21.4" fill="#1d1c1d" textLength="145.09" lengthAdjust="spacingAndGlyphs">Show results for:</text>
+  <text x="448.57" y="110.67" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <rect x="1008.67" y="96.67" width="50.67" height="19.33" rx="4" fill="#eaeaea" stroke="#d8d8d8" stroke-width="1"/>
+  <text x="1034" y="108.67" font-size="17.5" fill="#1d1c1d" text-anchor="middle">Enter</text>
+  <g stroke="#1d1c1d" stroke-width="1.73" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M 255.33 150 H 265.33 M 255.33 155.33 H 260.67 M 255.33 160.67 H 260.67 M 255.33 165.33 H 265.33"/><circle cx="268.67" cy="158" r="4.33"/><path d="M 272 161.33 L 274.67 164"/></g>
+  <text x="298" y="164" font-size="21.4" fill="#1d1c1d" textLength="277.04" lengthAdjust="spacingAndGlyphs">Show results in this channel for:</text>
+  <text x="580.52" y="164" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <rect x="249.33" y="194" width="32" height="32" rx="7.33" fill="#2f86c9"/>
+  <circle cx="259.33" cy="206.67" r="2" fill="#ffffff"/><circle cx="271.33" cy="206.67" r="2" fill="#ffffff"/><path d="M 258 214 q 7.33 5.33 14.67 0" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="297.33" y="217.33" font-size="21.4" fill="#1d1c1d" textLength="118.81" lengthAdjust="spacingAndGlyphs">Ask Assistant:</text>
+  <text x="421.62" y="217.33" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <rect x="228" y="246" width="853.33" height="1.33" fill="#ececec"/>
+  <rect x="249.33" y="270" width="32" height="32" rx="6.67" fill="#d14b7a"/>
+  <text x="265.33" y="289.42" font-size="9.5" fill="#ffffff" font-weight="700" text-anchor="middle">PO</text>
+  <circle cx="279.33" cy="294" r="5.33" fill="#2bac76" stroke="#ffffff" stroke-width="2"/>
+  <text x="298" y="292" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="350.8" y="292" font-size="17.5" fill="#5e5d60" textLength="96.35" lengthAdjust="spacingAndGlyphs">· Priya Okafor</text>
+  <rect x="249.33" y="325.33" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="339.24" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="335.33" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="350.67" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">2</text>
+  <text x="298" y="346.67" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="346.67" font-size="21.4" fill="#1d1c1d" textLength="75.42" lengthAdjust="spacingAndGlyphs">, lorenzo</text>
+  <text x="426.23" y="346.67" font-size="17.5" fill="#5e5d60" textLength="99.2" lengthAdjust="spacingAndGlyphs">· 10 Nov 2025</text>
+  <rect x="249.33" y="378.67" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="392.57" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="388.67" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="404" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">2</text>
+  <text x="298" y="400" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="400" font-size="21.4" fill="#1d1c1d" textLength="55.63" lengthAdjust="spacingAndGlyphs">, omar</text>
+  <text x="406.43" y="400" font-size="17.5" fill="#5e5d60" textLength="56.8" lengthAdjust="spacingAndGlyphs">· 11 Sep</text>
+  <rect x="249.33" y="432" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="445.91" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="442" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="457.33" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">3</text>
+  <text x="298" y="453.33" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="453.33" font-size="21.4" fill="#1d1c1d" textLength="142.89" lengthAdjust="spacingAndGlyphs">, dmitri, kenneth</text>
+  <text x="493.69" y="453.33" font-size="17.5" fill="#5e5d60" textLength="59.32" lengthAdjust="spacingAndGlyphs">· 21 Aug</text>
+  <rect x="249.33" y="485.33" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="499.24" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="495.33" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="510.67" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">2</text>
+  <text x="298" y="506.67" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="506.67" font-size="21.4" fill="#1d1c1d" textLength="70.82" lengthAdjust="spacingAndGlyphs">, noor. k</text>
+  <text x="421.63" y="506.67" font-size="17.5" fill="#5e5d60" textLength="56.15" lengthAdjust="spacingAndGlyphs">· 16 Feb</text>
+  <rect x="249.33" y="538.67" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="552.57" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="548.67" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="564" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">2</text>
+  <text x="298" y="560" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="560" font-size="21.4" fill="#1d1c1d" textLength="63.88" lengthAdjust="spacingAndGlyphs">, tomas</text>
+  <text x="414.68" y="560" font-size="17.5" fill="#5e5d60" textLength="56.15" lengthAdjust="spacingAndGlyphs">· 26 Feb</text>
+  <rect x="249.33" y="592" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="605.91" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="602" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="617.33" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">3</text>
+  <text x="298" y="613.33" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="613.33" font-size="21.4" fill="#1d1c1d" textLength="198.39" lengthAdjust="spacingAndGlyphs">, omar, Haraldsenkovic</text>
+  <text x="549.19" y="613.33" font-size="17.5" fill="#5e5d60" textLength="94.96" lengthAdjust="spacingAndGlyphs">· 16 Oct 2025</text>
+  <rect x="249.33" y="645.33" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="659.24" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="655.33" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="670.67" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">3</text>
+  <text x="298" y="666.67" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="666.67" font-size="21.4" fill="#1d1c1d" textLength="119.51" lengthAdjust="spacingAndGlyphs">, tomas, omar</text>
+  <text x="470.31" y="666.67" font-size="17.5" fill="#5e5d60" textLength="55.82" lengthAdjust="spacingAndGlyphs">· 30 Apr</text>
+  <rect x="249.33" y="698.67" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="712.57" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="708.67" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="724" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">3</text>
+  <text x="298" y="720" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="720" font-size="21.4" fill="#1d1c1d" textLength="126.46" lengthAdjust="spacingAndGlyphs">, noor. k, omar</text>
+  <text x="477.26" y="720" font-size="17.5" fill="#5e5d60" textLength="53.3" lengthAdjust="spacingAndGlyphs">· 21 Jan</text>
+  <rect x="249.33" y="752" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="765.91" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="762" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="777.33" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">2</text>
+  <text x="298" y="773.33" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="773.33" font-size="21.4" fill="#1d1c1d" textLength="80.11" lengthAdjust="spacingAndGlyphs">, Josefine</text>
+  <text x="430.91" y="773.33" font-size="17.5" fill="#5e5d60" textLength="94.96" lengthAdjust="spacingAndGlyphs">· 11 Oct 2025</text>
+  <rect x="249.33" y="805.33" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="819.24" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="815.33" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="830.67" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">2</text>
+  <text x="298" y="826.67" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="826.67" font-size="21.4" fill="#1d1c1d" textLength="61.9" lengthAdjust="spacingAndGlyphs">, dmitri</text>
+  <text x="412.7" y="826.67" font-size="17.5" fill="#5e5d60" textLength="59.32" lengthAdjust="spacingAndGlyphs">· 20 Aug</text>
+  <rect x="249.33" y="858.67" width="21.33" height="21.33" rx="4.67" fill="#d14b7a"/>
+  <text x="260" y="872.57" font-size="9" fill="#ffffff" font-weight="700" text-anchor="middle">P</text>
+  <rect x="260" y="868.67" width="20.67" height="20.67" rx="5.33" fill="#f2f2f2" stroke="#ffffff" stroke-width="1.33"/>
+  <text x="270.33" y="884" font-size="14.9" fill="#454447" font-weight="700" text-anchor="middle">2</text>
+  <text x="298" y="880" font-size="21.4" fill="#1d1c1d" font-weight="700" textLength="47.47" lengthAdjust="spacingAndGlyphs">priya</text>
+  <text x="345.47" y="880" font-size="21.4" fill="#1d1c1d" textLength="79.5" lengthAdjust="spacingAndGlyphs">, rosalind</text>
+  <text x="430.3" y="880" font-size="17.5" fill="#5e5d60" textLength="97.08" lengthAdjust="spacingAndGlyphs">· 16 Dec 2025</text>
+  <rect x="228" y="914" width="853.33" height="1.33" fill="#eaeaea"/>
+  <rect x="249.33" y="931.33" width="28" height="26.67" rx="4.67" fill="#eaeaea"/>
+  <path d="M 259.33 946.67 L 263.33 942 L 267.33 946.67 Z" fill="#1d1c1d"/>
+  <rect x="282.67" y="931.33" width="28" height="26.67" rx="4.67" fill="#eaeaea"/>
+  <path d="M 292.67 942.67 L 296.67 947.33 L 300.67 942.67 Z" fill="#1d1c1d"/>
+  <text x="319.33" y="950.67" font-size="17" fill="#454447">Select</text>
+  <text x="1059.33" y="950.67" font-size="17" fill="#1264a3" text-anchor="end">Give feedback</text>
+  </g>
+  </g>
+</g>
+</svg>
