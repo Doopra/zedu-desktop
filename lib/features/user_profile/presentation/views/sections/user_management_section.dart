@@ -49,6 +49,7 @@ class _UserManagementSectionState extends State<UserManagementSection> {
   final _pageJumpController = TextEditingController();
   final _tableScrollController = ScrollController();
   String _roleFilter = 'All Roles';
+  String _statusFilter = 'All Statuses';
   int _currentPage = 1;
   static const int _pageSize = 10;
   _UserManagementTab _currentTab = _UserManagementTab.members;
@@ -60,6 +61,47 @@ class _UserManagementSectionState extends State<UserManagementSection> {
     _tableScrollController.dispose();
     super.dispose();
   }
+
+  static const _statusOptions = [
+    'All Statuses',
+    'Active',
+    'Pending',
+    'Inactive',
+  ];
+
+  /// Resets a filter and goes back to the first page.
+  void _updateFilters(VoidCallback change) {
+    setState(() {
+      change();
+      _currentPage = 1;
+      _pageJumpController.text = '1';
+    });
+  }
+
+  void _clearAllFilters() => _updateFilters(() {
+    _searchController.clear();
+    _roleFilter = 'All Roles';
+    _statusFilter = 'All Statuses';
+  });
+
+  /// Role names from the server vary in case and spacing ("admin",
+  /// "Administrator"), so they match loosely.
+  static bool _matchesRole(String memberRole, String selectedRole) {
+    if (selectedRole == 'All Roles') return true;
+    final member = memberRole.trim().toLowerCase();
+    final selected = selectedRole.trim().toLowerCase();
+    if (member == selected) return true;
+    return switch (selected) {
+      'administrator' => member == 'admin',
+      'manager' => member == 'lead',
+      'user' => member == 'member',
+      _ => false,
+    };
+  }
+
+  static bool _matchesStatus(TeamMemberStatus status, String selectedStatus) =>
+      selectedStatus == 'All Statuses' ||
+      status.name == selectedStatus.trim().toLowerCase();
 
   void _jumpToPage(String value, int totalPages) {
     final page = int.tryParse(value.trim());
@@ -77,15 +119,18 @@ class _UserManagementSectionState extends State<UserManagementSection> {
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim().toLowerCase();
-    final hasActiveFilter = query.isNotEmpty || _roleFilter != 'All Roles';
+    final hasActiveFilter =
+        query.isNotEmpty ||
+        _roleFilter != 'All Roles' ||
+        _statusFilter != 'All Statuses';
     final filtered = widget.members.where((member) {
       final matchesQuery =
           query.isEmpty ||
           member.email.toLowerCase().contains(query) ||
           (member.name?.toLowerCase().contains(query) ?? false);
-      final matchesRole =
-          _roleFilter == 'All Roles' || member.role == _roleFilter;
-      return matchesQuery && matchesRole;
+      return matchesQuery &&
+          _matchesRole(member.role, _roleFilter) &&
+          _matchesStatus(member.status, _statusFilter);
     }).toList();
 
     final totalPages = (filtered.length / _pageSize).ceil();
@@ -170,13 +215,16 @@ class _UserManagementSectionState extends State<UserManagementSection> {
           ProfileCard(
             padding: EdgeInsets.zero,
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
                   padding: const EdgeInsets.all(20),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final isNarrow = constraints.maxWidth < 480;
+                      // Two dropdowns now sit beside the search box.
+                      final isNarrow = constraints.maxWidth < 640;
                       final searchField = TextField(
+                        key: const Key('user_management_search'),
                         controller: _searchController,
                         onChanged: (_) => setState(() {
                           _currentPage = 1;
@@ -206,11 +254,49 @@ class _UserManagementSectionState extends State<UserManagementSection> {
                           for (final role in roleOptions)
                             DropdownMenuItem(value: role, child: Text(role)),
                         ],
-                        onChanged: (value) => setState(() {
-                          _roleFilter = value ?? 'All Roles';
-                          _currentPage = 1;
-                          _pageJumpController.text = '1';
-                        }),
+                        onChanged: (value) => _updateFilters(
+                          () => _roleFilter = value ?? 'All Roles',
+                        ),
+                      );
+
+                      final statusDropdown = DropdownButton<String>(
+                        value: _statusFilter,
+                        underline: const SizedBox(),
+                        items: [
+                          for (final status in _statusOptions)
+                            DropdownMenuItem(
+                              value: status,
+                              child: Text(status),
+                            ),
+                        ],
+                        onChanged: (value) => _updateFilters(
+                          () => _statusFilter = value ?? 'All Statuses',
+                        ),
+                      );
+
+                      final activeFilters = _ActiveFilterChips(
+                        chips: [
+                          if (query.isNotEmpty)
+                            (
+                              'Search: "$query"',
+                              () => _updateFilters(_searchController.clear),
+                            ),
+                          if (_roleFilter != 'All Roles')
+                            (
+                              'Role: $_roleFilter',
+                              () => _updateFilters(
+                                () => _roleFilter = 'All Roles',
+                              ),
+                            ),
+                          if (_statusFilter != 'All Statuses')
+                            (
+                              'Status: $_statusFilter',
+                              () => _updateFilters(
+                                () => _statusFilter = 'All Statuses',
+                              ),
+                            ),
+                        ],
+                        onClearAll: _clearAllFilters,
                       );
 
                       if (isNarrow) {
@@ -219,25 +305,32 @@ class _UserManagementSectionState extends State<UserManagementSection> {
                           children: [
                             searchField,
                             const SizedBox(height: 12),
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: roleDropdown,
+                            Wrap(
+                              spacing: 16,
+                              runSpacing: 8,
+                              children: [roleDropdown, statusDropdown],
                             ),
+                            activeFilters,
                           ],
                         );
                       }
 
-                      return Row(
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Flexible(
-                            fit: FlexFit.loose,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 320),
-                              child: searchField,
-                            ),
+                          // Wraps so a long role name moves the dropdowns to
+                          // the next line instead of overflowing.
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SizedBox(width: 320, child: searchField),
+                              roleDropdown,
+                              statusDropdown,
+                            ],
                           ),
-                          const SizedBox(width: 12),
-                          roleDropdown,
+                          activeFilters,
                         ],
                       );
                     },
@@ -283,7 +376,7 @@ class _UserManagementSectionState extends State<UserManagementSection> {
                           const SizedBox(height: 6),
                           Text(
                             hasActiveFilter
-                                ? 'Try adjusting your search terms or role filters.'
+                                ? 'Try adjusting your search terms, role, or status filters.'
                                 : 'Invite people to your team to start collaborating.',
                             textAlign: TextAlign.center,
                             style: context.textTheme.bodySmall?.copyWith(
@@ -292,6 +385,13 @@ class _UserManagementSectionState extends State<UserManagementSection> {
                               ),
                             ),
                           ),
+                          if (hasActiveFilter) ...[
+                            const SizedBox(height: 16),
+                            OutlinedButton(
+                              onPressed: _clearAllFilters,
+                              child: const Text('Clear all filters'),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -313,7 +413,7 @@ class _UserManagementSectionState extends State<UserManagementSection> {
                             ),
                             child: DataTable(
                               headingRowColor: WidgetStateProperty.all(
-                                const Color(0xFFFAFAFA),
+                                context.colors.background,
                               ),
                               columns: const [
                                 DataColumn(label: Text('Email Address')),
@@ -579,7 +679,7 @@ class _UserManagementSectionState extends State<UserManagementSection> {
                       constraints: const BoxConstraints(minWidth: 880),
                       child: DataTable(
                         headingRowColor: WidgetStateProperty.all(
-                          const Color(0xFFFAFAFA),
+                          context.colors.background,
                         ),
                         columns: const [
                           DataColumn(label: Text('Email Address')),
@@ -812,6 +912,33 @@ class _MembersLoadError extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The filters in use, each removable, plus "Clear all". Nothing when no
+/// filter is set.
+class _ActiveFilterChips extends StatelessWidget {
+  const _ActiveFilterChips({required this.chips, required this.onClearAll});
+
+  final List<(String, VoidCallback)> chips;
+  final VoidCallback onClearAll;
+
+  @override
+  Widget build(BuildContext context) {
+    if (chips.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          for (final (label, onDeleted) in chips)
+            Chip(label: Text(label), onDeleted: onDeleted),
+          TextButton(onPressed: onClearAll, child: const Text('Clear all')),
+        ],
       ),
     );
   }

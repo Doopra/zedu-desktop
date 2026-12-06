@@ -59,7 +59,7 @@ void main() {
     );
 
     Future<void> pickRole(WidgetTester tester, String role) async {
-      await tester.tap(find.byType(DropdownButton<String>));
+      await tester.tap(find.byType(DropdownButton<String>).first);
       await tester.pumpAndSettle();
       await tester.tap(find.text(role).last);
       await tester.pumpAndSettle();
@@ -78,7 +78,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final dropdown = tester.widget<DropdownButton<String>>(
-        find.byType(DropdownButton<String>),
+        find.byType(DropdownButton<String>).first,
       );
       expect(dropdown.items!.map((item) => item.value), [
         'All Roles',
@@ -114,7 +114,9 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(
         tester
-            .widget<DropdownButton<String>>(find.byType(DropdownButton<String>))
+            .widget<DropdownButton<String>>(
+              find.byType(DropdownButton<String>).first,
+            )
             .value,
         'Owner',
       );
