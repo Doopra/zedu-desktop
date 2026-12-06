@@ -130,6 +130,7 @@ Widget buildModalUnderTest(
   UserProfileNotifier Function()? profile,
   bool addToChannel = false,
   ChannelRepository? channelRepository,
+  String? title,
 }) {
   return ProviderScope(
     overrides: [
@@ -157,7 +158,10 @@ Widget buildModalUnderTest(
                 data: MediaQuery.of(
                   context,
                 ).copyWith(textScaler: const TextScaler.linear(0.7)),
-                child: InviteTeammatesModal(addToChannel: addToChannel),
+                child: InviteTeammatesModal(
+                  addToChannel: addToChannel,
+                  title: title,
+                ),
               ),
             ),
             child: const Text('Open'),
@@ -614,6 +618,21 @@ void main() {
 
       expect(find.text('Added 2 people to #design.'), findsOneWidget);
       await drainToastTimer(tester);
+    });
+
+    testWidgets('shows the title it is given instead of the channel', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildModalUnderTest(
+          () async => const AddEveryoneNobodyToAdd('general'),
+          title: 'Invite people to Demo Academy',
+        ),
+      );
+      await openModal(tester);
+
+      expect(find.text('Invite people to Demo Academy'), findsOneWidget);
+      expect(find.text('Add people to #general'), findsNothing);
     });
 
     testWidgets('keeps a very long channel name inside the title', (

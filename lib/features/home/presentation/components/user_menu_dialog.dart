@@ -28,6 +28,14 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
     final colors = context.colors;
     final authUser = ref.watch(authNotifierProvider).user;
     final balance = ref.watch(orgCreditBalanceProvider);
+    final workspaceName = ref
+        .watch(workspaceProvider.select((s) => s.selectedWorkspace?.name))
+        ?.trim();
+    // As Slack's menu does. Web's "Invite your cohort" opens a referral link
+    // dialog the desktop app doesn't have; this opens the workspace invite.
+    final inviteTitle = workspaceName == null || workspaceName.isEmpty
+        ? 'Invite people'
+        : 'Invite people to $workspaceName';
     final settings = ref.watch(notificationSettingsProvider);
     final displayName = authUser?.fullname ?? 'AnonymousUser';
     final status = authUser?.status ?? UserStatus.empty;
@@ -330,8 +338,43 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                 icon: Icons.settings_outlined,
                 label: 'Preferences…',
                 onTap: () {
+                  final notifier = ref.read(
+                    userProfileNotifierProvider.notifier,
+                  );
                   Navigator.pop(context);
+                  notifier.selectSection(UserProfileSection.appearance);
                   if (context.mounted) context.go(AppRouter.profile);
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.manage_accounts_outlined,
+                label: 'Account settings',
+                onTap: () {
+                  final notifier = ref.read(
+                    userProfileNotifierProvider.notifier,
+                  );
+                  Navigator.pop(context);
+                  notifier.selectSection(UserProfileSection.account);
+                  if (context.mounted) context.go(AppRouter.profile);
+                },
+              ),
+              const SizedBox(height: 8),
+              Divider(height: 0, color: colors.divider),
+              const SizedBox(height: 8),
+
+              // ── Invite, credits and help ───────────────────────────────────
+              _MenuItemButton(
+                icon: Icons.person_add_alt_1_outlined,
+                label: inviteTitle,
+                onTap: () {
+                  // Closing the menu deactivates this context, so open the
+                  // dialog from the navigator instead.
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  showDialog<void>(
+                    context: navigator.context,
+                    builder: (_) => InviteTeammatesModal(title: inviteTitle),
+                  );
                 },
               ),
               _MenuItemButton(
@@ -341,6 +384,18 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                 onTap: () {
                   Navigator.pop(context);
                   if (context.mounted) context.go(AppRouter.buyCredits);
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.keyboard_outlined,
+                label: 'Keyboard shortcuts',
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  showDialog<void>(
+                    context: navigator.context,
+                    builder: (_) => const KeyboardShortcutsDialog(),
+                  );
                 },
               ),
               const SizedBox(height: 8),

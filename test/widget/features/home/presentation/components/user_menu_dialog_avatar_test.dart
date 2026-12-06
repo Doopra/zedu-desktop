@@ -34,11 +34,18 @@ Future<void> _pumpDialog(WidgetTester tester, User user) async {
       overrides: [
         authNotifierProvider.overrideWith(() => _FakeAuthNotifier(user)),
         orgCreditBalanceProvider.overrideWithValue(0),
+        // The menu names the workspace in its invite item.
+        workspaceProvider.overrideWith(_FakeWorkspaceNotifier.new),
       ],
       child: const MaterialApp(home: Scaffold(body: UserMenuDialog())),
     ),
   );
   await tester.pump();
+}
+
+class _FakeWorkspaceNotifier extends WorkspaceNotifier {
+  @override
+  WorkspaceState build() => const WorkspaceState();
 }
 
 void main() {

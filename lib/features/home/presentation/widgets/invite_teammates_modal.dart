@@ -2,13 +2,22 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class InviteTeammatesModal extends ConsumerStatefulWidget {
-  const InviteTeammatesModal({super.key, this.addToChannel = false});
+  const InviteTeammatesModal({
+    super.key,
+    this.addToChannel = false,
+    this.title,
+  });
 
   /// Whether the dialog was opened from a channel, for example its welcome
   /// screen. Then people who are already in the organisation are added to the
   /// open channel instead of being invited again (Ziki #1543). Entries that
   /// are not about a channel, such as the People page, leave this false.
   final bool addToChannel;
+
+  /// The heading. Defaults to "Add people to #channel", for the open channel
+  /// (or #general); entries that aren't about a channel, such as the profile
+  /// menu, pass their own.
+  final String? title;
 
   @override
   ConsumerState<InviteTeammatesModal> createState() =>
@@ -340,7 +349,7 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Add people to #$channelName',
+                      widget.title ?? 'Add people to #$channelName',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
