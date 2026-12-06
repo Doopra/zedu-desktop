@@ -773,9 +773,7 @@ class _NoChannelSelected extends StatelessWidget {
       child: Center(
         child: Text(
           message,
-          style: context.textTheme.bodyMedium?.copyWith(
-            color: colors.textSecondary,
-          ),
+          style: AppTextStyles.body.copyWith(color: colors.textSecondary),
         ),
       ),
     );
