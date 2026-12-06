@@ -2,17 +2,28 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class HomeView extends ConsumerStatefulWidget {
-  const HomeView({super.key});
+  const HomeView({super.key, this.initialTab});
+
+  final HomeSidebarType? initialTab;
 
   @override
   ConsumerState<HomeView> createState() => _HomeViewState();
 }
 
 class _HomeViewState extends ConsumerState<HomeView> {
+  /// Office stays loaded once opened, so going back to it is instant and
+  /// keeps the person where they were in the building.
+  bool _officeOpened = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final initialTab = widget.initialTab;
+      if (initialTab != null) {
+        ref.read(homeSidebarProvider.notifier).setType(initialTab);
+      }
       _loadCredits(ref.read(creditsOrgIdProvider));
     });
   }
@@ -32,6 +43,9 @@ class _HomeViewState extends ConsumerState<HomeView> {
     final colors = context.colors;
     final showProfile = ref.watch(personalProfilePanelProvider);
     final sidebarVisible = ref.watch(sidebarVisibilityProvider);
+    final sidebarType = ref.watch(homeSidebarProvider);
+    final showOffice = sidebarType == HomeSidebarType.office;
+    if (showOffice) _officeOpened = true;
 
     return CallbackShortcuts(
       bindings: {
@@ -54,30 +68,73 @@ class _HomeViewState extends ConsumerState<HomeView> {
               Expanded(
                 child: Row(
                   children: [
-                    AppSidebarRail(activeType: ref.watch(homeSidebarProvider)),
-                    // Buzz is a full-width page, as on the web. The sidebar
-                    // stays mounted so it keeps the width the user dragged it to.
-                    Visibility(
-                      visible:
-                          ref.watch(homeSidebarProvider) !=
-                          HomeSidebarType.buzz,
-                      maintainState: true,
-                      child: sidebarVisible
-                          ? const ResizableSidebar(
-                              child: _MainSidebarSwitcher(),
-                            )
-                          : const SizedBox(width: 0),
-                    ),
+                    AppSidebarRail(activeType: sidebarType),
                     Expanded(
                       child: Stack(
                         children: [
-                          const Positioned.fill(child: _ChatAreaSwitcher()),
-                          if (showProfile)
-                            const Positioned(
-                              right: 0,
-                              top: 0,
-                              bottom: 0,
-                              child: PersonalProfilePanel(),
+                          // Office covers the rest of the window; the usual
+                          // layout stays mounted under it and keeps its state.
+                          Offstage(
+                            offstage: showOffice,
+                            child: Row(
+                              children: [
+                                // Buzz and Later use the full content area.
+                                // The sidebar stays mounted so it keeps the
+                                // width the user dragged it to.
+                                Visibility(
+                                  visible:
+                                      sidebarType != HomeSidebarType.buzz &&
+                                      sidebarType != HomeSidebarType.later,
+                                  maintainState: true,
+                                  child: sidebarVisible
+                                      ? ResizableSidebar(
+                                          // Read, not watched: the sidebar
+                                          // owns its width while mounted and
+                                          // reports each drag back, so a
+                                          // remount (after Settings, say)
+                                          // restores it.
+                                          initialWidth:
+                                              ref.read(sidebarWidthProvider) ??
+                                              ResizableSidebar
+                                                  .defaultInitialWidth,
+                                          onWidthChanged: ref
+                                              .read(
+                                                sidebarWidthProvider.notifier,
+                                              )
+                                              .setWidth,
+                                          child: const _MainSidebarSwitcher(),
+                                        )
+                                      : const SizedBox(width: 0),
+                                ),
+                                Expanded(
+                                  child: Stack(
+                                    children: [
+                                      const Positioned.fill(
+                                        child: _ChatAreaSwitcher(),
+                                      ),
+                                      if (showProfile)
+                                        const Positioned(
+                                          right: 0,
+                                          top: 0,
+                                          bottom: 0,
+                                          child: PersonalProfilePanel(),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (_officeOpened)
+                            Offstage(
+                              offstage: !showOffice,
+                              child: OfficeView(
+                                // A new workspace signs Office in afresh.
+                                key: ValueKey(ref.watch(creditsOrgIdProvider)),
+                                onExit: () => ref
+                                    .read(homeSidebarProvider.notifier)
+                                    .setType(HomeSidebarType.home),
+                              ),
                             ),
                         ],
                       ),
@@ -99,8 +156,6 @@ class _HomeAppBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
-    final userName =
-        ref.watch(authNotifierProvider).user?.fullname ?? 'Zedu User';
 
     return Container(
       height: 44,
@@ -120,7 +175,7 @@ class _HomeAppBar extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 12),
-          TopUserMenu(userName: userName),
+          const TopWorkspaceSwitcher(),
           const Spacer(),
           Flexible(
             child: Semantics(
@@ -175,7 +230,31 @@ class _MainSidebarSwitcher extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(homeSidebarProvider);
     if (state == HomeSidebarType.dms) {
-      return const DmSidebarList();
+      return DmSidebarList(
+        channels: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 8),
+              child: Text(
+                'Channels',
+                style: TextStyle(
+                  color: context.colors.onPrimary,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            SidebarChannelList(
+              embedded: true,
+              onNavigate: () => ref
+                  .read(homeSidebarProvider.notifier)
+                  .setType(HomeSidebarType.home),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      );
     }
     if (state == HomeSidebarType.people) {
       return const PeopleSidebar();
@@ -183,7 +262,13 @@ class _MainSidebarSwitcher extends ConsumerWidget {
     if (state == HomeSidebarType.files) {
       return const FilesSidebar();
     }
-    return const _MainSidebar();
+    return WorkspaceNavigationSidebar(
+      onNavigate: state == HomeSidebarType.threads
+          ? () => ref
+                .read(homeSidebarProvider.notifier)
+                .setType(HomeSidebarType.home)
+          : null,
+    );
   }
 }
 
@@ -233,6 +318,27 @@ class _ChatAreaSwitcher extends ConsumerWidget {
     if (state == HomeSidebarType.files) {
       return const FilesView();
     }
+    if (state == HomeSidebarType.threads) {
+      return const ThreadsInboxBody();
+    }
+    // A DM picked in the Home sidebar opens here, beside the same sidebar,
+    // as in Slack.
+    if (state == HomeSidebarType.home &&
+        activeChat.type == ActiveChatType.directMessage &&
+        selectedDm != null) {
+      return DmChatArea(
+        key: ValueKey('home-dm-${selectedDm.conversationKey}'),
+        conversation: selectedDm,
+      );
+    }
+    if (state == HomeSidebarType.later) {
+      return LaterBody(
+        key: ValueKey((
+          ref.watch(workspaceProvider).selectedWorkspace?.id,
+          ref.watch(authNotifierProvider).user?.id,
+        )),
+      );
+    }
     if (state == HomeSidebarType.buzz) {
       return const BuzzView();
     }
@@ -240,14 +346,28 @@ class _ChatAreaSwitcher extends ConsumerWidget {
   }
 }
 
-class _MainSidebar extends ConsumerWidget {
-  const _MainSidebar();
+class WorkspaceNavigationSidebar extends ConsumerStatefulWidget {
+  const WorkspaceNavigationSidebar({super.key, this.onNavigate});
+
+  final VoidCallback? onNavigate;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
+  ConsumerState<WorkspaceNavigationSidebar> createState() =>
+      _WorkspaceNavigationSidebarState();
+}
 
-    return Container(
+class _WorkspaceNavigationSidebarState
+    extends ConsumerState<WorkspaceNavigationSidebar> {
+  bool _channelsExpanded = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final sidebarType = ref.watch(homeSidebarProvider);
+
+    // A Material in the sidebar's colour, so the rows' selected and hover
+    // ink paints on it instead of behind it.
+    return Material(
       color: colors.sidebar,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,98 +379,47 @@ class _MainSidebar extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.arrow_drop_down,
-                          color: colors.onPrimary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Channels',
-                          style: TextStyle(
-                            color: colors.onPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ],
+                  // Slack's Threads row: the threads view opens on the right
+                  // and the sidebar stays as it is.
+                  SidebarLinkRow(
+                    key: const Key('sidebar_threads_row'),
+                    label: 'Threads',
+                    icon: Icons.forum_outlined,
+                    topGap: AppSpacing.s8,
+                    selected: sidebarType == HomeSidebarType.threads,
+                    unread: ref.watch(
+                      threadsInboxProvider.select((s) => s.unseenCount),
                     ),
+                    onTap: () => ref
+                        .read(homeSidebarProvider.notifier)
+                        .setType(HomeSidebarType.threads),
                   ),
-                  const SidebarChannelList(),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 8,
-                    ),
-                    child: Material(
-                      color: colors.onPrimary.withValues(alpha: 0.12),
-                      shape: RoundedRectangleBorder(
-                        side: BorderSide(
-                          color: colors.onPrimary.withValues(alpha: 0.45),
-                        ),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        hoverColor: colors.onPrimary.withValues(alpha: 0.2),
-                        onTap: () => ref
+                  // Tapping the heading collapses or expands the section.
+                  SidebarSectionHeader(
+                    label: 'Channels',
+                    icon: const SidebarChannelsSectionIcon(),
+                    expanded: _channelsExpanded,
+                    onToggle: () =>
+                        setState(() => _channelsExpanded = !_channelsExpanded),
+                    trailing: const _ChannelsMenu(),
+                  ),
+                  if (_channelsExpanded) ...[
+                    SidebarChannelList(onNavigate: widget.onNavigate),
+                    // As on Zedu's web app, the section ends with the full
+                    // list; creating a channel is in the "…" menu.
+                    SidebarViewAllButton(
+                      key: const Key('sidebar_view_all_channels'),
+                      label: 'View all channels',
+                      onTap: () {
+                        widget.onNavigate?.call();
+                        ref
                             .read(activeChatProvider.notifier)
-                            .selectChannelDirectory(),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  'View all channels',
-                                  style: TextStyle(
-                                    color: colors.onPrimary,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              Icon(
-                                Icons.chevron_right,
-                                color: colors.onPrimary,
-                                size: 16,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                            .selectChannelDirectory();
+                      },
                     ),
-                  ),
-                  const _AddChannelButton(),
+                  ],
                   const SidebarDmSection(),
-                  const SizedBox(height: 20),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.arrow_right,
-                          color: colors.onPrimary,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'People',
-                          style: TextStyle(
-                            color: colors.onPrimary,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  const SizedBox(height: AppSpacing.s16),
                 ],
               ),
             ),
@@ -361,40 +430,51 @@ class _MainSidebar extends ConsumerWidget {
   }
 }
 
-class _AddChannelButton extends StatelessWidget {
-  const _AddChannelButton();
+enum _ChannelsMenuAction { create, browse }
+
+class _ChannelsMenu extends ConsumerWidget {
+  const _ChannelsMenu();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
 
-    return InkWell(
-      onTap: () => showDialog<void>(
-        context: context,
-        builder: (_) => const CreateChannelModal(),
+    return PopupMenuButton<_ChannelsMenuAction>(
+      tooltip: 'Channel actions',
+      iconSize: 18,
+      padding: EdgeInsets.zero,
+      // A 28 px button, so the section header row stays 28 px tall.
+      style: IconButton.styleFrom(
+        minimumSize: const Size.square(AppSizes.hit28),
+        maximumSize: const Size.square(AppSizes.hit28),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: colors.onPrimary.withValues(alpha: 0.38),
-                ),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Icon(Icons.add, color: colors.onPrimary, size: 14),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Add channel',
-              style: TextStyle(color: colors.onPrimary, fontSize: 14),
-            ),
-          ],
+      constraints: const BoxConstraints(minWidth: 180),
+      icon: Icon(
+        Icons.more_horiz,
+        color: colors.onPrimary.withValues(alpha: 0.7),
+      ),
+      onSelected: (action) {
+        switch (action) {
+          case _ChannelsMenuAction.create:
+            showDialog<void>(
+              context: context,
+              builder: (_) => const CreateChannelModal(),
+            );
+          case _ChannelsMenuAction.browse:
+            ref.read(activeChatProvider.notifier).selectChannelDirectory();
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+          value: _ChannelsMenuAction.create,
+          child: Text('Create a channel'),
         ),
-      ),
+        PopupMenuItem(
+          value: _ChannelsMenuAction.browse,
+          child: Text('Browse channels'),
+        ),
+      ],
     );
   }
 }
@@ -473,6 +553,7 @@ class HomeChatArea extends ConsumerWidget {
                   key: ValueKey(channelId),
                   channelId: channelId,
                   empty: welcome,
+                  unreadCount: selected?.unreadCount ?? 0,
                 ),
         ),
         if (selected?.archived == true)
@@ -487,6 +568,35 @@ class HomeChatArea extends ConsumerWidget {
           ),
       ],
     );
+    // The thread opened from this channel's messages, beside them as in
+    // Slack. A thread from another channel stays closed here.
+    final openThread = ref.watch(openThreadProvider);
+    final thread = channelId.isNotEmpty && openThread?.channelId == channelId
+        ? openThread
+        : null;
+    void closeThread() => ref.read(openThreadProvider.notifier).close();
+
+    if (thread != null) {
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final panel = ThreadPanel(
+            key: ValueKey('thread-${thread.threadId}'),
+            thread: thread,
+            participants: members,
+            onClose: closeThread,
+            fill: constraints.maxWidth < AppSizes.threadSideBySide,
+          );
+          if (constraints.maxWidth < AppSizes.threadSideBySide) return panel;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: chatColumn),
+              panel,
+            ],
+          );
+        },
+      );
+    }
     if (!searchOpen) return chatColumn;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -510,8 +620,8 @@ class HomeChatArea extends ConsumerWidget {
     final topic = channel?.topic?.trim() ?? '';
 
     return Container(
-      height: 60,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      height: AppSizes.conversationHeader,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.divider)),
       ),
@@ -526,9 +636,7 @@ class HomeChatArea extends ConsumerWidget {
                   '# $channelName',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                  style: AppTextStyles.titleView.copyWith(
                     color: colors.textPrimary,
                   ),
                 ),
@@ -540,13 +648,15 @@ class HomeChatArea extends ConsumerWidget {
                     key: const ValueKey('channel_header_topic'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                    style: AppTextStyles.meta.copyWith(
+                      color: colors.textSecondary.withValues(alpha: 0.7),
+                    ),
                   ),
               ],
             ),
           ),
           _HeaderAction(icon: Icons.headphones_outlined, label: 'Start Buzz'),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.s12),
           // The same count the channel directory shows, so the two agree.
           if (channel != null)
             Row(
@@ -554,14 +664,16 @@ class HomeChatArea extends ConsumerWidget {
               children: [
                 Icon(
                   Icons.person_outline,
-                  size: 18,
+                  size: AppSizes.icon16,
                   color: colors.textSecondary,
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: AppSpacing.s4),
                 Text(
                   channel.membersCount.countLabel('member'),
                   key: const ValueKey('channel_header_member_count'),
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  style: AppTextStyles.secondaryStrong.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
               ],
             )
@@ -660,6 +772,9 @@ class _ChannelHeaderMenu extends ConsumerWidget {
         if (value == 'search') {
           ref.read(channelSearchProvider.notifier).open(channel.id);
         }
+        if (value == 'notifications') {
+          ChannelNotificationDialog.show(context, channel);
+        }
         if (value == 'links') _showLinks(context, ref);
         if (value == 'export') {
           showDialog<void>(
@@ -683,6 +798,26 @@ class _ChannelHeaderMenu extends ConsumerWidget {
               Flexible(
                 child: Text(
                   'Search in channel',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.textPrimary),
+                ),
+              ),
+            ],
+          ),
+        ),
+        PopupMenuItem(
+          value: 'notifications',
+          child: Row(
+            children: [
+              Icon(
+                Icons.notifications_outlined,
+                size: 18,
+                color: colors.textPrimary,
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  'Notification settings',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: colors.textPrimary),
                 ),
@@ -803,21 +938,18 @@ class _HeaderAction extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        border: Border.all(color: colors.divider),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: colors.textPrimary),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(color: colors.textPrimary, fontSize: 13),
+    // Icon only, as Slack's header actions are; the label is the tooltip.
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        excludeSemantics: true,
+        child: SizedBox.square(
+          dimension: AppSizes.hit28,
+          child: Center(
+            child: Icon(icon, size: AppSizes.icon20, color: colors.textPrimary),
           ),
-        ],
+        ),
       ),
     );
   }

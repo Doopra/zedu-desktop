@@ -96,6 +96,55 @@ void main() {
     expect(saved?.country, 'Nigeria');
   });
 
+  testWidgets(
+    'the arrow keys visibly move the highlighted country, and Enter picks it (Ziki #2781)',
+    (tester) async {
+      ProfileAccount? saved;
+      await openDialog(tester, (account) async {
+        saved = account;
+        return null;
+      });
+
+      final countryField = find.byType(TextFormField).last;
+      await tester.tap(countryField);
+      await tester.enterText(countryField, 'Nige');
+      await tester.pumpAndSettle();
+
+      Color? fillOf(String country) => tester
+          .widget<Material>(
+            find
+                .ancestor(
+                  of: find.text(country).last,
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color;
+      void expectSelected(String country, bool selected) => expect(
+        tester.getSemantics(find.text(country).last),
+        isSemantics(isSelected: selected),
+      );
+
+      final highlight = AppPalette.light.primaryBg;
+      expect(fillOf('Niger'), highlight);
+      expectSelected('Niger', true);
+      expect(fillOf('Nigeria'), isNot(highlight));
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(fillOf('Nigeria'), highlight);
+      expectSelected('Nigeria', true);
+      expect(fillOf('Niger'), isNot(highlight));
+      expectSelected('Niger', false);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(saved?.country, 'Nigeria');
+    },
+  );
+
   testWidgets('highlights the country selected with the keyboard', (
     tester,
   ) async {
@@ -108,11 +157,11 @@ void main() {
     await tester.enterText(countryField, 'United');
     await tester.pumpAndSettle();
 
-    Color optionColor(String country) {
-      final coloredBox = find
-          .ancestor(of: find.text(country), matching: find.byType(ColoredBox))
+    Color? optionColor(String country) {
+      final material = find
+          .ancestor(of: find.text(country), matching: find.byType(Material))
           .first;
-      return tester.widget<ColoredBox>(coloredBox).color;
+      return tester.widget<Material>(material).color;
     }
 
     bool optionIsSelected(String country) {
@@ -400,7 +449,7 @@ void main() {
     });
   });
 
-  testWidgets('photo buttons are disabled and say they are coming soon', (
+  testWidgets('photo buttons are disabled without a photo save handler', (
     tester,
   ) async {
     await openDialog(tester, (_) async => null);
@@ -416,13 +465,7 @@ void main() {
         isNull,
         reason: '$label should be disabled',
       );
-      expect(
-        find.ancestor(of: button, matching: find.byType(Tooltip)),
-        findsOneWidget,
-        reason: label,
-      );
     }
-    expect(find.byTooltip('Coming soon'), findsNWidgets(2));
 
     // Tapping a disabled button keeps the dialog open and does nothing.
     await tester.tap(find.text('Upload photo'), warnIfMissed: false);

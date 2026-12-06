@@ -46,6 +46,9 @@ void main() {
   Future<void> pumpShell(
     WidgetTester tester, {
     ValueChanged<UserProfileSection>? onSectionSelected,
+    VoidCallback? onDismiss,
+    Widget child = const SizedBox.shrink(),
+    ThemeData? theme,
   }) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
@@ -61,11 +64,12 @@ void main() {
           ),
         ],
         child: MaterialApp(
-          theme: AppTheme.light,
+          theme: theme ?? AppTheme.light,
           home: ProfileSettingsShell(
             selectedSection: UserProfileSection.account,
             onSectionSelected: onSectionSelected ?? (_) {},
-            child: const SizedBox.shrink(),
+            onDismiss: onDismiss,
+            child: child,
           ),
         ),
       ),
@@ -74,7 +78,13 @@ void main() {
     await tester.pump();
   }
 
-  const personalTiles = ['Account', 'Notifications', 'Desktop', 'Security'];
+  const personalTiles = [
+    'Account',
+    'Notifications',
+    'Appearance',
+    'Desktop',
+    'Security',
+  ];
   const organizationTiles = [
     'General',
     'User management',
@@ -87,6 +97,36 @@ void main() {
       expect(find.text(label), matcher, reason: label);
     }
   }
+
+  for (final (name, theme, palette) in [
+    ('light', AppTheme.light, AppPalette.light),
+    ('dark', AppTheme.dark, AppPalette.dark),
+  ]) {
+    testWidgets('the content pane uses the $name background', (tester) async {
+      await pumpShell(tester, theme: theme);
+
+      final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(scaffold.backgroundColor, palette.background);
+    });
+  }
+
+  testWidgets('Appearance sits after Notifications and selects its section', (
+    tester,
+  ) async {
+    UserProfileSection? selected;
+    await pumpShell(tester, onSectionSelected: (s) => selected = s);
+
+    final notifications = tester.getTopLeft(find.text('Notifications')).dy;
+    final appearance = tester.getTopLeft(find.text('Appearance')).dy;
+    final security = tester.getTopLeft(find.text('Security')).dy;
+    expect(appearance, greaterThan(notifications));
+    expect(appearance, lessThan(security));
+
+    await tester.tap(find.text('Appearance'));
+    await tester.pump();
+
+    expect(selected, UserProfileSection.appearance);
+  });
 
   group('Settings navigation groups', () {
     testWidgets('both groups start expanded', (tester) async {
@@ -194,6 +234,66 @@ void main() {
       await tester.pump();
 
       expect(selected, UserProfileSection.billing);
+    });
+  });
+
+  group('Escape', () {
+    testWidgets('closes settings', (tester) async {
+      var dismissed = 0;
+      await pumpShell(tester, onDismiss: () => dismissed++);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(dismissed, 1);
+    });
+
+    testWidgets('still closes settings after a text field drops focus', (
+      tester,
+    ) async {
+      var dismissed = 0;
+      await pumpShell(
+        tester,
+        onDismiss: () => dismissed++,
+        child: const TextField(key: Key('settings-field')),
+      );
+
+      await tester.tap(find.byKey(const Key('settings-field')));
+      await tester.pump();
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+
+      expect(dismissed, 1);
+    });
+
+    testWidgets('only closes a dialog opened from settings', (tester) async {
+      var dismissed = 0;
+      await pumpShell(
+        tester,
+        onDismiss: () => dismissed++,
+        child: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const AlertDialog(content: Text('Dialog body')),
+            ),
+            child: const Text('Open dialog'),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open dialog'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dialog body'), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Dialog body'), findsNothing);
+      expect(dismissed, 0);
     });
   });
 }
