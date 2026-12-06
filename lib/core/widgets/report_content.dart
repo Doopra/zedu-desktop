@@ -82,6 +82,15 @@ class _ReportMessageMenuState extends State<ReportMessageMenu> {
               child: PopupMenuButton<String>(
                 key: _menuKey,
                 tooltip: 'Message actions',
+                // A small box: it sits beside the text and must not make
+                // the message taller.
+                padding: EdgeInsets.zero,
+                iconSize: 18,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(28, 20),
+                  fixedSize: const Size(28, 20),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 icon: const Icon(Icons.more_horiz, size: 18),
                 onSelected: (value) {
                   if (value == 'copy') {

@@ -14,6 +14,88 @@ void main() {
     repository = DmRepository(api);
   });
 
+  group('DmRepository forwarding', () {
+    const attachment = {'url': 'https://files.test/notes.pdf'};
+
+    void stubPost(String path) {
+      when(
+        () => api.post<Map<String, dynamic>>(
+          path: path,
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer(
+        (_) async => const ApiResponseModel<Map<String, dynamic>>(
+          statusCode: 201,
+          data: {},
+        ),
+      );
+    }
+
+    test(
+      'preserves the original message and sends it to the chosen destination',
+      () async {
+        const path = '/channels/source/thread/forward';
+        const mentions = [
+          {'user_id': 'user-1'},
+        ];
+        stubPost(path);
+
+        await repository.forwardMessage(
+          sourceChannelId: 'source',
+          destinationId: 'destination',
+          threadId: 'original',
+          content: '<p>Read this</p>',
+          media: [attachment],
+          mentions: mentions,
+        );
+
+        verify(
+          () => api.post<Map<String, dynamic>>(
+            path: path,
+            data: {
+              'thread_id': 'original',
+              'forwarded_to_channel_id': 'destination',
+              'content': '<p>Read this</p>',
+              'media': [attachment],
+              'mentions': mentions,
+            },
+          ),
+        ).called(1);
+      },
+    );
+
+    for (final isChannel in [true, false]) {
+      test(
+        'sends only the chosen attachment to ${isChannel ? 'a channel' : 'a DM'}',
+        () async {
+          final path = isChannel
+              ? '/threads/destination'
+              : '/dms/channels/destination/threads';
+          stubPost(path);
+
+          await repository.forwardAttachment(
+            destinationId: 'destination',
+            attachment: attachment,
+            isChannel: isChannel,
+          );
+
+          final body =
+              verify(
+                    () => api.post<Map<String, dynamic>>(
+                      path: path,
+                      data: captureAny(named: 'data'),
+                    ),
+                  ).captured.single
+                  as Map<String, dynamic>;
+          expect(body['content'], '<p></p>');
+          expect(body['thread_id'], isNotEmpty);
+          expect(body['media'], [attachment]);
+          verifyNoMoreInteractions(api);
+        },
+      );
+    }
+  });
+
   group('DmRepository.sendMessage', () {
     Map<String, dynamic> sentBody() {
       final captured = verify(
@@ -248,6 +330,33 @@ void main() {
         ),
       ).called(1);
     });
+
+    test('edits through the thread route, as Zedu web does', () async {
+      when(
+        () => api.put<Map<String, dynamic>>(
+          path: any(named: 'path'),
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer(
+        (_) async => const ApiResponseModel<Map<String, dynamic>>(
+          statusCode: 200,
+          data: {},
+        ),
+      );
+
+      await repository.editMessage(
+        'channel-1',
+        content: 'Edited',
+        threadId: 'thread-1',
+      );
+
+      verify(
+        () => api.put<Map<String, dynamic>>(
+          path: '/dms/thread/thread-1/channels/channel-1',
+          data: {'content': 'Edited'},
+        ),
+      ).called(1);
+    });
   });
 
   group('DmRepository.getConversations', () {
@@ -328,5 +437,98 @@ void main() {
         expect(page.hasMore, isFalse);
       },
     );
+  });
+
+  group('DmRepository.getMessages', () {
+    void stubThreads(Map<String, dynamic> body) {
+      when(
+        () => api.get<Map<String, dynamic>>(
+          path: any(named: 'path'),
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            ApiResponseModel<Map<String, dynamic>>(data: body, statusCode: 200),
+      );
+    }
+
+    test('loads history from the DM threads route', () async {
+      stubThreads({'data': <dynamic>[]});
+
+      await repository.getMessages('ch-1', page: 2);
+
+      verify(
+        () => api.get<Map<String, dynamic>>(
+          path: '/dms/channels/ch-1/threads',
+          queryParameters: {'page': 2, 'limit': DmRepository.pageSize},
+        ),
+      ).called(1);
+    });
+
+    test('maps each thread to the message shape the chat reads', () async {
+      stubThreads({
+        'data': [
+          {
+            'thread_id': 'thread-1',
+            'message': '<p>hello</p>',
+            'user_id': 'user-2',
+            'username': 'ada',
+            'created_at': '2026-10-16T19:19:04Z',
+            'status': 'active',
+          },
+        ],
+      });
+
+      final messages = await repository.getMessages('ch-1');
+
+      expect(messages, hasLength(1));
+      final message = messages.single;
+      expect(message['id'], 'thread-1');
+      expect(message['content'], '<p>hello</p>');
+      expect(message['user_id'], 'user-2');
+      expect(message['username'], 'ada');
+      expect(message['created_at'], '2026-10-16T19:19:04Z');
+      // A status on a loaded message means "sending" or "failed" to the chat.
+      expect(message.containsKey('status'), isFalse);
+    });
+
+    test('treats a null thread list as an empty conversation', () async {
+      stubThreads({'data': null});
+
+      expect(await repository.getMessages('ch-1'), isEmpty);
+    });
+
+    test('reports a response missing the thread list', () async {
+      stubThreads({});
+
+      await expectLater(repository.getMessages('ch-1'), throwsFormatException);
+    });
+
+    test(
+      'reports an invalid response instead of showing an empty history',
+      () async {
+        stubThreads({'data': 'not a list'});
+
+        expect(repository.getMessages('ch-1'), throwsFormatException);
+      },
+    );
+
+    test('reports malformed thread entries', () async {
+      stubThreads({
+        'data': [
+          {'thread_id': 'thread-1', 'message': 'Hello'},
+          'not a thread',
+        ],
+      });
+
+      expect(repository.getMessages('ch-1'), throwsFormatException);
+    });
+
+    test('uses an empty string when the thread has no text', () {
+      final message = DmRepository.threadToMessage({'thread_id': 'thread-1'});
+
+      expect(message['id'], 'thread-1');
+      expect(message['content'], '');
+    });
   });
 }

@@ -1,0 +1,259 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1295" height="840" viewBox="0 0 1295 840" font-family="Segoe UI, system-ui, sans-serif">
+  <defs>
+    <style>
+      .ic{fill:none;stroke:#1d1c1d;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+      .icw{fill:none;stroke:#e6f0ec;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+      .icg{fill:none;stroke:#616061;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+      .t{fill:#1d1c1d}
+      .side{font-size:15px;fill:#1d1c1d}
+      .bold{font-weight:700}
+      .rl{font-size:11px;font-weight:600;fill:#1d1c1d;text-anchor:middle}
+      .badge{fill:#1b6b4d}
+      .bt{font-size:10px;font-weight:700;fill:#fff;text-anchor:middle}
+    </style>
+  </defs>
+
+  <g id="background">
+    <rect width="1295" height="840" fill="#1b6b4d"/>
+    <rect x="51" y="32" width="70" height="806" fill="#e4efea"/>
+    <rect x="121" y="32" width="347" height="806" fill="#eef5f1"/>
+    <rect x="468" y="32" width="827" height="806" fill="#ffffff"/>
+    <line x1="121" y1="32" x2="121" y2="838" stroke="#d3e0da"/>
+  </g>
+
+  <g id="title-bar">
+    <g class="icw"><path d="M22 8h14M22 12h14M22 16h14"/></g>
+    <g class="icw"><rect x="73" y="5" width="16" height="14" rx="3"/><path d="M80 5v14"/></g>
+    <g class="icw"><path d="M326 12h-15M316 7l-5 5 5 5"/></g>
+    <g class="icw" opacity="0.5"><path d="M342 12h15M352 7l5 5-5 5"/></g>
+    <g class="icw"><circle cx="382" cy="12" r="8"/><path d="M382 7v5l3 2"/></g>
+    <rect x="403" y="0" width="455" height="25" rx="5" fill="#3a8064"/>
+    <g class="icw"><circle cx="421" cy="11" r="5"/><path d="M425 15l4 4"/></g>
+    <text x="438" y="17" font-size="14" fill="#dcebe4">Search Northwind Labs</text>
+    <rect x="868" y="1" width="24" height="23" rx="5" fill="#f2c94c"/>
+    <circle cx="880" cy="12.5" r="6" fill="#2d9cdb"/>
+    <g class="icw"><circle cx="1142" cy="12" r="9"/><path d="M1139 9.5a3 3 0 1 1 3.5 3c-.5.2-.5.8-.5 1.5"/><circle cx="1142" cy="17" r=".6" fill="#e6f0ec"/></g>
+    <g class="icw"><path d="M1182 12h11"/><rect x="1228" y="7" width="10" height="10"/><path d="M1273 7l10 10M1283 7l-10 10"/></g>
+  </g>
+
+  <g id="workspace-rail">
+    <rect x="2" y="42" width="38" height="38" rx="9" fill="none" stroke="#e6f0ec" stroke-width="2"/>
+    <rect x="6" y="46" width="30" height="30" rx="6" fill="#2f80ed"/>
+    <text x="21" y="66" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">NL</text>
+    <rect x="6" y="97" width="30" height="30" rx="6" fill="#8e44ad"/>
+    <text x="21" y="117" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">PX</text>
+    <rect x="6" y="149" width="30" height="30" rx="6" fill="#d9e4df"/>
+    <text x="21" y="169" font-size="12" font-weight="700" fill="#3d4b45" text-anchor="middle">OR</text>
+    <rect x="6" y="202" width="30" height="30" rx="6" fill="#c7d5cf"/>
+    <text x="21" y="222" font-size="12" font-weight="700" fill="#3d4b45" text-anchor="middle">KT</text>
+    <rect x="6" y="254" width="30" height="30" rx="6" fill="#1fa2c9"/>
+    <text x="21" y="274" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">BL</text>
+    <rect x="6" y="306" width="30" height="30" rx="6" fill="#4f5b57"/>
+    <text x="21" y="327" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">M</text>
+    <circle cx="38" cy="304" r="3.5" fill="#9fd3bd"/>
+    <rect x="6" y="358" width="30" height="30" rx="6" fill="#27ae60"/>
+    <text x="21" y="378" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">AQ</text>
+    <g>
+      <rect x="25" y="39" width="18" height="14" rx="7" fill="#3f9c78" stroke="#1b6b4d"/><text x="34" y="50" class="bt">12</text>
+      <rect x="28" y="91" width="14" height="14" rx="7" fill="#3f9c78" stroke="#1b6b4d"/><text x="35" y="102" class="bt">4</text>
+      <rect x="28" y="143" width="14" height="14" rx="7" fill="#3f9c78" stroke="#1b6b4d"/><text x="35" y="154" class="bt">2</text>
+      <rect x="28" y="195" width="14" height="14" rx="7" fill="#3f9c78" stroke="#1b6b4d"/><text x="35" y="206" class="bt">6</text>
+      <rect x="28" y="247" width="14" height="14" rx="7" fill="#3f9c78" stroke="#1b6b4d"/><text x="35" y="258" class="bt">3</text>
+      <rect x="25" y="351" width="18" height="14" rx="7" fill="#3f9c78" stroke="#1b6b4d"/><text x="34" y="362" class="bt">21</text>
+    </g>
+    <g class="icw"><path d="M21 418v14M14 425h14"/></g>
+  </g>
+
+  <g id="icon-rail">
+    <g id="rail-assistant">
+      <rect x="77" y="52" width="18" height="17" rx="5" class="ic"/><circle cx="83" cy="60" r="1" fill="#1d1c1d"/><circle cx="89" cy="60" r="1" fill="#1d1c1d"/><path d="M83 64h6" class="ic"/>
+      <text x="86" y="95" class="rl">Assistant</text>
+    </g>
+    <g id="rail-home">
+      <rect x="68" y="113" width="36" height="36" rx="9" fill="#c6dcd2"/>
+      <path d="M79 133l7-6 7 6v6h-14z" fill="#1d1c1d"/>
+      <circle cx="97" cy="119" r="3.5" fill="#1b6b4d" stroke="#e4efea" stroke-width="1.5"/>
+      <text x="86" y="163" class="rl">Home</text>
+    </g>
+    <g id="rail-dms">
+      <path d="M78 205a8 8 0 1 1 3 3l-4 1z" class="ic"/><path d="M89 194a7 7 0 0 1 6 9" class="ic"/>
+      <rect x="94" y="178" width="15" height="14" rx="7" fill="#e4efea" stroke="#c6d6cf"/><text x="101.5" y="189" font-size="10" font-weight="700" fill="#1d1c1d" text-anchor="middle">2</text>
+      <text x="86" y="231" class="rl">DMs</text>
+    </g>
+    <g id="rail-activity">
+      <path d="M79 271v-6a7 7 0 0 1 14 0v6l2 3h-18z M83 277a3 3 0 0 0 6 0" class="ic"/>
+      <rect x="88" y="245" width="21" height="15" rx="7.5" fill="#1b6b4d"/><text x="98.5" y="256" class="bt">9</text>
+      <text x="86" y="299" class="rl">Activity</text>
+    </g>
+    <g id="rail-files">
+      <rect x="79" y="327" width="12" height="15" rx="3" class="ic"/><path d="M83 325h7a4 4 0 0 1 4 4v9" class="ic"/>
+      <text x="86" y="367" class="rl">Files</text>
+    </g>
+    <g id="rail-todos">
+      <circle cx="86" cy="402" r="8.5" class="ic"/><path d="M82 402l3 3 5-6" class="ic"/>
+      <rect x="94" y="382" width="15" height="14" rx="7" fill="#e4efea" stroke="#c6d6cf"/><text x="101.5" y="393" font-size="10" font-weight="700" fill="#1d1c1d" text-anchor="middle">1</text>
+      <text x="86" y="435" class="rl">To-dos</text>
+    </g>
+    <g id="rail-agents">
+      <circle cx="81" cy="466" r="3" class="ic"/><circle cx="91" cy="466" r="3" class="ic"/><circle cx="81" cy="476" r="3" class="ic"/><circle cx="91" cy="476" r="3" class="ic"/>
+      <text x="86" y="503" class="rl">Agents</text>
+      <text x="86" y="515" class="rl">&amp; tools</text>
+    </g>
+    <g id="rail-admin">
+      <circle cx="86" cy="571" r="3" class="ic"/>
+      <path d="M86 562l2 1.5 2.5-.5 1 2.3 2.3 1-.5 2.5 1.5 2-1.5 2 .5 2.5-2.3 1-1 2.3-2.5-.5-2 1.5-2-1.5-2.5.5-1-2.3-2.3-1 .5-2.5-1.5-2 1.5-2-.5-2.5 2.3-1 1-2.3 2.5.5z" class="ic"/>
+      <text x="86" y="604" class="rl">Admin</text>
+    </g>
+    <g id="rail-bottom">
+      <circle cx="86" cy="695" r="18" fill="#cfe0d8"/><path d="M86 687v16M78 695h16" class="icg"/>
+      <circle cx="86" cy="746" r="18" fill="#cfe0d8"/><path d="M90 739a8 8 0 1 0 3 10 6 6 0 0 1-3-10z" class="icg"/>
+      <rect x="68" y="782" width="36" height="36" rx="8" fill="#e67e22"/>
+      <text x="86" y="805" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">JD</text>
+      <circle cx="100" cy="814" r="5" fill="#2bac76" stroke="#e4efea" stroke-width="2"/>
+    </g>
+  </g>
+
+  <g id="sidebar">
+    <g id="sidebar-header">
+      <text x="137" y="63" font-size="18" font-weight="800" class="t">Northwind Labs</text>
+      <path d="M273 54l4 4 4-4" class="ic"/>
+      <g class="ic"><circle cx="412" cy="56" r="3"/><circle cx="412" cy="56" r="7.5" stroke-dasharray="3 1.6"/></g>
+      <g class="ic"><path d="M446 49h-7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/><path d="M445 59l9-9 1.5 1.5-9 9h-1.5z"/></g>
+    </g>
+    <g id="upgrade-button">
+      <rect x="137.5" y="89.5" width="314" height="35" rx="7" fill="#fff" stroke="#b9c7c1"/>
+      <path d="M221 114l3-7 8-5-1 9-6 4z M219 116l-3 3" class="ic"/>
+      <text x="306" y="113" font-size="15" font-weight="700" class="t" text-anchor="middle">Upgrade plan</text>
+    </g>
+    <g id="find-conversation">
+      <rect x="130.5" y="141.5" width="328" height="27" rx="6" fill="#fff" stroke="#d6e0dc"/>
+      <path d="M137 151h6M137 155h4M137 159h6" class="ic" stroke-width="1.2"/><circle cx="146" cy="155" r="3.5" class="ic" stroke-width="1.2"/>
+      <text x="154" y="160" font-size="13" fill="#454245">Find a conversation...</text>
+    </g>
+    <g id="sidebar-nav">
+      <path d="M139 197v-3a7 7 0 0 1 14 0v3M139 195h3v6h-3zM150 195h3v6h-3z" class="ic"/>
+      <text x="161" y="200" class="side">Huddles</text>
+      <rect x="223" y="179" width="144" height="28" rx="14" fill="#1b6b4d"/>
+      <path d="M238 198v-9M234 192l4-4 4 4" fill="none" stroke="#fff" stroke-width="1.5"/>
+      <text x="248" y="197" font-size="13" font-weight="700" fill="#fff">Unread mentions</text>
+      <path d="M137 227l12-8-3 12-3-4z" class="ic"/>
+      <text x="161" y="228" class="side">Drafts &amp; sent</text>
+      <path d="M424 228l7-7 2 2-7 7h-2z" class="ic" stroke-width="1.3"/>
+      <text x="437" y="228" font-size="13" class="t">30</text>
+      <path d="M140 243h10v14l-5-4-5 4z" class="ic"/>
+      <text x="161" y="256" class="side">Saved</text>
+      <rect x="139" y="271" width="12" height="13" rx="2" class="ic"/><path d="M142 276h6M142 279h4" class="ic" stroke-width="1.2"/>
+      <text x="161" y="284" class="side">Directories</text>
+      <line x1="133" y1="304.5" x2="456" y2="304.5" stroke="#d3ddd9"/>
+    </g>
+    <g id="starred">
+      <path d="M145 323l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" class="ic" stroke-width="1.3"/>
+      <text x="161" y="336" class="side">Starred</text>
+      <text x="153" y="362" font-size="13" fill="#454245">Drop items here to keep them close</text>
+    </g>
+    <g id="channels">
+      <rect x="138" y="405" width="13" height="13" rx="3" class="ic" stroke-width="1.3"/><path d="M142 409h5M142 414h5M143 407l-1 9M147 407l-1 9" class="ic" stroke-width="1"/>
+      <text x="161" y="418" class="side">Channels</text>
+      <g font-size="15" fill="#1d1c1d">
+        <text x="154" y="446" fill="#454245">#</text><text x="177" y="446">general</text>
+        <text x="154" y="474" fill="#454245">#</text><text x="177" y="474">design-crit</text>
+        <text x="154" y="502" font-weight="700">#</text><text x="177" y="502" font-weight="700">alerts-payments</text>
+        <text x="154" y="530" font-weight="700">#</text><text x="177" y="530" font-weight="700">alerts-onboarding</text>
+        <text x="154" y="558" font-weight="700">#</text><text x="177" y="558" font-weight="700">release-notes</text>
+      </g>
+      <path d="M437 473l7-7 2 2-7 7h-2z" class="icg" stroke-width="1.3"/>
+      <path d="M437 557l7-7 2 2-7 7h-2z" class="icg" stroke-width="1.3"/>
+      <path d="M160 575v10M155 580h10" class="ic" stroke-width="1.3"/>
+      <text x="177" y="586" class="side">Add channels</text>
+    </g>
+    <g id="direct-messages">
+      <path d="M140 626a6 6 0 1 1 3 3l-3 .5z" class="ic" stroke-width="1.3"/>
+      <text x="161" y="624" class="side">Direct messages</text>
+      <g font-size="15" font-weight="700" fill="#1d1c1d">
+        <circle cx="160" cy="646" r="8" fill="#d35400"/><text x="160" y="650" font-size="8" fill="#fff" text-anchor="middle">PN</text>
+        <circle cx="167" cy="653" r="3.5" fill="#2bac76" stroke="#eef5f1" stroke-width="1.5"/>
+        <text x="177" y="652">priya</text>
+        <circle cx="160" cy="674" r="8" fill="#2980b9"/><text x="160" y="678" font-size="8" fill="#fff" text-anchor="middle">TB</text>
+        <circle cx="167" cy="681" r="3.5" fill="#2bac76" stroke="#eef5f1" stroke-width="1.5"/>
+        <text x="177" y="680">tomas</text>
+        <circle cx="160" cy="702" r="8" fill="#8e44ad"/><text x="160" y="706" font-size="8" fill="#fff" text-anchor="middle">LF</text>
+        <circle cx="167" cy="709" r="3.5" fill="#2bac76" stroke="#eef5f1" stroke-width="1.5"/>
+        <text x="177" y="708">lena</text>
+      </g>
+      <rect x="429" y="637" width="25" height="18" rx="9" class="badge"/><text x="441.5" y="650" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+      <rect x="429" y="665" width="25" height="18" rx="9" class="badge"/><text x="441.5" y="678" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+      <rect x="429" y="693" width="25" height="18" rx="9" class="badge"/><text x="441.5" y="706" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+    </g>
+    <g id="apps">
+      <circle cx="141" cy="737" r="2.5" class="ic" stroke-width="1.2"/><circle cx="149" cy="737" r="2.5" class="ic" stroke-width="1.2"/><circle cx="141" cy="745" r="2.5" class="ic" stroke-width="1.2"/><circle cx="149" cy="745" r="2.5" class="ic" stroke-width="1.2"/>
+      <text x="161" y="746" class="side">Apps</text>
+      <rect x="152" y="761" width="15" height="15" rx="4" fill="#16a085"/><path d="M156 768.5h7M159.5 765v7" stroke="#fff" stroke-width="1.6"/>
+      <text x="177" y="774" class="side bold">Helper</text>
+      <rect x="429" y="759" width="25" height="18" rx="9" class="badge"/><text x="441.5" y="772" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+    </g>
+  </g>
+
+  <g id="main">
+    <g id="main-header">
+      <text x="486" y="63" font-size="18" font-weight="800" class="t">New message</text>
+      <text x="605" y="63" font-size="13" fill="#616061">Draft saved just now</text>
+      <rect x="1041" y="39" width="197" height="35" rx="17.5" fill="#e3f1fb"/>
+      <path d="M1063 50l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z M1056 47l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z" fill="none" stroke="#1264a3" stroke-width="1.2"/>
+      <text x="1075" y="61" font-size="13" font-weight="600" fill="#1264a3">DM with external people</text>
+      <path d="M1215 51l10 10M1225 51l-10 10" stroke="#1264a3" stroke-width="1.6" stroke-linecap="round"/>
+      <g fill="#1d1c1d"><circle cx="1264" cy="49" r="1.7"/><circle cx="1264" cy="57" r="1.7"/><circle cx="1264" cy="65" r="1.7"/></g>
+    </g>
+    <g id="to-field">
+      <text x="488" y="112" font-size="15" fill="#454245">To:</text>
+      <text x="527" y="112" font-size="15" fill="#616061">#a-channel, @someone or name@example.com</text>
+    </g>
+    <g id="autocomplete">
+      <rect x="502.5" y="120.5" width="785" height="264" rx="4" fill="#fff" stroke="#d6d6d6"/>
+      <rect x="503" y="133" width="770" height="32" fill="#ededed"/>
+      <rect x="1276" y="138" width="7" height="78" rx="3.5" fill="#9b9b9b"/>
+      <path d="M1276 130l3.5-4 3.5 4z M1276 375l3.5 4 3.5-4z" fill="#616061"/>
+      <g font-size="15">
+        <rect x="527" y="140" width="18" height="18" rx="4" fill="#d35400"/><text x="536" y="152.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">PN</text>
+        <text x="555" y="155" font-weight="700" class="t">priya</text><circle cx="603" cy="149.5" r="4.5" fill="#2bac76"/><text x="618" y="155" fill="#454245">Priya Nair</text>
+        <rect x="1207" y="140" width="43" height="20" rx="4" fill="#f8f8f8" stroke="#dedede"/><text x="1228.5" y="154.5" font-size="12" fill="#454245" text-anchor="middle">Enter</text>
+
+        <rect x="527" y="172" width="18" height="18" rx="4" fill="#2980b9"/><text x="536" y="184.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">TB</text>
+        <text x="555" y="187" font-weight="700" class="t">tomas</text><circle cx="609" cy="181.5" r="4" fill="none" stroke="#616061" stroke-width="1.4"/><text x="623" y="187" fill="#454245">Tomas Berg</text>
+
+        <rect x="527" y="204" width="18" height="18" rx="4" fill="#8e44ad"/><text x="536" y="216.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">LF</text>
+        <text x="555" y="219" font-weight="700" class="t">lena</text><circle cx="597" cy="213.5" r="4" fill="none" stroke="#616061" stroke-width="1.4"/><text x="611" y="219" fill="#454245">Lena Fischer</text>
+
+        <rect x="527" y="236" width="18" height="18" rx="4" fill="#27ae60"/><text x="536" y="248.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">DR</text>
+        <text x="555" y="251" font-weight="700" class="t">diego.ruiz</text><circle cx="642" cy="245.5" r="4.5" fill="#2bac76"/>
+
+        <rect x="527" y="268" width="18" height="18" rx="4" fill="#c0392b"/><text x="536" y="280.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">AO</text>
+        <text x="555" y="283" font-weight="700" class="t">amara</text><circle cx="612" cy="277.5" r="4" fill="none" stroke="#616061" stroke-width="1.4"/><text x="626" y="283" fill="#454245">Amara Okafor</text>
+
+        <rect x="527" y="300" width="18" height="18" rx="4" fill="#16a085"/><text x="536" y="312.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">KM</text>
+        <text x="555" y="315" font-weight="700" class="t">kofi. m</text><circle cx="616" cy="309.5" r="4.5" fill="#2bac76"/>
+
+        <rect x="527" y="332" width="18" height="18" rx="4" fill="#f39c12"/><text x="536" y="344.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">MC</text>
+        <text x="555" y="347" font-weight="700" class="t">mei</text><circle cx="592" cy="341.5" r="4.5" fill="#2bac76"/>
+
+        <rect x="527" y="364" width="18" height="18" rx="4" fill="#34495e"/><text x="536" y="376.5" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">RC</text>
+        <text x="555" y="379" font-weight="700" class="t">rafael</text><circle cx="608" cy="373.5" r="4.5" fill="#2bac76"/><text x="622" y="379" fill="#454245">Rafael Costa</text>
+      </g>
+    </g>
+    <g id="composer">
+      <rect x="488.5" y="735.5" width="789" height="83" rx="8" fill="#fff" stroke="#d6d6d6"/>
+      <text x="501" y="760" font-size="15" fill="#616061">Write a new message</text>
+      <circle cx="509" cy="793" r="13" fill="#ededed"/><path d="M509 786v14M502 793h14" class="icg"/>
+      <text x="529" y="799" font-size="16" fill="#454245">Aa</text>
+      <circle cx="571" cy="793" r="7.5" class="icg"/><circle cx="568.5" cy="791" r=".8" fill="#616061"/><circle cx="573.5" cy="791" r=".8" fill="#616061"/><path d="M568 795.5a4 4 0 0 0 6 0" class="icg" stroke-width="1.3"/>
+      <circle cx="602" cy="793" r="3" class="icg"/><path d="M605 793v1.5a2.5 2.5 0 0 0 5 0V793a8 8 0 1 0-3 6.2" class="icg"/>
+      <line x1="625" y1="783" x2="625" y2="803" stroke="#dddddd"/>
+      <rect x="640" y="787" width="11" height="11" rx="2" class="icg"/><path d="M651 791l5-3v10l-5-3" class="icg"/>
+      <rect x="677" y="785" width="6" height="10" rx="3" class="icg"/><path d="M674 792a6 6 0 0 0 12 0M680 798v3" class="icg"/>
+      <line x1="703" y1="783" x2="703" y2="803" stroke="#dddddd"/>
+      <rect x="718" y="785" width="15" height="15" rx="3" class="icg"/><path d="M723 797l5-9" class="icg"/>
+      <path d="M1219 786l15 7-15 7 2-7z" fill="#9b9b9b"/>
+      <line x1="1243" y1="784" x2="1243" y2="802" stroke="#e6e6e6"/>
+      <path d="M1253 791l4 4 4-4" fill="none" stroke="#9b9b9b" stroke-width="1.4"/>
+    </g>
+  </g>
+</svg>

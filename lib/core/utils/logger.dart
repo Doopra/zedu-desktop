@@ -28,6 +28,10 @@ enum LogLevel {
 abstract final class AppLogger {
   AppLogger._();
 
+  /// Also receives every logged line, with its error, while a GUI test runs
+  /// (see `GuiTestRunner`). Null otherwise.
+  static void Function(String line)? sink;
+
   static void v(String message, {String? tag}) =>
       _log(LogLevel.verbose, message, tag: tag);
 
@@ -83,6 +87,17 @@ abstract final class AppLogger {
     Object? error,
     StackTrace? stackTrace,
   }) {
+    StartupLog.record(
+      level.name,
+      tag,
+      message,
+      error: error,
+      stackTrace: stackTrace,
+    );
+    sink?.call(
+      '${level.name} ${tag ?? 'AppLogger'}: $message'
+      '${error == null ? '' : ' | $error'}',
+    );
     if (kReleaseMode && level.value < LogLevel.warning.value) return;
 
     dev.log(
