@@ -30,6 +30,8 @@ steps:
     text: Direct messages
     timeout_ms: 15000
   - type: wait_for
+    key: user_menu_button
+    timeout_ms: 5000
   - type: tap
     key: user_menu_button
   - type: tap

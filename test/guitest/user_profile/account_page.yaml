@@ -31,7 +31,7 @@ steps:
 
   # The avatar shows initials for an account without a photo.
   - type: tap
-    key: user_menu_avatar_initials
+    key: user_menu_button
   - type: tap
     text: Preferences…
   - type: tap

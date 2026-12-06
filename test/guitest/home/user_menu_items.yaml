@@ -31,7 +31,7 @@ steps:
     timeout_ms: 20000
 
   - type: tap
-    key: user_menu_avatar_initials
+    key: user_menu_button
   - type: wait_for
     text: Account settings
   - type: expect_text
