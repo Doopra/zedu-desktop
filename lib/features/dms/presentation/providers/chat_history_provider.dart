@@ -116,6 +116,43 @@ class ChatHistoryNotifier extends ChangeNotifier {
     _startPolling();
   }
 
+  /// The local message store, or null when there is none. A channel view
+  /// keeps one of these histories too, for its sends; channels are stored
+  /// by their own history, so a known channel gets none.
+  MessageCache? get _cache {
+    try {
+      final channels = ref.exists(channelProvider)
+          ? ref.read(channelProvider).value
+          : null;
+      if (channels?.any((c) => c.id == channelId) ?? false) return null;
+      return ref.read(messageCacheProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// True once page 1 has come from the server, so older pages can follow.
+  bool _firstPageLoaded = false;
+
+  /// Shows the stored copy of the newest page at once, while the server is
+  /// asked for the current one.
+  void _showStoredPage() {
+    if (messages.isNotEmpty) return;
+    final stored = _cache?.dmMessages(channelId, limit: DmRepository.pageSize);
+    final visible = (stored ?? const <Map<String, dynamic>>[])
+        .where((m) => !_isCleared(m))
+        .toList();
+    if (visible.isEmpty) return;
+    AppLogger.d(
+      'Showing ${visible.length} stored messages for $channelId',
+      tag: _tag,
+    );
+    messages = visible;
+    _markSeen(visible);
+    isLoading = false;
+    notifyListeners();
+  }
+
   Future<void> _loadFirstPage() async {
     try {
       _clearedAt = await ref
@@ -123,10 +160,13 @@ class ChatHistoryNotifier extends ChangeNotifier {
           .clearedAt(channelId);
     } catch (_) {}
     if (_isDisposed) return;
+    _showStoredPage();
     try {
       final repository = ref.read(dmRepositoryProvider);
       final loaded = await repository.getMessages(channelId, page: 1);
       if (_isDisposed) return;
+      _cache?.saveDmNewest(channelId, loaded);
+      _firstPageLoaded = true;
       final visible = loaded.where((m) => !_isCleared(m)).toList();
       // Keep messages sent (or failing to send) while the history was missing.
       final unsent = messages.where((m) => m['status'] != null);
@@ -197,6 +237,10 @@ class ChatHistoryNotifier extends ChangeNotifier {
         });
   }
 
+  /// Fetches new messages now instead of at the next tick, e.g. when a
+  /// realtime event says one arrived.
+  Future<void> pollNow() => _pollForNewMessages();
+
   /// True while a poll request is running. A slow response must not be
   /// overlapped by the next tick, or requests pile up (#2656).
   bool _pollInFlight = false;
@@ -211,6 +255,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
       final fresh = await repository.getMessages(channelId, page: 1);
       // Reading the user and the notification service needs a live ref.
       if (_isDisposed) return;
+      _cache?.saveDmNewest(channelId, fresh);
 
       // A message edited elsewhere keeps its id, so it is not "new": replace
       // its text in place, without a notification or a second copy.
@@ -423,7 +468,8 @@ class ChatHistoryNotifier extends ChangeNotifier {
   }
 
   Future<void> loadMore() async {
-    if (isLoading || !hasMore || loadFailed) return;
+    // Until page 1 comes from the server, the list may be the stored copy.
+    if (isLoading || !hasMore || loadFailed || !_firstPageLoaded) return;
 
     isLoading = true;
     loadMoreFailed = false;
@@ -437,6 +483,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
         page: nextPage,
       );
       if (_isDisposed) return;
+      _cache?.saveDmOlder(channelId, newMessages, pageNumber: nextPage);
 
       // A message that arrived since page 1 loaded shifts the page
       // boundaries, so this page can repeat messages already loaded. Skip any
@@ -512,7 +559,7 @@ class ChatHistoryNotifier extends ChangeNotifier {
         if (_isDisposed) return false;
         await Future<void>.delayed(const Duration(milliseconds: 50));
       }
-      if (_isDisposed || !hasMore) break;
+      if (_isDisposed || isLoaded() || !hasMore) break;
       final before = page;
       await loadMore();
       if (_isDisposed || page == before) return false;
@@ -852,6 +899,9 @@ class ChatHistoryNotifier extends ChangeNotifier {
     try {
       final repository = ref.read(dmRepositoryProvider);
       await repository.deleteMessage(threadId: threadId, channelId: channelId);
+      _cache
+        ?..deleteDmMessage(channelId, threadId)
+        ..deleteDmMessage(channelId, messageId);
     } catch (_) {
       if (_isDisposed) return;
       _deletedIds.remove(messageId);

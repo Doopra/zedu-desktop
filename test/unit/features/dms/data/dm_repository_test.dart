@@ -330,6 +330,33 @@ void main() {
         ),
       ).called(1);
     });
+
+    test('edits through the thread route, as Zedu web does', () async {
+      when(
+        () => api.put<Map<String, dynamic>>(
+          path: any(named: 'path'),
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer(
+        (_) async => const ApiResponseModel<Map<String, dynamic>>(
+          statusCode: 200,
+          data: {},
+        ),
+      );
+
+      await repository.editMessage(
+        'channel-1',
+        content: 'Edited',
+        threadId: 'thread-1',
+      );
+
+      verify(
+        () => api.put<Map<String, dynamic>>(
+          path: '/dms/thread/thread-1/channels/channel-1',
+          data: {'content': 'Edited'},
+        ),
+      ).called(1);
+    });
   });
 
   group('DmRepository.getConversations', () {

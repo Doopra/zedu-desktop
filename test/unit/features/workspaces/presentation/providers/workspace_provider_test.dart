@@ -9,6 +9,32 @@ class MockApiBaseService extends Mock implements ApiBaseService {}
 
 class MockSecureStorageService extends Mock implements SecureStorageService {}
 
+/// Signed in, with the session on [currentOrg].
+class _SignedInAuth extends AuthNotifier {
+  _SignedInAuth(this.currentOrg);
+  final String currentOrg;
+
+  @override
+  AuthState build() => AuthState(
+    status: AuthStatus.authenticated,
+    user: User(
+      id: 'user-1',
+      firstName: 'Test',
+      lastName: 'User',
+      email: 'test@example.com',
+      phone: '',
+      username: 'testuser',
+      isVerified: true,
+      isOnboarded: true,
+      createdAt: DateTime(2026),
+      currentOrg: currentOrg,
+      currentOrganisationSlug: '',
+      avatarUrl: '',
+      defaultAvatarUrl: '',
+    ),
+  );
+}
+
 const _demoNames = [
   'HNG Workspace',
   'TeamFlow Collective',
@@ -220,6 +246,28 @@ void main() {
       expect(state.selectedWorkspace?.id, 'org-1');
       expect(state.workspaces.every((w) => w.unreadCount == 0), isTrue);
     });
+
+    test(
+      'starts on the workspace the session is in, not the first one',
+      () async {
+        registerConfig(usesMockData: false);
+        stubOrganisations([
+          {'id': 'org-1', 'name': 'Riverside Academy', 'logo_url': ''},
+          {'id': 'org-2', 'name': 'Cohort 13', 'logo_url': ''},
+        ]);
+        final container = ProviderContainer(
+          overrides: [
+            authNotifierProvider.overrideWith(() => _SignedInAuth('org-2')),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+
+        final state = await loadWorkspaces(container);
+
+        expect(state.selectedWorkspace?.id, 'org-2');
+      },
+    );
 
     test(
       'shows each organisation member total from pagination metadata',

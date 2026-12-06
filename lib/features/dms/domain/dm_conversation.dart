@@ -80,8 +80,24 @@ class DmConversation {
 
   /// This conversation with [thread] as its newest message, so its preview
   /// and [lastActivityAt] show it.
-  DmConversation withLatestMessage(DmPreviewThread thread) => DmConversation(
-    channelId: channelId,
+  DmConversation withLatestMessage(
+    DmPreviewThread thread, {
+    int? unreadCount,
+  }) => _withUnread(unreadCount ?? this.unreadCount, thread: thread);
+
+  DmConversation withUnreadCount(int count) => _withUnread(count);
+
+  /// This conversation once the server has given it [channelId], for a DM
+  /// that had no channel yet.
+  DmConversation withChannel(String channelId) =>
+      _withUnread(unreadCount, channelId: channelId);
+
+  DmConversation _withUnread(
+    int count, {
+    DmPreviewThread? thread,
+    String? channelId,
+  }) => DmConversation(
+    channelId: channelId ?? this.channelId,
     username: username,
     participantId: participantId,
     participantEmail: participantEmail,
@@ -94,10 +110,14 @@ class DmConversation {
     threadCount: threadCount,
     lastThreadId: lastThreadId,
     lastReadAt: lastReadAt,
-    previewMessage: thread.message.isEmpty ? previewMessage : thread.message,
-    previewThreads: [thread, ...previewThreads],
+    previewMessage: thread == null || thread.message.isEmpty
+        ? previewMessage
+        : thread.message,
+    previewThreads: thread == null
+        ? previewThreads
+        : [thread, ...previewThreads],
     participants: participants,
-    unreadCount: unreadCount,
+    unreadCount: count,
   );
 
   factory DmConversation.fromJson(Map<String, dynamic> json) {

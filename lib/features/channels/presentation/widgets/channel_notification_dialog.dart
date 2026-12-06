@@ -60,10 +60,13 @@ class _ChannelNotificationDialogState
   Future<void> _save() async {
     setState(() => _saving = true);
     final overlay = Overlay.of(context, rootOverlay: true);
+    final container = ProviderScope.containerOf(context, listen: false);
     try {
       await ref
           .read(channelNotificationServiceProvider)
           .save(widget.channel.id, _preference);
+      // Desktop notifications read the mutes from their own copy.
+      container.invalidate(mutedChannelIdsProvider);
       if (!mounted) return;
       Navigator.of(context).pop();
       AppToastService.showWith(

@@ -261,4 +261,31 @@ void main() {
     );
     expect(ChannelMessage.fromJson({'message': 'a'}).edited, isFalse);
   });
+
+  test('ChannelMessage.fromJson reads the thread summary', () {
+    final message = ChannelMessage.fromJson({
+      'thread_id': 't-1',
+      'message': 'Please migrate',
+      'message_count': 4,
+      'last_reply': '2026-09-28T20:39:00Z',
+      'messages': [
+        {'user_id': 'u-2', 'full_name': 'Kenny', 'avatar_url': 'k.png'},
+        {'user_id': 'u-1', 'username': 'mark'},
+        {'user_id': 'u-2', 'full_name': 'Kenny'},
+      ],
+    });
+
+    expect(message.replyCount, 4);
+    expect(message.lastReplyAt, DateTime.utc(2026, 9, 28, 20, 39).toLocal());
+    expect(message.repliers.map((r) => r.name), ['Kenny', 'mark']);
+    expect(message.repliers.first.avatarUrl, 'k.png');
+    expect(message.isReply, isFalse);
+  });
+
+  test('a message without replies has no thread summary', () {
+    final message = ChannelMessage.fromJson({'thread_id': 't-1'});
+    expect(message.replyCount, 0);
+    expect(message.repliers, isEmpty);
+    expect(message.lastReplyAt, isNull);
+  });
 }

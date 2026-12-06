@@ -162,9 +162,10 @@ class _NotificationBellButtonState
             link: _layerLink,
             child: InkWell(
               onTap: _openPanel,
-              borderRadius: BorderRadius.circular(AppRadii.r8),
+              customBorder: const CircleBorder(),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 7),
+                // Slack's rail: 36 px circles on a 52 px pitch.
+                padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -172,10 +173,10 @@ class _NotificationBellButtonState
                       width: AppSizes.hit36,
                       height: AppSizes.hit36,
                       decoration: BoxDecoration(
-                        color: isOpen || widget.selected
-                            ? colors.onPrimary.withValues(alpha: 0.2)
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(AppRadii.r8),
+                        color: colors.onPrimary.withValues(
+                          alpha: isOpen || widget.selected ? 0.2 : 0.1,
+                        ),
+                        shape: BoxShape.circle,
                       ),
                       child: Icon(
                         Icons.notifications_none_outlined,

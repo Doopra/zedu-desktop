@@ -859,7 +859,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
       _repository.getOrganization(orgId: orgId),
       _repository.getTeamMembers(orgId: orgId),
       _repository.getRolesAndPermissions(orgId: orgId),
-      _repository.getBillingInfo(),
+      _repository.getBillingInfo(orgId: orgId),
     ]);
 
     // A newer load started, or the workspace changed, while this was loading:

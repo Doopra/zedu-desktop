@@ -5,8 +5,10 @@ import 'package:zedu/features/features.dart';
 /// Private channels are listed apart, under a "Private" heading that can be
 /// collapsed.
 class SidebarChannelList extends ConsumerStatefulWidget {
-  const SidebarChannelList({super.key, this.onNavigate});
+  const SidebarChannelList({super.key, this.embedded = false, this.onNavigate});
 
+  /// Let the surrounding sidebar scroll these rows along with its other items.
+  final bool embedded;
   final VoidCallback? onNavigate;
 
   @override
@@ -46,6 +48,7 @@ class _SidebarChannelListState extends ConsumerState<SidebarChannelList> {
       unreadCount: channel.unreadCount,
       isPrivate: channel.isPrivate,
       selected:
+          !widget.embedded &&
           activeChat.type == ActiveChatType.channel &&
           (activeChat.channelId == channel.id ||
               (activeChat.channelId == null && activeChat.id == channel.name)),
@@ -59,43 +62,49 @@ class _SidebarChannelListState extends ConsumerState<SidebarChannelList> {
           showChannelRowMenu(context, ref, channel, position),
     );
 
+    final rows = <Widget>[
+      if (channelState.hasError)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Unable to load channels.',
+                  style: TextStyle(color: colors.error, fontSize: 13),
+                ),
+              ),
+              TextButton(
+                onPressed: channelState.isLoading
+                    ? null
+                    : () => ref.read(channelProvider.notifier).retryLoad(),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      for (final channel in channels)
+        if (!channel.isPrivate) item(channel),
+      if (privateChannels.isNotEmpty) ...[
+        _PrivateHeading(
+          expanded: _privateExpanded,
+          onToggle: () => setState(() => _privateExpanded = !_privateExpanded),
+        ),
+        if (_privateExpanded) ...privateChannels.map(item),
+      ],
+    ];
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 240),
       child: ListView(
         shrinkWrap: true,
         padding: EdgeInsets.zero,
-        children: [
-          if (channelState.hasError)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Unable to load channels.',
-                      style: TextStyle(color: colors.error, fontSize: 13),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: channelState.isLoading
-                        ? null
-                        : () => ref.read(channelProvider.notifier).retryLoad(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          for (final channel in channels)
-            if (!channel.isPrivate) item(channel),
-          if (privateChannels.isNotEmpty) ...[
-            _PrivateHeading(
-              expanded: _privateExpanded,
-              onToggle: () =>
-                  setState(() => _privateExpanded = !_privateExpanded),
-            ),
-            if (_privateExpanded) ...privateChannels.map(item),
-          ],
-        ],
+        children: rows,
       ),
     );
   }
@@ -124,7 +133,7 @@ class _PrivateHeading extends StatelessWidget {
           padding: const EdgeInsets.only(
             left: AppSpacing.s8 + 6,
             right: AppSpacing.s16,
-            top: AppSpacing.s16,
+            top: AppSpacing.s12,
           ),
           child: SizedBox(
             height: AppSizes.sidebarRow,
@@ -200,26 +209,25 @@ class _SidebarChannelItem extends StatelessWidget {
           onTap: onTap,
           onSecondaryTapUp: (details) => onSecondaryTap(details.globalPosition),
           child: Padding(
+            // Slack's measurements: badge 6 px from the row's right edge.
             padding: const EdgeInsets.only(
-              left: AppSpacing.s20,
-              right: AppSpacing.s12,
+              left: AppSizes.sidebarRowLead,
+              right: 6,
             ),
             child: Row(
               children: [
                 SizedBox.square(
-                  dimension: AppSizes.icon20,
+                  dimension: AppSizes.sidebarIconBox,
                   child: Center(
-                    child: isPrivate
-                        ? Icon(
-                            Icons.lock_outline,
-                            semanticLabel: 'Private channel',
-                            color: foreground,
-                            size: AppSizes.icon16,
-                          )
-                        : Text('#', style: labelStyle),
+                    child: Icon(
+                      isPrivate ? Icons.lock_outline : Icons.tag,
+                      semanticLabel: isPrivate ? 'Private channel' : null,
+                      color: foreground,
+                      size: AppSizes.sidebarIconBox,
+                    ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.s8),
+                const SizedBox(width: AppSizes.sidebarIconGap),
                 Expanded(
                   child: Text(
                     label,

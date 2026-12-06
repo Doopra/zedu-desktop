@@ -128,6 +128,7 @@ final dmConversationActionsProvider =
     );
 
 class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
+  final Map<String, DateTime> _readGroupActivity = {};
   int _currentPage = 1;
   bool _hasMore = true;
 
@@ -150,6 +151,20 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
   @override
   Future<List<DmConversation>> build() async {
     final orgId = ref.watch(currentOrgIdProvider);
+    _readGroupActivity.clear();
+    ref.listen(selectedDmProvider, (previous, next) {
+      if (next?.isGroupConversation == true &&
+          previous?.channelId != next?.channelId) {
+        _clearGroupUnread(next!.channelId);
+      }
+    });
+    ref.listen(homeSidebarProvider, (_, next) {
+      if (next != HomeSidebarType.dms) return;
+      final selected = ref.read(selectedDmProvider);
+      if (selected != null && selected.isGroupConversation) {
+        _clearGroupUnread(selected.channelId);
+      }
+    });
     _listVersion++;
     _loadMoreFailed = false;
     _loadingMoreVersion = null;
@@ -182,7 +197,16 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
       ];
     }
 
-    return results.conversations;
+    return [
+      for (final conversation in results.conversations)
+        if (_readGroupActivity[conversation.channelId]
+            case final DateTime readActivity
+            when conversation.isGroupConversation &&
+                !conversation.lastActivityAt.isAfter(readActivity))
+          conversation.withUnreadCount(0)
+        else
+          conversation,
+    ];
   }
 
   Future<void> loadMore() async {
@@ -226,11 +250,102 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     }
   }
 
+  void _clearGroupUnread(String channelId) {
+    final current = state.value;
+    if (current == null) return;
+    final conversation = current
+        .where((item) => item.channelId == channelId)
+        .firstOrNull;
+    if (conversation == null) return;
+    _readGroupActivity[channelId] = conversation.lastActivityAt;
+    if (!conversation.isUnread) return;
+    state = AsyncData([
+      for (final item in current)
+        item.channelId == channelId ? item.withUnreadCount(0) : item,
+    ]);
+  }
+
+  /// Applies a realtime unread update, which carries the conversation in the
+  /// same shape as the list endpoint. A conversation already listed takes the
+  /// server's unread count (zero while it is open) and its newest message; a
+  /// conversation not listed yet, such as a first message from someone, is
+  /// added to the top.
+  void applyRealtimeUpdate(Map<String, dynamic> json) {
+    final current = state.value;
+    if (current == null) return;
+    final DmConversation update;
+    try {
+      update = DmConversation.fromJson(json);
+    } catch (_) {
+      return;
+    }
+    if (update.channelId.isEmpty) return;
+
+    final index = current.indexWhere((c) => c.channelId == update.channelId);
+    if (index < 0) {
+      // A DM just started with someone listed without a channel takes the
+      // place of that row instead of sitting beside it.
+      state = AsyncValue.data([
+        update,
+        ...current.where((c) => !_isPlaceholderFor(c, update)),
+      ]);
+      return;
+    }
+
+    final latest = update.previewThreads.firstOrNull;
+    if (latest != null) {
+      recordIncomingMessage(update.channelId, {
+        'thread_id': latest.threadId,
+        'content': latest.message,
+        'user_id': latest.userId,
+        'username': latest.username,
+        'created_at': latest.createdAt.toUtc().toIso8601String(),
+      });
+    }
+    final isOpen =
+        ref.read(homeSidebarProvider) == HomeSidebarType.dms &&
+        ref.read(selectedDmProvider)?.channelId == update.channelId;
+    final list = state.value ?? current;
+    state = AsyncValue.data([
+      for (final item in list)
+        item.channelId == update.channelId
+            ? item.withUnreadCount(isOpen ? 0 : update.unreadCount)
+            : item,
+    ]);
+  }
+
+  /// Swaps the row for someone listed without a channel for [started], the
+  /// DM the server has just created with them, keeping its place.
+  void replaceStarted(DmConversation started) {
+    final current = state.value;
+    if (current == null || started.channelId.isEmpty) return;
+    final placeholder = current.indexWhere(
+      (c) => _isPlaceholderFor(c, started),
+    );
+    if (placeholder < 0) return;
+    state = AsyncValue.data([
+      for (final (i, item) in current.indexed)
+        if (i == placeholder)
+          started
+        else if (item.channelId != started.channelId)
+          item,
+    ]);
+  }
+
+  static bool _isPlaceholderFor(DmConversation row, DmConversation started) =>
+      row.channelId.isEmpty &&
+      row.participantId.isNotEmpty &&
+      row.participantId == started.participantId;
+
   /// Records a message that just arrived in [channelId], so the conversation
   /// shows it as its preview and moves up the recent-activity order. A message
   /// older than what the list already shows, or for a channel not in the list,
   /// changes nothing.
-  void recordIncomingMessage(String channelId, Map<String, dynamic> message) {
+  void recordIncomingMessage(
+    String channelId,
+    Map<String, dynamic> message, {
+    bool countUnread = false,
+  }) {
     final current = state.value;
     if (current == null) return;
     final index = current.indexWhere((c) => c.channelId == channelId);
@@ -240,12 +355,21 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     )?.toLocal();
     if (createdAt == null) return;
     final conversation = current[index];
+    final threadId = (message['thread_id'] ?? message['id'] ?? '').toString();
     if (conversation.hasActivity &&
-        !createdAt.isAfter(conversation.lastActivityAt)) {
+        !createdAt.isAfter(conversation.lastActivityAt) &&
+        !(conversation.isGroupConversation &&
+            countUnread &&
+            createdAt.isAtSameMomentAs(conversation.lastActivityAt) &&
+            threadId.isNotEmpty &&
+            conversation.lastThreadId != threadId &&
+            !conversation.previewThreads.any(
+              (thread) => thread.threadId == threadId,
+            ))) {
       return;
     }
     final thread = DmPreviewThread(
-      threadId: (message['thread_id'] ?? message['id'] ?? '').toString(),
+      threadId: threadId,
       message: notificationPreview(
         (message['content'] ?? message['message'] ?? '').toString(),
       ),
@@ -254,9 +378,23 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
           .toString(),
       createdAt: createdAt,
     );
+    var unreadCount = conversation.unreadCount;
+    if (conversation.isGroupConversation && countUnread) {
+      final isOpen =
+          ref.read(homeSidebarProvider) == HomeSidebarType.dms &&
+          ref.read(selectedDmProvider)?.channelId == channelId;
+      if (isOpen) {
+        _readGroupActivity[channelId] = createdAt;
+        unreadCount = 0;
+      } else {
+        unreadCount++;
+      }
+    }
     state = AsyncValue.data([
       for (var i = 0; i < current.length; i++)
-        i == index ? conversation.withLatestMessage(thread) : current[i],
+        i == index
+            ? conversation.withLatestMessage(thread, unreadCount: unreadCount)
+            : current[i],
     ]);
   }
 

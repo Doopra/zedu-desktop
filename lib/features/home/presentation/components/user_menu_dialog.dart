@@ -72,6 +72,13 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Anchor focus inside the menu as it opens, so the first Tab
+              // lands on the status row rather than walking the app behind it.
+              const Focus(
+                autofocus: true,
+                debugLabel: 'profile menu focus',
+                child: SizedBox.shrink(),
+              ),
               // ── Profile header ─────────────────────────────────────────────
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -194,10 +201,16 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                             status.emoji ?? '😶',
                             style: const TextStyle(fontSize: 18),
                           )
+                        else if (active)
+                          const Text(
+                            '😊',
+                            key: ValueKey('status_hover_emoji'),
+                            style: TextStyle(fontSize: 17),
+                          )
                         else
                           Icon(
                             Icons.sentiment_satisfied_alt_outlined,
-                            color: active ? colors.onPrimary : colors.textHint,
+                            color: colors.textHint,
                             size: 20,
                           ),
                         const SizedBox(width: 10),
@@ -328,6 +341,40 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                 onTap: () {
                   Navigator.pop(context);
                   if (context.mounted) context.go(AppRouter.buyCredits);
+                },
+              ),
+              const SizedBox(height: 8),
+              Divider(height: 0, color: colors.divider),
+              const SizedBox(height: 8),
+
+              // ── Help and legal ─────────────────────────────────────────────
+              _MenuItemButton(
+                icon: Icons.flag_outlined,
+                label: 'Report a problem',
+                onTap: () async {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  await reportContent(
+                    navigator.context,
+                    subject: 'Report a problem in Zedu',
+                    details: 'Describe the person, message or problem:',
+                  );
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.description_outlined,
+                label: 'Terms of Service',
+                onTap: () {
+                  Navigator.pop(context);
+                  launchUrl(Uri.parse(kTermsUrl));
+                },
+              ),
+              _MenuItemButton(
+                icon: Icons.privacy_tip_outlined,
+                label: 'Privacy Policy',
+                onTap: () {
+                  Navigator.pop(context);
+                  launchUrl(Uri.parse(kPrivacyUrl));
                 },
               ),
               const SizedBox(height: 8),

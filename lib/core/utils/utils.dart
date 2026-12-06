@@ -11,3 +11,5 @@ export 'message_edited.dart';
 export 'single_instance.dart';
 export 'voice_note.dart';
 export 'presence_flags.dart';
+export 'startup_log.dart';
+export 'process_exit.dart';

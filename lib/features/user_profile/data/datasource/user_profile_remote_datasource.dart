@@ -59,7 +59,7 @@ abstract interface class UserProfileRemoteDataSource {
   });
   Future<void> removeMember(String memberId);
   Future<List<RolePermissionModel>> getRolesAndPermissions({String? orgId});
-  Future<BillingInfoModel> getBillingInfo();
+  Future<BillingInfoModel> getBillingInfo({String? orgId});
 }
 
 class UserProfileRemoteDataSourceImpl implements UserProfileRemoteDataSource {
@@ -703,15 +703,32 @@ class UserProfileRemoteDataSourceImpl implements UserProfileRemoteDataSource {
   }
 
   @override
-  Future<BillingInfoModel> getBillingInfo() async {
+  Future<BillingInfoModel> getBillingInfo({String? orgId}) async {
     if (_config.usesMockData) {
       return BillingInfoModel.fromJson(_billing);
     }
-    final response = await _apiBaseService.get<Map<String, dynamic>>(
-      path: '/profile/organization/billing',
+    // There is no /profile/organization/billing. Zedu web reads the plan from
+    // /subscriptions/current/{org} and the payments from
+    // /subscriptions/list/{org}; a workspace with no paid plan gets a 404 from
+    // the first and is on Free.
+    if (orgId == null || orgId.isEmpty) return BillingInfoModel.free();
+    Map<String, dynamic>? current;
+    try {
+      final response = await _apiBaseService.get<Map<String, dynamic>>(
+        path: '/subscriptions/current/$orgId',
+      );
+      final data = response.data['data'];
+      if (data is Map<String, dynamic>) current = data;
+    } on ApiFailure catch (failure) {
+      if (failure.kind != ApiFailureKind.notFound) rethrow;
+    }
+    final history = await _apiBaseService.get<Map<String, dynamic>>(
+      path: '/subscriptions/list/$orgId',
     );
-    return BillingInfoModel.fromJson(
-      response.data['data'] as Map<String, dynamic>,
+    final payments = history.data['data'];
+    return BillingInfoModel.fromSubscriptions(
+      current: current,
+      payments: payments is List ? payments : const [],
     );
   }
 }

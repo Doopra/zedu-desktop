@@ -34,6 +34,7 @@ abstract final class AppRadii {
 abstract final class AppSizes {
   static const double icon16 = 16;
   static const double icon20 = 20;
+  static const double avatar16 = 16;
   static const double avatar20 = 20;
   static const double avatar24 = 24;
   static const double avatar36 = 36;
@@ -43,8 +44,27 @@ abstract final class AppSizes {
   /// Sidebar row height (section 6.3).
   static const double sidebarRow = 28;
 
+  /// Sidebar list rows (section 6.3), measured from Slack's sidebar: the row
+  /// is inset 8 from the sidebar edge, its icon box starts 23 further in, is
+  /// 18 wide, and the name follows 7 after it, so names start 56 px from the
+  /// sidebar edge and a 14 px glyph or 16 px avatar sits at 32-33.
+  static const double sidebarRowLead = 23;
+  static const double sidebarIconBox = 18;
+  static const double sidebarIconGap = 7;
+
+  /// Section header rows (section 6.3): a 16 px icon box 8 px into the row,
+  /// then 8 px to the label, which starts 40 px from the sidebar edge.
+  static const double sidebarSectionIcon = 16;
+
   /// Conversation header height (section 6.4).
   static const double conversationHeader = 48;
+
+  /// Thread side panel width (section 6.5, Threads).
+  static const double threadPanel = 300;
+
+  /// Below this width the chat area shows an open thread in place of the
+  /// channel, as Slack does in a narrow window.
+  static const double threadSideBySide = 700;
 
   /// Unread badge height (sections 6.2 and 6.3).
   static const double badge = 18;

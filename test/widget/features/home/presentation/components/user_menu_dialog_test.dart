@@ -151,6 +151,77 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Update your status shows a yellow smiley while hovered or focused',
+    (tester) async {
+      await tester.pumpWidget(
+        buildHost(
+          FakeAuthNotifier(
+            initial: AuthState(
+              status: AuthStatus.authenticated,
+              user: _buildUser(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      // Start with focus on the trigger behind the menu, as in the app.
+      Focus.of(tester.element(find.text('open menu'))).requestFocus();
+      await tester.pump();
+      await tester.tap(find.text('open menu'));
+      await tester.pumpAndSettle();
+
+      Future<void> hover(Finder finder) async {
+        await tester.sendEventToBinding(
+          PointerHoverEvent(
+            position: tester.getCenter(finder),
+            kind: PointerDeviceKind.mouse,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final greyIcon = find.byIcon(Icons.sentiment_satisfied_alt_outlined);
+      final emoji = find.byKey(const ValueKey('status_hover_emoji'));
+      final row = find
+          .ancestor(
+            of: find.text('Update your status'),
+            matching: find.byType(InkWell),
+          )
+          .first;
+
+      expect(greyIcon, findsOneWidget);
+      expect(emoji, findsNothing);
+      expect(
+        Focus.of(tester.element(find.text('Update your status'))).hasFocus,
+        isFalse,
+      );
+
+      await hover(row);
+      expect(greyIcon, findsNothing);
+      expect(emoji, findsOneWidget);
+      expect(tester.widget<Text>(emoji).data, '😊');
+
+      await hover(find.text('Set yourself as away'));
+      expect(greyIcon, findsOneWidget);
+      expect(emoji, findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(tester.element(find.text('Update your status'))).hasFocus,
+        isTrue,
+      );
+      expect(greyIcon, findsNothing);
+      expect(emoji, findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(greyIcon, findsOneWidget);
+      expect(emoji, findsNothing);
+    },
+  );
+
   group('UserMenuDialog presence toggle', () {
     testWidgets('shows Active presence with an away action while online', (
       tester,

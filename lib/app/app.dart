@@ -11,6 +11,10 @@ class App extends ConsumerWidget {
     // Initialise the cross-DM notification poller so notifications fire
     // even for conversations you haven't opened yet.
     ref.read(dmNotificationPollerProvider);
+    ref.read(channelUnreadPollerProvider);
+    // Listened to, not just read, so it rebuilds (and moves its subscription)
+    // when the user signs in or switches workspace.
+    ref.listen(realtimeNotificationsProvider, (_, _) {});
 
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
