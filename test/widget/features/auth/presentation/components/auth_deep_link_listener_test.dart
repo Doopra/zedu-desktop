@@ -113,8 +113,9 @@ void main() {
       mockAppLinks = MockAppLinks();
       linkController = StreamController<Uri>.broadcast();
 
-      when(() => mockAppLinks.uriLinkStream)
-          .thenAnswer((_) => linkController.stream);
+      when(
+        () => mockAppLinks.uriLinkStream,
+      ).thenAnswer((_) => linkController.stream);
     });
 
     tearDown(() async {
@@ -169,8 +170,9 @@ void main() {
     ) async {
       String? capturedToken;
 
-      when(() => mockAppLinks.getInitialLink())
-          .thenAnswer((_) async => Uri.parse('zedu://auth/magick-link/verify'));
+      when(
+        () => mockAppLinks.getInitialLink(),
+      ).thenAnswer((_) async => Uri.parse('zedu://auth/magick-link/verify'));
 
       await tester.pumpWidget(
         ProviderScope(
