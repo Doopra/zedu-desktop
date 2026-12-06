@@ -11,6 +11,8 @@ class _FakeRegistrar implements SystemHotkeyRegistrar {
   final registered = <HotKey>[];
   final pressed = <void Function()>[];
   var failNextRegister = false;
+  var failRegisterCount = 0;
+  var failNextUnregister = false;
   var unregisterCount = 0;
 
   @override
@@ -22,6 +24,10 @@ class _FakeRegistrar implements SystemHotkeyRegistrar {
       failNextRegister = false;
       throw Exception('already registered');
     }
+    if (failRegisterCount > 0) {
+      failRegisterCount--;
+      throw Exception('already registered');
+    }
     registered.removeWhere((key) => key.identifier == hotKey.identifier);
     registered.add(hotKey);
     pressed.add(onPressed);
@@ -29,6 +35,10 @@ class _FakeRegistrar implements SystemHotkeyRegistrar {
 
   @override
   Future<void> unregister(HotKey hotKey) async {
+    if (failNextUnregister) {
+      failNextUnregister = false;
+      throw Exception('could not unregister');
+    }
     unregisterCount++;
     registered.removeWhere((key) => key.identifier == hotKey.identifier);
   }
@@ -72,13 +82,13 @@ void main() {
   });
 
   group('HotkeyBinding', () {
-    test('uses Cmd+Shift+Z on macOS and Ctrl+Shift+Z elsewhere', () {
+    test('uses Cmd+Alt+Z on macOS and Ctrl+Alt+Z elsewhere', () {
       final mac = HotkeyBinding.defaultFor(TargetPlatform.macOS);
       final linux = HotkeyBinding.defaultFor(TargetPlatform.linux);
 
       expect(mac.key, LogicalKeyboardKey.keyZ);
-      expect(mac.modifiers, {HotKeyModifier.meta, HotKeyModifier.shift});
-      expect(linux.modifiers, {HotKeyModifier.control, HotKeyModifier.shift});
+      expect(mac.modifiers, {HotKeyModifier.meta, HotKeyModifier.alt});
+      expect(linux.modifiers, {HotKeyModifier.control, HotKeyModifier.alt});
     });
 
     test('requires a Cmd, Ctrl or Alt modifier', () {
@@ -141,6 +151,15 @@ void main() {
       );
 
       expect(binding.label, 'Ctrl + Shift + Z');
+    });
+
+    test('names the space bar Space', () {
+      const binding = HotkeyBinding(
+        modifiers: {HotKeyModifier.control, HotKeyModifier.shift},
+        key: LogicalKeyboardKey.space,
+      );
+
+      expect(binding.label, 'Ctrl + Shift + Space');
     });
   });
 
@@ -266,6 +285,77 @@ void main() {
       expect(state.error, 'That shortcut is already used by another app.');
       verifyNever(() => storage.writeData(any(), any()));
     });
+
+    test(
+      'keeps showing the previous shortcut when it cannot be restored',
+      () async {
+        final previous = HotkeyBinding(
+          modifiers: const {HotKeyModifier.control, HotKeyModifier.alt},
+          key: LogicalKeyboardKey.keyJ,
+        );
+        final state = controller();
+        await state.start();
+        await state.update(previous);
+        clearInteractions(storage);
+        registrar.failRegisterCount = 2;
+
+        final applied = await state.update(
+          HotkeyBinding(
+            modifiers: const {HotKeyModifier.control},
+            key: LogicalKeyboardKey.keyK,
+          ),
+        );
+
+        expect(applied, isFalse);
+        expect(state.binding, previous);
+        expect(state.isRegistered, isFalse);
+        expect(
+          state.error,
+          "That shortcut is already used by another app. Couldn't restore "
+          'the previous shortcut.',
+        );
+        verifyNever(() => storage.writeData(any(), any()));
+      },
+    );
+
+    test(
+      'keeps the current shortcut in force when it cannot be released',
+      () async {
+        final previous = HotkeyBinding(
+          modifiers: const {HotKeyModifier.control, HotKeyModifier.alt},
+          key: LogicalKeyboardKey.keyJ,
+        );
+        final state = controller();
+        await state.start();
+        await state.update(previous);
+        clearInteractions(storage);
+        registrar.failNextUnregister = true;
+
+        final applied = await state.update(
+          HotkeyBinding(
+            modifiers: const {HotKeyModifier.control},
+            key: LogicalKeyboardKey.keyK,
+          ),
+        );
+
+        expect(applied, isFalse);
+        expect(state.binding, previous);
+        expect(state.isRegistered, isTrue);
+        expect(state.error, isNotNull);
+        expect(registrar.registered.single.key, LogicalKeyboardKey.keyJ);
+        verifyNever(() => storage.writeData(any(), any()));
+
+        // Once the system lets go, the change goes through.
+        final retried = await state.update(
+          HotkeyBinding(
+            modifiers: const {HotKeyModifier.control},
+            key: LogicalKeyboardKey.keyK,
+          ),
+        );
+        expect(retried, isTrue);
+        expect(registrar.registered.single.key, LogicalKeyboardKey.keyK);
+      },
+    );
 
     test('reset goes back to the default shortcut', () async {
       final other = HotkeyBinding(

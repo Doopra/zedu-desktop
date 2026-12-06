@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
@@ -50,13 +52,77 @@ class ChannelHistoryNotifier extends AsyncNotifier<ChannelHistoryState> {
 
   final String channelId;
 
+  /// The local message store, or null when there is none.
+  MessageCache? get _cache {
+    try {
+      return ref.read(messageCacheProvider);
+    } catch (_) {
+      return null;
+    }
+  }
+
   @override
   Future<ChannelHistoryState> build() async {
-    final page = await _fetchPage(ref.watch(channelRepositoryProvider), 1);
+    // A rebuild (e.g. after sending) starts from the loaded state; opening
+    // the channel starts from nothing. (Riverpod makes a new notifier for
+    // each build, so this can't be a field.)
+    final opening = !state.hasValue;
+    final repository = ref.watch(channelRepositoryProvider);
+    final cache = _cache;
+
+    // Opening the channel: show the stored copy of the newest page at once
+    // and fetch the current one behind it. A rebuild while open (e.g. after
+    // sending) keeps showing what is loaded until the server answers.
+    final stored = opening
+        ? cache?.channelMessages(
+                channelId,
+                limit: ChannelRemoteDataSource.messagePageSize,
+              ) ??
+              const <ChannelMessage>[]
+        : const <ChannelMessage>[];
+    if (stored.isNotEmpty) {
+      AppLogger.d(
+        'Showing ${stored.length} stored messages for $channelId',
+        tag: 'ChannelHistory',
+      );
+      unawaited(_refreshStored(repository, cache!));
+      // No older pages until the server's newest page is in.
+      return ChannelHistoryState(messages: stored);
+    }
+
+    final page = await _fetchPage(repository, 1);
+    cache?.saveChannelNewest(channelId, page);
     return ChannelHistoryState(
       messages: _merge(const [], page.messages),
       hasMore: page.hasMore,
     );
+  }
+
+  /// Replaces the stored copy shown by [build] with the server's newest page.
+  /// When the server can't be reached, the stored copy stays.
+  Future<void> _refreshStored(
+    ChannelRepository repository,
+    MessageCache cache,
+  ) async {
+    try {
+      final page = await _fetchPage(repository, 1);
+      // A rebuild since then made a new notifier and unmounted this one.
+      if (!ref.mounted) return;
+      cache.saveChannelNewest(channelId, page);
+      state = AsyncData(
+        ChannelHistoryState(
+          messages: _merge(const [], page.messages),
+          hasMore: page.hasMore,
+        ),
+      );
+    } catch (error, stackTrace) {
+      AppLogger.w(
+        'Could not refresh channel $channelId; showing the stored copy',
+        tag: 'ChannelHistory',
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
   }
 
   /// Loads the next older page and appends it. Does nothing while a page is
@@ -81,6 +147,7 @@ class ChannelHistoryNotifier extends AsyncNotifier<ChannelHistoryState> {
         current.nextPage,
       );
       if (isStale()) return;
+      _cache?.saveChannelOlder(channelId, page, pageNumber: current.nextPage);
       final merged = _merge(current.messages, page.messages);
       final added = merged.length - current.messages.length;
       state = AsyncData(

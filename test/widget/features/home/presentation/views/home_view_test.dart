@@ -63,6 +63,13 @@ class _LinksChannelRepository extends _EmptyChannelRepository {
 }
 
 /// Records leave calls and answers with [leaveResult].
+class _FakeNotificationService extends Fake
+    implements ChannelNotificationService {
+  @override
+  Future<ChannelNotificationPreference> load(String channelId) async =>
+      const ChannelNotificationPreference();
+}
+
 class _LeavingChannelRepository extends _EmptyChannelRepository {
   _LeavingChannelRepository(this.leaveResult);
 
@@ -172,6 +179,7 @@ void main() {
       ChannelNotifier Function() channels = _FakeChannelNotifier.new,
       double width = 1600,
       ChannelRepository? repository,
+      ChannelNotificationService? notificationService,
     }) async {
       tester.view.physicalSize = Size(width, 1000);
       tester.view.devicePixelRatio = 1;
@@ -186,6 +194,10 @@ void main() {
             channelRepositoryProvider.overrideWithValue(
               repository ?? _EmptyChannelRepository(),
             ),
+            if (notificationService != null)
+              channelNotificationServiceProvider.overrideWithValue(
+                notificationService,
+              ),
             dmDraftStoreProvider.overrideWith(
               (ref) => DmDraftStore(
                 FakeSecureStorageService(),
@@ -359,6 +371,26 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    testWidgets(
+      'the channel menu opens that channel\'s notification settings',
+      (tester) async {
+        await pumpSidebarAndChat(
+          tester,
+          notificationService: _FakeNotificationService(),
+        );
+
+        await tester.tap(find.text('random'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('channel-header-menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Notification settings'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Notifications for #random'), findsOneWidget);
+        expect(find.text('Mentions'), findsOneWidget);
+      },
+    );
+
     testWidgets('the channel menu opens links shared in that channel', (
       tester,
     ) async {
@@ -529,6 +561,49 @@ void main() {
 
       await tester.tap(find.text('Close'));
       await tester.pumpAndSettle();
+    });
+
+    group('search in a channel (Ziki #2849)', () {
+      Future<void> openSearch(WidgetTester tester) async {
+        await tester.tap(find.byKey(const ValueKey('channel-header-menu')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Search in channel'));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('opens the full-history search for this channel', (
+        tester,
+      ) async {
+        await pumpSidebarAndChat(tester);
+        expect(find.byType(SearchPanel), findsNothing);
+
+        await openSearch(tester);
+
+        final panel = tester.widget<SearchPanel>(find.byType(SearchPanel));
+        expect(panel.channelId, 'channel-general');
+        expect(find.text('# general'), findsOneWidget);
+      });
+
+      testWidgets('Close search hides it again', (tester) async {
+        await pumpSidebarAndChat(tester);
+        await openSearch(tester);
+
+        await tester.tap(find.byTooltip('Close search'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SearchPanel), findsNothing);
+      });
+
+      testWidgets('another channel opens without the search', (tester) async {
+        await pumpSidebarAndChat(tester);
+        await openSearch(tester);
+
+        await tester.tap(find.text('random'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('# random'), findsOneWidget);
+        expect(find.byType(SearchPanel), findsNothing);
+      });
     });
   });
 

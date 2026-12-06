@@ -81,7 +81,12 @@ class _WorkspaceSwitcherHeaderState
 
     return Container(
       key: _headerKey,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      height: AppSpacing.s48,
+      // Slack keeps its header actions 12 px from the sidebar edge.
+      padding: const EdgeInsets.only(
+        left: AppSpacing.s16,
+        right: AppSpacing.s12,
+      ),
       child: Row(
         children: [
           Expanded(
@@ -95,11 +100,8 @@ class _WorkspaceSwitcherHeaderState
                       child: Text(
                         selectedWorkspace.name,
                         key: _nameKey,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
+                        style: AppTextStyles.titleView.copyWith(
                           color: colors.onPrimary,
-                          letterSpacing: 0.2,
                         ),
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -114,27 +116,29 @@ class _WorkspaceSwitcherHeaderState
                     child: Icon(
                       Icons.keyboard_arrow_down,
                       color: colors.onPrimary.withValues(alpha: 0.7),
-                      size: 20,
+                      size: AppSizes.icon16,
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'New conversation',
-            onPressed: () {
-              ref.read(selectedDmProvider.notifier).select(null);
-              ref.read(activeChatProvider.notifier).selectNewGroupChat();
-            },
-            icon: Icon(
-              Icons.edit_note,
-              color: colors.onPrimary.withValues(alpha: 0.7),
-              size: 20,
+          if (kUnfinishedFeaturesEnabled)
+            IconButton(
+              tooltip: 'New conversation',
+              onPressed: () {
+                ref.read(selectedDmProvider.notifier).select(null);
+                ref.read(activeChatProvider.notifier).selectNewGroupChat();
+              },
+              // 22 px draws an 18 px glyph, the size of Slack's.
+              icon: Icon(
+                Icons.edit_note,
+                color: colors.onPrimary.withValues(alpha: 0.7),
+                size: 22,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
             ),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
-          ),
         ],
       ),
     );

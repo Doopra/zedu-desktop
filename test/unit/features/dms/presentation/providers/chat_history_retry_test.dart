@@ -68,6 +68,9 @@ void main() {
   }
 
   Future<void> finish(List<Future<void>> operations) async {
+    // A retry after a failed attempt first looks for a copy that reached the
+    // server, so its request starts only after that lookup.
+    await pumpEventQueue();
     for (final request in requests) {
       if (!request.isCompleted) request.complete('server-thread');
     }
@@ -118,6 +121,8 @@ void main() {
     expect(history.messages.single['status'], 'failed');
 
     final next = history.retryMessage('failed-1');
+    // The delivered-copy lookup runs before the message goes back to sending.
+    await pumpEventQueue();
     expect(history.messages.single['status'], 'sending');
     await finish([next]);
 
@@ -152,7 +157,10 @@ void main() {
     await sending;
     final id = history.messages.single['id'] as String;
 
-    await finish([history.retryMessage(id)]);
+    final retry = history.retryMessage(id);
+    // The retry first looks for a copy the server already has.
+    await pumpEventQueue();
+    await finish([retry]);
 
     expect(requests, hasLength(2));
     expect(payloads.every((p) => p.isChannel), isTrue);

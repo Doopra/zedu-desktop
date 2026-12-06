@@ -3,6 +3,12 @@ import 'package:zedu/features/features.dart';
 
 import '../../../../../helpers/helpers.dart';
 
+/// No channels, so the Channel tag button's # list has nothing to load.
+class _NoChannels extends ChannelNotifier {
+  @override
+  Future<List<Channel>> build() async => const [];
+}
+
 class _FakeSecureStorageService extends Fake implements SecureStorageService {
   final _values = <String, String>{};
 
@@ -17,7 +23,13 @@ class _FakeSecureStorageService extends Fake implements SecureStorageService {
   Future<void> deleteValue(String key) async => _values.remove(key);
 }
 
-const _grouped = ['Attach file', 'Voice message', 'Channel tag', 'Divider'];
+const _grouped = [
+  'Attach file',
+  'Draw a doodle',
+  'Voice message',
+  'Channel tag',
+  'Divider',
+];
 
 Future<void> _pumpComposer(WidgetTester tester, {double width = 1000}) async {
   tester.view.physicalSize = Size(width, 700);
@@ -28,6 +40,7 @@ Future<void> _pumpComposer(WidgetTester tester, {double width = 1000}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        channelProvider.overrideWith(_NoChannels.new),
         dmDraftStoreProvider.overrideWith(
           (ref) => DmDraftStore(
             _FakeSecureStorageService(),
@@ -71,7 +84,7 @@ void main() {
     _composerTest('keeps emoji and mention visible and hides the rest', (
       tester,
     ) async {
-      expect(find.byTooltip('Emoji'), findsOneWidget);
+      expect(find.byTooltip('Emoji (Ctrl/Cmd+Shift+E)'), findsOneWidget);
       expect(find.byTooltip('Mention someone'), findsOneWidget);
       expect(find.byTooltip('More actions'), findsOneWidget);
       for (final action in _grouped) {
@@ -95,7 +108,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.byTooltip('Emoji'), findsOneWidget);
+      expect(find.byTooltip('Emoji (Ctrl/Cmd+Shift+E)'), findsOneWidget);
       expect(find.byTooltip('Mention someone'), findsOneWidget);
     });
 

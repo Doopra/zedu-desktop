@@ -6,7 +6,15 @@ import 'package:zedu/features/features.dart';
 class DmListTile extends ConsumerWidget {
   final DmConversation conversation;
 
-  const DmListTile({super.key, required this.conversation});
+  /// Whether this is the user's own space (a DM with themselves), shown with
+  /// a "(you)" after the name.
+  final bool isOwnSpace;
+
+  const DmListTile({
+    super.key,
+    required this.conversation,
+    this.isOwnSpace = false,
+  });
 
   String _formatTime(DateTime dt) {
     final now = DateTime.now();
@@ -67,6 +75,8 @@ class DmListTile extends ConsumerWidget {
           onTap: () {
             ref.read(selectedDmProvider.notifier).select(conversation);
           },
+          onSecondaryTapUp: (details) =>
+              showDmRowMenu(context, ref, conversation, details.globalPosition),
           child: Stack(
             children: [
               if (isSelected)
@@ -104,37 +114,89 @@ class DmListTile extends ConsumerWidget {
 
     return Row(
       children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: colors.primary,
-          backgroundImage: conversation.effectiveAvatarUrl != null
-              ? NetworkImage(conversation.effectiveAvatarUrl!)
-              : null,
-          child: conversation.effectiveAvatarUrl == null
-              ? Text(
-                  avatarInitial(conversation.displayName),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                )
-              : null,
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: colors.primary,
+              foregroundImage: conversation.effectiveAvatarUrl != null
+                  ? NetworkImage(conversation.effectiveAvatarUrl!)
+                  : null,
+              onForegroundImageError: conversation.effectiveAvatarUrl != null
+                  ? ignoreAvatarError
+                  : null,
+              child: Text(
+                avatarInitial(conversation.displayName),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            if (!isOwnSpace &&
+                !conversation.isGroupConversation &&
+                !conversation.participantDeactivated)
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: PresenceDot(
+                  online: conversation.participantOnline,
+                  size: 10,
+                ),
+              ),
+          ],
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                conversation.displayName,
-                style: TextStyle(
-                  color: colors.onPrimary,
-                  fontSize: 13,
-                  fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isOwnSpace
+                          ? '${conversation.displayName} (you)'
+                          : conversation.displayName,
+                      style: TextStyle(
+                        color: colors.onPrimary,
+                        fontSize: 13,
+                        fontWeight: hasUnread
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (conversation.isGroupConversation) ...[
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message:
+                          '${conversation.memberCount} ${conversation.memberCount == 1 ? 'member' : 'members'}',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.onPrimary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          '${conversation.memberCount}',
+                          style: TextStyle(
+                            color: colors.onPrimary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 2),
               if (draftEntry != null)
@@ -177,7 +239,7 @@ class DmListTile extends ConsumerWidget {
                 )
               else
                 Text(
-                  conversation.previewMessage,
+                  previewText(conversation.previewMessage),
                   style: TextStyle(
                     color: hasUnread
                         ? colors.onPrimary
@@ -231,4 +293,10 @@ class DmListTile extends ConsumerWidget {
       ],
     );
   }
+
+  /// Previews arrive as message HTML (`<p>Hi</p>`), so the row shows the
+  /// text on one line, without tags or entities.
+  @visibleForTesting
+  static String previewText(String message) =>
+      htmlMessageToPlainText(message).replaceAll('\n', ' ');
 }

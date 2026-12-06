@@ -54,13 +54,25 @@ class _AuthDeepLinkListenerState extends ConsumerState<AuthDeepLinkListener> {
   }
 
   Future<void> _handleUri(Uri uri) async {
-    final token = MagicLinkDeepLinkParser.extractToken(uri);
+    final token = MagicLinkDeepLinkParser.extractToken(
+      uri,
+      trustedWebHosts: trustedWebHosts(locator<AppConfig>()),
+    );
     if (token == null || token == _lastProcessedToken) return;
     // A retry for the same link is only allowed once the current attempt has
     // settled; otherwise the same token would kick off parallel verifications.
     if (_verifyingToken != null) return;
     _verifyingToken = token;
+    // Every way out of the attempt (declined, unmounted, finished) must clear
+    // the guard, or every later link is dropped.
+    try {
+      await _verifyToken(token);
+    } finally {
+      _verifyingToken = null;
+    }
+  }
 
+  Future<void> _verifyToken(String token) async {
     // A link that opens the app arrives while the saved session is still
     // being restored, so wait to know whether someone is signed in.
     final status = await _settledAuthStatus();
@@ -82,13 +94,7 @@ class _AuthDeepLinkListenerState extends ConsumerState<AuthDeepLinkListener> {
     }
 
     AppLogger.i('Processing magic link deep link', tag: _tag);
-    try {
-      await ref
-          .read(authNotifierProvider.notifier)
-          .verifyMagicLink(token: token);
-    } finally {
-      _verifyingToken = null;
-    }
+    await ref.read(authNotifierProvider.notifier).verifyMagicLink(token: token);
     // Only remember a token that actually succeeded, so a failed attempt (for
     // example a stale link opened while logged out) can be retried.
     final authState = ref.read(authNotifierProvider);

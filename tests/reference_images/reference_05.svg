@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" viewBox="0 0 1024 768" font-family="Segoe UI, system-ui, sans-serif">
+  <defs>
+    <clipPath id="appClip"><rect x="0" y="0" width="1024" height="768"/></clipPath>
+  </defs>
+
+  <!-- Background app (drawn normally, then dimmed by overlay) -->
+  <g id="background-app" clip-path="url(#appClip)">
+    <rect x="0" y="0" width="1024" height="768" fill="#ffffff"/>
+
+    <g id="sidebar">
+      <rect x="0" y="0" width="291" height="768" fill="#f8f8f8"/>
+      <line x1="291" y1="0" x2="291" y2="768" stroke="#dddddd"/>
+      <text x="4" y="25" font-size="17" font-weight="700" fill="#1d1c1d">Labs</text>
+      <path d="M40 17 l4 4 l4 -4" fill="none" stroke="#1d1c1d" stroke-width="1.6"/>
+      <circle cx="235" cy="19" r="7" fill="none" stroke="#1d1c1d" stroke-width="1.6"/>
+      <circle cx="235" cy="19" r="2.5" fill="#1d1c1d"/>
+      <rect x="261" y="11" width="15" height="15" rx="3" fill="none" stroke="#1d1c1d" stroke-width="1.6"/>
+      <path d="M266 21 l8 -8" stroke="#1d1c1d" stroke-width="1.6"/>
+      <line x1="0" y1="45" x2="291" y2="45" stroke="#dddddd"/>
+      <path d="M36 77 l10 -12 l3 3 l-12 10 z" fill="none" stroke="#1d1c1d" stroke-width="1.6"/>
+      <text x="58" y="76" font-size="15" font-weight="700" fill="#1d1c1d">U</text>
+      <line x1="0" y1="96" x2="291" y2="96" stroke="#dddddd"/>
+      <text x="-6" y="122" font-size="12" fill="#616061">Find a conversation</text>
+      <g font-size="14" fill="#1d1c1d">
+        <text x="-6" y="161" font-weight="700">hreads</text>
+        <text x="-6" y="189">uddles</text>
+        <text x="-6" y="217">rafts &amp; sent</text>
+        <text x="-6" y="245">aved</text>
+        <text x="-6" y="273">irectories</text>
+        <text x="-6" y="325">arred</text>
+        <text x="-6" y="351" font-size="12" fill="#616061">g and drop items</text>
+        <text x="-6" y="407">hannels</text>
+      </g>
+      <rect x="0" y="418" width="291" height="26" fill="#3d7f63"/>
+      <text x="2" y="436" font-size="14" font-weight="700" fill="#ffffff"># general</text>
+      <g font-size="14" fill="#1d1c1d">
+        <text x="-4" y="464">design-crit</text>
+        <text x="-4" y="492" font-weight="700">alerts-payments</text>
+        <text x="-4" y="520" font-weight="700">alerts-onboarding</text>
+        <text x="-4" y="548" font-weight="700">release-notes</text>
+        <text x="2" y="576">Add channels</text>
+        <text x="-6" y="613">irect messages</text>
+        <text x="2" y="641" font-weight="700">priya</text>
+        <text x="2" y="669" font-weight="700">tomas</text>
+        <text x="2" y="697" font-weight="700">lena</text>
+        <text x="-2" y="736" fill="#616061">pps</text>
+        <text x="2" y="763" font-weight="700">Helper</text>
+      </g>
+      <rect x="252" y="750" width="24" height="16" rx="8" fill="#2f8f5b"/>
+      <text x="264" y="762" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+    </g>
+
+    <g id="channel-header">
+      <path d="M322 11 l3 6 l6 1 l-4.5 4 l1.2 6.3 l-5.7 -3 l-5.7 3 l1.2 -6.3 l-4.5 -4 l6 -1 z" fill="none" stroke="#1d1c1d" stroke-width="1.5"/>
+      <text x="343" y="26" font-size="18" font-weight="700" fill="#1d1c1d"># general</text>
+      <circle cx="878" cy="20" r="8" fill="#c0587e"/>
+      <circle cx="893" cy="20" r="8" fill="#3f8fbf"/>
+      <circle cx="908" cy="20" r="8" fill="#d9a441"/>
+      <text x="930" y="25" font-size="13" fill="#1d1c1d">14</text>
+      <path d="M964 25 v-5 a8 8 0 0 1 16 0 v5" fill="none" stroke="#1d1c1d" stroke-width="1.6"/>
+      <rect x="962" y="21" width="4" height="7" rx="1" fill="#1d1c1d"/>
+      <rect x="978" y="21" width="4" height="7" rx="1" fill="#1d1c1d"/>
+      <path d="M992 18 l4 4 l4 -4" fill="none" stroke="#1d1c1d" stroke-width="1.5"/>
+      <line x1="291" y1="45" x2="1024" y2="45" stroke="#dddddd"/>
+    </g>
+
+    <g id="message-list" font-size="14" fill="#1d1c1d">
+      <line x1="291" y1="253" x2="1024" y2="253" stroke="#e8e8e8"/>
+      <text x="845" y="318">later</text>
+      <line x1="291" y1="388" x2="1024" y2="388" stroke="#e8e8e8"/>
+      <text x="845" y="452">review</text>
+      <line x1="291" y1="523" x2="1024" y2="523" stroke="#e8e8e8"/>
+    </g>
+
+    <g id="composer" fill="none" stroke="#1d1c1d" stroke-width="1.5">
+      <path d="M332 749 v14 M325 756 h14"/>
+      <text x="352" y="762" font-size="15" fill="#1d1c1d" stroke="none">Aa</text>
+      <circle cx="395" cy="756" r="7"/>
+      <circle cx="425" cy="756" r="7"/>
+      <circle cx="425" cy="756" r="2.5"/>
+      <rect x="460" y="750" width="12" height="11" rx="2"/>
+      <path d="M472 754 l5 -3 v10 l-5 -3"/>
+      <rect x="497" y="748" width="6" height="10" rx="3"/>
+      <path d="M494 755 a6 6 0 0 0 12 0 M500 761 v3"/>
+      <line x1="522" y1="746" x2="522" y2="766"/>
+      <rect x="539" y="749" width="14" height="14" rx="2"/>
+      <path d="M543 760 l6 -8"/>
+    </g>
+  </g>
+
+  <g id="dim-overlay">
+    <rect x="0" y="0" width="1024" height="768" fill="#000000" opacity="0.5"/>
+  </g>
+
+  <!-- Preferences modal -->
+  <g id="preferences-modal">
+    <rect x="70" y="37" width="800" height="700" rx="8" fill="#ffffff"/>
+
+    <g id="modal-header">
+      <text x="98" y="82" font-size="21" font-weight="700" fill="#1d1c1d">Preferences</text>
+      <path d="M825 69 l13 13 M838 69 l-13 13" stroke="#1d1c1d" stroke-width="1.8" stroke-linecap="round"/>
+      <line x1="70" y1="113.5" x2="870" y2="113.5" stroke="#e2e2e2"/>
+    </g>
+
+    <g id="nav-list" font-size="15" fill="#1d1c1d">
+      <rect x="86" y="130" width="205" height="28" rx="4" fill="#1264a3"/>
+      <!-- Availability (clock) -->
+      <circle cx="102" cy="144" r="6.5" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+      <path d="M102 140 v4 h3" fill="none" stroke="#ffffff" stroke-width="1.4"/>
+      <text x="117" y="149" fill="#ffffff" font-weight="600">Availability</text>
+
+      <g fill="none" stroke="#1d1c1d" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round">
+        <!-- bell -->
+        <path d="M97 180 q0 -10 5 -10 q5 0 5 10 l1.5 1.5 h-13 z M100.5 183.5 h3"/>
+        <!-- navigation sliders -->
+        <path d="M100 203 v12 M104 203 v12"/>
+        <rect x="98.5" y="205" width="3" height="3" fill="#1d1c1d"/>
+        <rect x="102.5" y="210" width="3" height="3" fill="#1d1c1d"/>
+        <!-- home -->
+        <path d="M96 242 l6 -5.5 l6 5.5 v6.5 h-12 z"/>
+        <!-- appearance brush -->
+        <path d="M96 281 l9 -10 l2 2 l-10 9 z"/>
+        <!-- messages & media -->
+        <path d="M96 314 v-8 a6 6 0 1 1 6 6 h-6 z M99.5 305.5 h5 M99.5 308.5 h3"/>
+        <!-- language globe -->
+        <circle cx="102" cy="340" r="6.5"/>
+        <path d="M95.5 340 h13 M102 333.5 q-4 6.5 0 13 q4 -6.5 0 -13"/>
+        <!-- accessibility -->
+        <rect x="95.5" y="367" width="13" height="11" rx="1.5"/>
+        <path d="M95.5 375 h13 M99 370 v3 M102 370 v3 M105 370 v3"/>
+        <!-- mark as read -->
+        <circle cx="102" cy="406" r="6.5"/>
+        <path d="M99 406 l2 2 l4 -4"/>
+        <!-- audio & video -->
+        <rect x="95.5" y="434" width="9" height="9" rx="1.5"/>
+        <path d="M104.5 437 l4 -2.5 v8 l-4 -2.5"/>
+        <!-- CRM cloud -->
+        <path d="M97 476 a3 3 0 0 1 0 -6 a4 4 0 0 1 7.5 -1 a3.5 3.5 0 0 1 3 7 z"/>
+        <!-- connected accounts plug -->
+        <path d="M96 510 l3 -3 M101 501 l-4 4 l4 4 l4 -4 z M103 503 l3 -3 M105 505 l3 -3"/>
+        <!-- privacy lock -->
+        <rect x="96.5" y="536" width="11" height="8" rx="1.5"/>
+        <path d="M99 536 v-3 a3 3 0 0 1 6 0 v3"/>
+        <!-- smart assist sparkles -->
+        <path d="M100 564 l1.3 3.2 l3.2 1.3 l-3.2 1.3 l-1.3 3.2 l-1.3 -3.2 l-3.2 -1.3 l3.2 -1.3 z"/>
+        <path d="M106 562 v3 M104.5 563.5 h3"/>
+        <!-- advanced gear -->
+        <circle cx="102" cy="602" r="2.5"/>
+        <circle cx="102" cy="602" r="6" stroke-dasharray="2.4 1.6"/>
+      </g>
+
+      <text x="117" y="181">Notifications</text>
+      <text x="117" y="214">Navigation</text>
+      <text x="117" y="247">Home</text>
+      <text x="117" y="280">Appearance</text>
+      <text x="117" y="312">Messages &amp; media</text>
+      <text x="117" y="345">Language &amp; region</text>
+      <text x="117" y="378">Accessibility</text>
+      <text x="117" y="411">Mark as read</text>
+      <text x="117" y="443">Audio and video</text>
+      <text x="117" y="476">CRM</text>
+      <text x="117" y="509">Connected accounts</text>
+      <text x="117" y="542">Privacy and visibility</text>
+      <text x="117" y="574">Smart assist</text>
+      <text x="117" y="607">Advanced</text>
+    </g>
+
+    <g id="availability-page" fill="#1d1c1d">
+      <text x="319" y="152" font-size="18" font-weight="600">Availability</text>
+
+      <g id="working-hours">
+        <text x="319" y="205" font-size="15" font-weight="600">Working hours</text>
+        <text x="319" y="231" font-size="15" fill="#454245">You’ll only get notifications during the hours you pick. Outside of</text>
+        <text x="319" y="254" font-size="15" fill="#454245">those hours, notifications will be muted.</text>
+        <text x="319" y="284" font-size="15" font-weight="600">Allow notifications:</text>
+
+        <g fill="none" stroke="#868686">
+          <rect x="319.5" y="297.5" width="159" height="35" rx="5"/>
+          <rect x="495.5" y="297.5" width="129" height="35" rx="5"/>
+          <rect x="654.5" y="297.5" width="129" height="35" rx="5"/>
+        </g>
+        <g fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round">
+          <path d="M452 313 l4 4 l4 -4"/>
+          <path d="M598 313 l4 4 l4 -4"/>
+          <path d="M757 313 l4 4 l4 -4"/>
+        </g>
+        <text x="331" y="321" font-size="15">Weekdays</text>
+        <text x="507" y="321" font-size="15">08:30</text>
+        <text x="633" y="321" font-size="15">to</text>
+        <text x="667" y="321" font-size="15">17:30</text>
+      </g>
+
+      <line x1="319" y1="349.5" x2="842" y2="349.5" stroke="#dddddd"/>
+
+      <g id="automatic-statuses">
+        <text x="319" y="387" font-size="15" font-weight="600">Automatic statuses</text>
+        <text x="319" y="413" font-size="15" fill="#454245">Let teammates know when replies might be slow. If you already have a</text>
+        <text x="319" y="436" font-size="15" fill="#454245">status set, it won’t be replaced.</text>
+        <text x="319" y="466" font-size="15" font-weight="600">Set status to:</text>
+
+        <!-- checked boxes -->
+        <rect x="319" y="483" width="13" height="13" rx="2" fill="#1264a3"/>
+        <path d="M322 489.5 l2.5 2.5 l5 -5" fill="none" stroke="#ffffff" stroke-width="1.7"/>
+        <rect x="319" y="509" width="13" height="13" rx="2" fill="#1264a3"/>
+        <path d="M322 515.5 l2.5 2.5 l5 -5" fill="none" stroke="#ffffff" stroke-width="1.7"/>
+        <rect x="319.5" y="535.5" width="12" height="12" rx="2" fill="#ffffff" stroke="#868686"/>
+
+        <!-- In a call: phone handset -->
+        <path d="M347 481 q-3 1 -1 6 q3 7 10 10 q5 2 6 -1 l-3 -3 l-3 1.5 q-4 -2 -6 -6 l1.5 -3 z" fill="#2e9e5b"/>
+        <!-- Focusing: target -->
+        <circle cx="355" cy="515.5" r="8" fill="#e0453a"/>
+        <circle cx="355" cy="515.5" r="5" fill="#ffffff"/>
+        <circle cx="355" cy="515.5" r="2.3" fill="#e0453a"/>
+        <!-- Away for the day: crescent moon -->
+        <path d="M358 534 a8 8 0 1 0 5 13 a6.5 6.5 0 1 1 -5 -13 z" fill="#f2b632"/>
+
+        <text x="369" y="495" font-size="15"><tspan font-weight="700">In a call</tspan> for calls and meetings</text>
+        <text x="369" y="521" font-size="15"><tspan font-weight="700">Focusing</tspan> for focus time blocks</text>
+        <text x="369" y="547" font-size="15"><tspan font-weight="700">Away for the day</tspan> for hours outside work</text>
+      </g>
+
+      <line x1="319" y1="577.5" x2="842" y2="577.5" stroke="#dddddd"/>
+
+      <g id="additional-options">
+        <text x="319" y="615" font-size="15" font-weight="600">Additional options</text>
+        <text x="319" y="649" font-size="15" font-weight="600">Start focus mode when:</text>
+        <rect x="319.5" y="666.5" width="12" height="12" rx="2" fill="#ffffff" stroke="#c4c4c4"/>
+        <text x="343" y="678" font-size="15" fill="#616061">Your calendar shows a focus block</text>
+      </g>
+    </g>
+  </g>
+</svg>

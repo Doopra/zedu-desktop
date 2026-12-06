@@ -9,7 +9,6 @@ on:
   pull_request:
     branches:
       - dev
-      - central-staging
     types:
       - opened
       - synchronize
