@@ -215,14 +215,22 @@ class RealtimeNotificationsNotifier extends Notifier<void> {
   }
 
   /// Applies one realtime publication from a workspace other than the
-  /// selected one: a new channel message there raises its desktop
+  /// selected one: a new message or a thread reply there raises its desktop
   /// notification. Everything else waits until that workspace is opened.
   void handleOtherWorkspaceEvent(String orgId, Map<String, dynamic> event) {
-    if (event['notification_type']?.toString() != 'new_message') return;
+    final type = event['notification_type']?.toString() ?? '';
     final rawData = event['data'];
     if (rawData is! Map<String, dynamic>) return;
-    if (isDirectMessageEvent(rawData)) return;
-    _notifyChannelMessage(rawData, orgId: orgId);
+    switch (type) {
+      case 'new_message':
+        if (isDirectMessageEvent(rawData)) {
+          _notifyDirectMessage(rawData, orgId: orgId);
+        } else {
+          _notifyChannelMessage(rawData, orgId: orgId);
+        }
+      case 'thread_reply' || 'thread_notification':
+        _notifyThreadReply(type, rawData, orgId: orgId);
+    }
   }
 
   /// Applies one realtime publication. Public so tests can feed events in.
@@ -248,6 +256,8 @@ class RealtimeNotificationsNotifier extends Notifier<void> {
           // message, which updates the badge.
           _onChannelMessage(data);
         }
+      case 'thread_reply' || 'thread_notification':
+        _notifyThreadReply(type, data);
       case 'unread_thread_change':
         switch (section) {
           case 'dm_channels_section':
@@ -291,11 +301,120 @@ class RealtimeNotificationsNotifier extends Notifier<void> {
     }
     _refreshOpenChat(channelId);
     if (!fromSomeoneElse) return;
+    _notifyDirectMessage(data);
+  }
 
+  /// Raises the desktop notification for a direct message, unless it is the
+  /// user's own. [orgId] is the workspace it was sent in, when that is not
+  /// the selected one.
+  void _notifyDirectMessage(Map<String, dynamic> data, {String? orgId}) {
+    final channelId = data['channel_id']?.toString() ?? '';
+    if (channelId.isEmpty) return;
+    final message = _asMessage(data);
+    if (!_fromSomeoneElse(message)) return;
     unawaited(
       ref
           .read(notificationServiceProvider)
-          .handleIncomingMessage(message, channelId, _senderName(data)),
+          .handleIncomingMessage(
+            message,
+            channelId,
+            _senderName(data),
+            orgId: orgId,
+          ),
+    );
+  }
+
+  /// Raises the desktop notification for a reply in one of the user's
+  /// threads. [orgId] is the workspace, when not the selected one.
+  void _notifyThreadReply(
+    String type,
+    Map<String, dynamic> data, {
+    String? orgId,
+  }) {
+    final reply = threadReplyFromEvent(type, data);
+    if (reply == null || !_fromSomeoneElse(reply.message)) return;
+    unawaited(
+      ref
+          .read(notificationServiceProvider)
+          .handleIncomingThreadReply(
+            reply.message,
+            channelId: reply.channelId,
+            channelName: reply.channelName,
+            threadId: reply.threadId,
+            senderName: reply.senderName,
+            isDirect: reply.isDirect,
+            orgId: orgId,
+          ),
+    );
+  }
+
+  /// The reply a thread event is about, or null when it has none.
+  ///
+  /// - `thread_reply` goes to the person who started the thread and carries
+  ///   the reply itself.
+  /// - `thread_notification` goes to the other participants and carries
+  ///   their whole thread list; the reply is the newest message in it, if
+  ///   that is under [recent] old (an older one is a list refresh, not a new
+  ///   reply).
+  static ThreadReplyEvent? threadReplyFromEvent(
+    String type,
+    Map<String, dynamic> data, {
+    DateTime? now,
+    Duration recent = const Duration(minutes: 2),
+  }) {
+    if (type == 'thread_reply') {
+      final channelId = (data['channel_id'] ?? data['channels_id'] ?? '')
+          .toString();
+      final threadId = data['thread_id']?.toString() ?? '';
+      if (channelId.isEmpty || threadId.isEmpty) return null;
+      return ThreadReplyEvent(
+        message: _asMessage(data),
+        channelId: channelId,
+        channelName: data['channel_name']?.toString() ?? '',
+        threadId: threadId,
+        senderName: _senderName(data),
+        isDirect: isDirectMessageEvent(data),
+      );
+    }
+    if (type != 'thread_notification') return null;
+    final threads = data['threads'];
+    if (threads is! List) return null;
+    Map<String, dynamic>? newest;
+    DateTime? newestAt;
+    Map<String, dynamic>? newestThread;
+    for (final thread in threads.whereType<Map<String, dynamic>>()) {
+      final parents = thread['thread_messages'];
+      if (parents is! List) continue;
+      for (final parent in parents.whereType<Map<String, dynamic>>()) {
+        final messages = parent['messages'];
+        if (messages is! List) continue;
+        for (final message in messages.whereType<Map<String, dynamic>>()) {
+          final at = DateTime.tryParse(message['created_at']?.toString() ?? '');
+          if (at == null) continue;
+          if (newestAt == null || at.isAfter(newestAt)) {
+            newest = message;
+            newestAt = at;
+            newestThread = {...parent, ...thread};
+          }
+        }
+      }
+    }
+    if (newest == null || newestAt == null || newestThread == null) {
+      return null;
+    }
+    if ((now ?? DateTime.now()).difference(newestAt) > recent) return null;
+    final channelId = (newest['channels_id'] ?? newest['channel_id'] ?? '')
+        .toString();
+    final threadId = (newest['thread_id'] ?? newestThread['thread_id'] ?? '')
+        .toString();
+    if (channelId.isEmpty || threadId.isEmpty) return null;
+    return ThreadReplyEvent(
+      message: _asMessage(newest),
+      channelId: channelId,
+      channelName: newestThread['channel_name']?.toString() ?? '',
+      threadId: threadId,
+      senderName: _senderName(newest),
+      isDirect: isDirectMessageEvent(newestThread),
     );
   }
 
@@ -391,3 +510,23 @@ final realtimeNotificationsProvider =
     NotifierProvider<RealtimeNotificationsNotifier, void>(
       RealtimeNotificationsNotifier.new,
     );
+
+/// A reply in one of the user's threads, read from a realtime event by
+/// [RealtimeNotificationsNotifier.threadReplyFromEvent].
+class ThreadReplyEvent {
+  const ThreadReplyEvent({
+    required this.message,
+    required this.channelId,
+    required this.channelName,
+    required this.threadId,
+    required this.senderName,
+    required this.isDirect,
+  });
+
+  final Map<String, dynamic> message;
+  final String channelId;
+  final String channelName;
+  final String threadId;
+  final String senderName;
+  final bool isDirect;
+}

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
@@ -38,7 +40,9 @@ String _notificationPlainText(String raw) {
 }
 
 final notificationServiceProvider = Provider<NotificationService>((ref) {
-  return NotificationService(ref);
+  final service = NotificationService(ref);
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 /// The saved Settings > Notifications preferences for a workspace, by its id,
@@ -99,6 +103,12 @@ class NotificationService {
   final Future<void> Function()? _bringToFront;
   final Future<bool> Function()? _isFocused;
   final Map<String, DateTime> _lastNotificationTimes = {};
+  final Map<String, _HeldBanner> _held = {};
+  final Set<String> _seenReplyIds = {};
+
+  /// The clock the rules read; tests move it.
+  @visibleForTesting
+  DateTime Function() now = DateTime.now;
 
   NotificationService(
     this._ref, [
@@ -129,7 +139,11 @@ class NotificationService {
     );
   }
 
-  /// Handles an incoming message and shows a desktop notification.
+  /// Handles an incoming direct message and shows a desktop notification.
+  ///
+  /// [orgId] is the workspace it was sent in; null or empty means the
+  /// selected one. A DM from another workspace names that workspace, and
+  /// clicking it switches there first.
   ///
   /// When [forceShow] is `true` the focus-check and per-sender throttle are
   /// skipped so that test / manual notifications always fire.
@@ -138,40 +152,50 @@ class NotificationService {
     String channelId,
     String senderName, {
     bool forceShow = false,
+    String? orgId,
   }) async {
     final senderId = (message['user_id'] ?? message['userId']).toString();
+    final where = _workspaceOf(orgId);
 
-    if (!forceShow) {
+    Future<void> show(int more) async {
+      final contentPreview = _previewOf(message);
+      final notification = LocalNotification(
+        title: where.inSelected
+            ? 'New DM from $senderName'
+            : 'New DM from $senderName in ${_workspaceName(where.orgId)}',
+        body: _withMore(contentPreview, more),
+      );
+      notification.onClick = () => handleNotificationClick(
+        channelId: channelId,
+        senderName: senderName,
+        senderId: senderId,
+        contentPreview: contentPreview,
+        orgId: where.inSelected ? null : where.orgId,
+      );
+      try {
+        await notification.show();
+      } catch (_) {}
+    }
+
+    if (forceShow) {
+      // A forced banner (tests, manual checks) still honours these.
+      final settings = _ref.read(notificationSettingsProvider);
+      if (settings.isDndActive || settings.isMuted(senderId)) return;
+      return show(0);
+    }
+
+    Future<void> attempt(int more) async {
       final selectedChannel = _ref.read(selectedDmProvider)?.channelId;
       final decision = await decide(
         message,
         isDirect: true,
-        conversationOpen: selectedChannel == channelId,
+        orgId: where.orgId,
+        conversationOpen: where.inSelected && selectedChannel == channelId,
       );
-      if (!decision.show) return;
-    } else {
-      // A forced banner (tests, manual checks) still honours these.
-      final settings = _ref.read(notificationSettingsProvider);
-      if (settings.isDndActive || settings.isMuted(senderId)) return;
+      await _deliver(senderId, decision, show, attempt, more);
     }
 
-    final contentPreview = _previewOf(message);
-
-    final notification = LocalNotification(
-      title: 'New DM from $senderName',
-      body: contentPreview,
-    );
-
-    notification.onClick = () => handleNotificationClick(
-      channelId: channelId,
-      senderName: senderName,
-      senderId: senderId,
-      contentPreview: contentPreview,
-    );
-
-    try {
-      await notification.show();
-    } catch (_) {}
+    await attempt(0);
   }
 
   /// Shows a desktop notification for a message in a channel, with the same
@@ -192,43 +216,176 @@ class NotificationService {
     required String senderName,
     String? orgId,
   }) async {
-    final currentOrgId = _ref.read(currentOrgIdProvider);
-    final messageOrgId = (orgId == null || orgId.isEmpty)
-        ? currentOrgId
-        : orgId;
-    final inSelectedWorkspace = messageOrgId == currentOrgId;
+    final senderId = (message['user_id'] ?? message['userId'])?.toString();
+    final where = _workspaceOf(orgId);
 
+    Future<void> show(int more) async {
+      final text = channelNotificationText(
+        workspaceName: _workspaceName(where.orgId),
+        channelName: channelName,
+        senderName: senderName,
+        preview: _previewOf(message),
+      );
+      final notification = LocalNotification(
+        title: text.title,
+        body: _withMore(text.body, more),
+      );
+      notification.onClick = () => handleChannelNotificationClick(
+        channelId: channelId,
+        channelName: channelName,
+        orgId: where.inSelected ? null : where.orgId,
+      );
+      try {
+        await notification.show();
+      } catch (_) {}
+    }
+
+    Future<void> attempt(int more) async {
+      final decision = await decide(
+        message,
+        isDirect: false,
+        channelId: channelId,
+        orgId: where.orgId,
+        conversationOpen: where.inSelected && _channelOnScreen(channelId),
+      );
+      await _deliver(senderId, decision, show, attempt, more);
+    }
+
+    await attempt(0);
+  }
+
+  /// Shows a desktop notification for a reply in a thread the user started,
+  /// replied in or was mentioned in. It counts as a mention, so it shows with
+  /// "Mentions" chosen, and the other rules are the channel's (or the DM's,
+  /// when [isDirect]). It doesn't show while that thread is open on screen.
+  /// The server can send the same reply twice (as `thread_reply` and
+  /// `thread_notification`); it shows once.
+  Future<void> handleIncomingThreadReply(
+    Map<String, dynamic> message, {
+    required String channelId,
+    required String channelName,
+    required String threadId,
+    required String senderName,
+    bool isDirect = false,
+    String? orgId,
+  }) async {
+    final messageId = (message['id'] ?? '').toString();
+    if (messageId.isNotEmpty) {
+      if (_seenReplyIds.contains(messageId)) return;
+      _seenReplyIds.add(messageId);
+      if (_seenReplyIds.length > 200) _seenReplyIds.remove(_seenReplyIds.first);
+    }
+    final senderId = (message['user_id'] ?? message['userId'])?.toString();
+    final where = _workspaceOf(orgId);
+
+    Future<void> show(int more) async {
+      final workspace = where.inSelected ? '' : _workspaceName(where.orgId);
+      final place = isDirect || channelName.trim().isEmpty
+          ? 'a thread'
+          : '#${channelName.trim()}';
+      final notification = LocalNotification(
+        title: workspace.isEmpty
+            ? 'New reply in $place'
+            : '$workspace - new reply in $place',
+        body: _withMore('$senderName: ${_previewOf(message)}', more),
+      );
+      notification.onClick = isDirect
+          ? () => handleNotificationClick(
+              channelId: channelId,
+              senderName: senderName,
+              senderId: senderId ?? '',
+              contentPreview: _previewOf(message),
+              orgId: where.inSelected ? null : where.orgId,
+            )
+          : () => handleChannelNotificationClick(
+              channelId: channelId,
+              channelName: channelName,
+              orgId: where.inSelected ? null : where.orgId,
+            );
+      try {
+        await notification.show();
+      } catch (_) {}
+    }
+
+    Future<void> attempt(int more) async {
+      final openThread = _ref.read(openThreadProvider);
+      final decision = await decide(
+        message,
+        isDirect: isDirect,
+        channelId: isDirect ? null : channelId,
+        orgId: where.orgId,
+        threadReply: true,
+        conversationOpen:
+            where.inSelected &&
+            openThread != null &&
+            openThread.threadId == threadId &&
+            _channelOnScreen(openThread.channelId),
+      );
+      await _deliver(senderId, decision, show, attempt, more);
+    }
+
+    await attempt(0);
+  }
+
+  /// Shows the banner when [decision] allows it. A message the throttle held
+  /// back waits, with any others from the same sender, until the throttle
+  /// ends; then the latest one is decided again and, if it shows, its banner
+  /// says how many more there were. [more] is how many were held before it.
+  Future<void> _deliver(
+    String? senderId,
+    NotificationDecision decision,
+    Future<void> Function(int more) show,
+    Future<void> Function(int more) retry,
+    int more,
+  ) async {
+    if (decision.show) return show(more);
+    if (decision.reason != NotificationReason.throttled || senderId == null) {
+      return;
+    }
+    final held = _held.remove(senderId);
+    held?.timer.cancel();
+    final count = (held?.count ?? 0) + more + 1;
+    final last = _lastNotificationTimes[senderId] ?? now();
+    var wait = notificationThrottle - now().difference(last);
+    if (wait < const Duration(milliseconds: 50)) {
+      wait = const Duration(milliseconds: 50);
+    }
+    _held[senderId] = _HeldBanner(
+      count,
+      Timer(wait, () {
+        final due = _held.remove(senderId);
+        if (due != null) unawaited(retry(due.count - 1));
+      }),
+    );
+  }
+
+  /// How many messages from each sender are waiting for the throttle to end.
+  int heldFrom(String senderId) => _held[senderId]?.count ?? 0;
+
+  /// Cancels the banners still waiting for the throttle.
+  void dispose() {
+    for (final held in _held.values) {
+      held.timer.cancel();
+    }
+    _held.clear();
+  }
+
+  static String _withMore(String body, int more) =>
+      more <= 0 ? body : '$body (+$more more)';
+
+  /// The workspace a message came from, and whether it is the selected one.
+  ({String orgId, bool inSelected}) _workspaceOf(String? orgId) {
+    final current = _ref.read(currentOrgIdProvider);
+    final id = (orgId == null || orgId.isEmpty) ? current : orgId;
+    return (orgId: id, inSelected: id == current);
+  }
+
+  /// Whether the channel is the conversation shown in the main view.
+  bool _channelOnScreen(String channelId) {
     final active = _ref.read(activeChatProvider);
-    final isOpen =
-        inSelectedWorkspace &&
-        _ref.read(homeSidebarProvider) == HomeSidebarType.home &&
+    return _ref.read(homeSidebarProvider) == HomeSidebarType.home &&
         active.type == ActiveChatType.channel &&
         active.channelId == channelId;
-    final decision = await decide(
-      message,
-      isDirect: false,
-      channelId: channelId,
-      orgId: messageOrgId,
-      conversationOpen: isOpen,
-    );
-    if (!decision.show) return;
-
-    final text = channelNotificationText(
-      workspaceName: _workspaceName(messageOrgId),
-      channelName: channelName,
-      senderName: senderName,
-      preview: _previewOf(message),
-    );
-    final notification = LocalNotification(title: text.title, body: text.body);
-    notification.onClick = () => handleChannelNotificationClick(
-      channelId: channelId,
-      channelName: channelName,
-      orgId: inSelectedWorkspace ? null : messageOrgId,
-    );
-
-    try {
-      await notification.show();
-    } catch (_) {}
   }
 
   /// Decides whether [message] raises a desktop notification, from the app's
@@ -245,6 +402,7 @@ class NotificationService {
     String? channelId,
     String? orgId,
     bool? windowFocused,
+    bool threadReply = false,
   }) async {
     final senderId = (message['user_id'] ?? message['userId'])?.toString();
     final currentUserId = _ref.read(authNotifierProvider).user?.id ?? '';
@@ -263,9 +421,10 @@ class NotificationService {
       isDirect: isDirect,
       senderId: senderId ?? '',
       currentUserId: currentUserId,
-      now: DateTime.now(),
+      now: now(),
       mentionsUser: mentions.user,
       mentionsChannel: mentions.channel,
+      threadReply: threadReply,
       doNotDisturb: settings.isDndActive,
       senderMuted: senderId != null && settings.isMuted(senderId),
       channelMuted: channelMuted,
@@ -330,17 +489,7 @@ class NotificationService {
     String? orgId,
   }) async {
     await (_bringToFront?.call() ?? _defaultBringToFront());
-    if (orgId != null &&
-        orgId.isNotEmpty &&
-        orgId != _ref.read(currentOrgIdProvider)) {
-      final workspaces = _ref.read(workspaceProvider).workspaces;
-      final target = workspaces.where((w) => w.id == orgId).firstOrNull;
-      if (target == null) return;
-      final error = await _ref
-          .read(workspaceProvider.notifier)
-          .switchWorkspace(target);
-      if (error != null || _ref.read(currentOrgIdProvider) != orgId) return;
-    }
+    if (!await _switchTo(orgId)) return;
     _ref.read(homeSidebarProvider.notifier).setType(HomeSidebarType.home);
     _ref
         .read(activeChatProvider.notifier)
@@ -358,8 +507,10 @@ class NotificationService {
     required String senderName,
     required String senderId,
     required String contentPreview,
+    String? orgId,
   }) async {
     await (_bringToFront?.call() ?? _defaultBringToFront());
+    if (!await _switchTo(orgId)) return;
 
     _ref.read(homeSidebarProvider.notifier).setType(HomeSidebarType.dms);
 
@@ -383,6 +534,23 @@ class NotificationService {
     _goHome();
   }
 
+  /// Switches to workspace [orgId] when it is not the selected one. False
+  /// when it can't, and the app stays where it is.
+  Future<bool> _switchTo(String? orgId) async {
+    if (orgId == null ||
+        orgId.isEmpty ||
+        orgId == _ref.read(currentOrgIdProvider)) {
+      return true;
+    }
+    final workspaces = _ref.read(workspaceProvider).workspaces;
+    final target = workspaces.where((w) => w.id == orgId).firstOrNull;
+    if (target == null) return false;
+    final error = await _ref
+        .read(workspaceProvider.notifier)
+        .switchWorkspace(target);
+    return error == null && _ref.read(currentOrgIdProvider) == orgId;
+  }
+
   void _goHome() {
     final router =
         _router ??
@@ -399,4 +567,11 @@ class NotificationService {
       router.go(AppRouter.home);
     }
   }
+}
+
+class _HeldBanner {
+  _HeldBanner(this.count, this.timer);
+
+  final int count;
+  final Timer timer;
 }

@@ -162,10 +162,14 @@ function Watch-Notifications {
     return @((Get-Content $out -Raw | ConvertFrom-Json).events)
 }
 
-# The new_message events whose text carries $Tag.
+# The message and thread-reply events whose text carries $Tag, leaving out a
+# reply the desktop already saw in the other thread event.
 function Find-Message {
     param($Events, [string]$Tag)
-    return @($Events | Where-Object { $_.type -eq 'new_message' -and "$($_.text)".Contains($Tag) })
+    return @($Events | Where-Object {
+        $_.type -in 'new_message', 'thread_reply', 'thread_notification' -and
+        $_.reason -ne 'duplicate' -and "$($_.text)".Contains($Tag)
+    })
 }
 
 # Checks the desktop's action for the message tagged $Tag. With $Gap, a
@@ -210,19 +214,23 @@ Invoke-ZeduCli @('--notify-mute-sender', $bob.Id, '--off') | Out-Null
 # A thread Alice started, for the reply scenarios.
 $aliceThread = Send-ChannelMessage $alice $w.ChannelId 'alice starts a thread'
 $bobThread = Send-ChannelMessage $bob $w.ChannelId 'bob starts a thread'
+# A thread Bob started and Alice replied in.
+$sharedThread = Send-ChannelMessage $bob $w.ChannelId 'bob starts another thread'
+Send-ThreadReply $alice $w.ChannelId $sharedThread 'alice replies'
 # Bob's sends are 6 seconds apart: the desktop shows one banner per sender
 # every 5 seconds.
 $gapSeconds = 6
 
 # ---- 1. the defaults ---------------------------------------------------------
 
-$events = Watch-Notifications 50 {
+$events = Watch-Notifications 56 {
     Send-Dm $bob $w.DmId '[1] dm from bob'; Start-Sleep $gapSeconds
     Send-ChannelMessage $bob $w.ChannelId '[2] plain channel message' | Out-Null; Start-Sleep $gapSeconds
     Send-ChannelMessage $bob $w.ChannelId '[3] hey @alice' @($alice.Id) | Out-Null; Start-Sleep $gapSeconds
     Send-ChannelMessage $bob $w.ChannelId '[4] hey @channel' @($channelMention) | Out-Null; Start-Sleep $gapSeconds
     Send-ThreadReply $bob $w.ChannelId $aliceThread '[5] reply in alice''s thread'; Start-Sleep $gapSeconds
     Send-ThreadReply $bob $w.ChannelId $bobThread '[6] reply in a thread alice is not in'; Start-Sleep $gapSeconds
+    Send-ThreadReply $bob $w.ChannelId $sharedThread '[26] reply in a thread alice replied in'; Start-Sleep $gapSeconds
     Send-Dm $alice $w.DmId '[7] alice writes herself'
 }
 Assert-That 'events arrive on Alice''s channel' ($events.Count -ge 1) 'no events'
@@ -235,9 +243,9 @@ $badge = @($events | Where-Object { $_.action -eq 'badge' -and $_.channel_id -eq
 Assert-That 'channel messages update the unread badge' ($badge.Count -ge 1) ($events | ConvertTo-Json -Compress -Depth 4)
 $replyToAlice = @($events | Where-Object { $_.type -in 'thread_reply', 'thread_notification' })
 Assert-That 'a reply in Alice''s thread reaches her' ($replyToAlice.Count -ge 1) ($events.type -join ', ')
-Assert-Notification $events '[5]' 'a reply in a thread Alice started notifies' 'notify' 'show' `
-    -Gap 'the desktop ignores thread_reply / thread_notification events, so thread replies never notify'
+Assert-Notification $events '[5]' 'a reply in a thread Alice started notifies' 'notify' 'show'
 Assert-NoNotification $events '[6]' 'a reply in a thread Alice is not in does not notify'
+Assert-Notification $events '[26]' 'a reply in a thread Alice replied in notifies' 'notify' 'show'
 Assert-NoNotification $events '[7]' 'Alice''s own message does not notify her'
 
 # ---- 2. the conversation is on screen ---------------------------------------
@@ -287,11 +295,10 @@ Assert-NoNotification $events '[16]' 'a muted channel does not notify, even for 
 Assert-Notification $events '[17]' 'muting a channel leaves DMs alone' 'notify' 'show'
 Invoke-ZeduCli @('--channel-notify', $w.ChannelId, '--muted', 'false') | Out-Null
 
-# Saving the channel's choice (above) sends no notify_about, so zedu-be blanks
-# it, and its filter then drops the channel's @mention notifications.
+# Saving the channel's choice (above) must keep notify_about: a blank one makes
+# zedu-be drop the channel's @mention notifications.
 $events = Watch-Notifications 14 { Send-ChannelMessage $bob $w.ChannelId '[25] @alice after the channel choice was saved' @($alice.Id) | Out-Null }
-Assert-Notification $events '[25]' 'an @mention notifies after the channel''s choice is saved' 'notify' 'show' `
-    -Gap 'the desktop saves channel preferences without notify_about; zedu-be blanks it and then filters @mentions with the all-messages rule'
+Assert-Notification $events '[25]' 'an @mention notifies after the channel''s choice is saved' 'notify' 'show'
 
 $mute = Invoke-ZeduCli @('--notify-mute-sender', $bob.Id)
 Assert-That 'mute Bob on this device' ($mute.Json.muted -eq $true) $mute.Raw
@@ -312,7 +319,7 @@ $events = Watch-Notifications 14 {
 # zedu-be may deliver the two in either order: whichever comes first shows.
 $quick = @(Find-Message $events '[20]'; Find-Message $events '[21]')
 Assert-That '[20] one of two quick messages notifies' (@($quick | Where-Object action -eq 'notify').Count -eq 1) ($quick | Select-Object text, action, reason | ConvertTo-Json -Compress)
-Assert-That '[21] the other, within 5 seconds, is held back' (@($quick | Where-Object reason -eq 'throttled').Count -eq 1) ($quick | Select-Object text, action, reason | ConvertTo-Json -Compress)
+Assert-That '[21] the other, within 5 seconds, is grouped into the next banner' (@($quick | Where-Object action -eq 'grouped').Count -eq 1) ($quick | Select-Object text, action, reason | ConvertTo-Json -Compress)
 
 # ---- 5. no notification expected -------------------------------------------------
 
@@ -332,7 +339,6 @@ $events = Watch-Notifications 20 {
     Send-Dm $bob $w2.DmId '[24] dm in another workspace'
 }
 Assert-Notification $events '[23]' 'a mention in another workspace notifies' 'notify' 'show'
-Assert-Notification $events '[24]' 'a DM in another workspace notifies' 'notify' 'show' `
-    -Gap 'the desktop ignores DMs from workspaces other than the selected one'
+Assert-Notification $events '[24]' 'a DM in another workspace notifies' 'notify' 'show'
 
 Write-Summary 'notifications'

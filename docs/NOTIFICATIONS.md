@@ -109,16 +109,14 @@ Found while building `test/e2e/notifications.ps1` against the local stack. The s
 
 | Gap | Rule | Effect |
 |---|---|---|
-| `thread_reply` and `thread_notification` events are ignored | 1 | Replies in your threads never notify. |
-| DMs from a workspace other than the selected one are ignored | 6 | They don't notify. Channel messages from other workspaces do. |
-| Saving a channel's notification choice sends `at_mentions`, `at_channel` and `muted` but no `notify_about` | 5 | zedu-be blanks `notify_about`, and from then on drops that channel's @mention notifications. Changing a channel's choice in the app breaks its mentions. |
 | The per-channel level (*Mentions* / *Channels*) is saved but not used by the desktop | 5 | Only mute is enforced on the desktop. |
-| Throttle drops messages instead of grouping them | 4 | The second of two quick messages from one person is never shown, even if it's a mention. With messages arriving out of order, the earlier one can be the one dropped. |
 | No @here handling | 1 | @here is treated as @channel. |
 | No way to withdraw a banner | 2 | A deleted message's banner stays. |
 | DND has no "notify anyway" | 3 | An urgent DM can't get through. |
 | The open-DM check doesn't look at the sidebar's current view | 2 | A DM can be marked as on screen when it isn't. |
 | Every DM is polled every 10 seconds as a fallback | — | Wasted requests while realtime works. |
+| A grouped banner shows the latest message and a count, but doesn't replace the banner already on screen | 4 | Two banners from one sender can be on screen together, a few seconds apart. |
+| Clicking a thread-reply banner opens the channel, not the thread | 7 | One more click to reach the reply. |
 
 ### Backend (zedu-be)
 

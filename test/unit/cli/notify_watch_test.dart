@@ -104,10 +104,17 @@ void main() {
     expect(described['reason'], 'conversationOpen');
   });
 
-  test('a DM in another workspace is ignored, as the app does', () async {
+  test('a DM in another workspace notifies too', () async {
     final described = await describe('org-2', dm('hi'));
-    expect(described['action'], 'ignored');
-    expect(described['reason'], 'dmInOtherWorkspace');
+    expect(described['action'], 'notify');
+    expect(described['org_id'], 'org-2');
+  });
+
+  test('a second quick message from the sender is grouped', () async {
+    await describe('org-1', dm('one'));
+    final described = await describe('org-1', dm('two'));
+    expect(described['action'], 'grouped');
+    expect(described['reason'], 'throttled');
   });
 
   test('an unread change in the selected workspace is a badge', () async {
@@ -118,9 +125,38 @@ void main() {
     expect(described['action'], 'badge');
   });
 
+  test('a thread reply notifies once, though sent twice', () async {
+    final seen = <String>{};
+    final reply = {
+      'notification_type': 'thread_reply',
+      'data': {
+        'id': 'reply-1',
+        'channel_id': 'ch-1',
+        'channel_name': 'general',
+        'thread_id': 'thread-1',
+        'user_id': 'bob',
+        'message': '<p>a reply</p>',
+      },
+    };
+    Future<Map<String, Object?>> send() => describeRealtimeEvent(
+      container.read(notificationServiceProvider),
+      channel: 'org-1/alice',
+      event: reply,
+      selectedOrgId: 'org-1',
+      seenReplyIds: seen,
+    );
+    final first = await send();
+    expect(first['kind'], 'thread');
+    expect(first['action'], 'notify');
+    expect(first['text'], 'a reply');
+    final again = await send();
+    expect(again['action'], 'ignored');
+    expect(again['reason'], 'duplicate');
+  });
+
   test('events the desktop has no handler for are ignored', () async {
     final described = await describe('org-1', {
-      'notification_type': 'thread_reply',
+      'notification_type': 'channel_mention',
       'data': {'channel_id': 'ch-1', 'user_id': 'bob'},
     });
     expect(described['action'], 'ignored');

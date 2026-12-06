@@ -148,6 +148,20 @@ Map<String, dynamic> _event(
   },
 };
 
+Map<String, dynamic> _threadReply({String userId = 'user-2'}) => {
+  'notification_type': 'thread_reply',
+  'section': '',
+  'data': {
+    'id': 'reply-1',
+    'channel_id': 'ch-1',
+    'channel_name': 'general',
+    'thread_id': 'thread-1',
+    'user_id': userId,
+    'full_name': 'Ada Lovelace',
+    'message': 'a reply',
+  },
+};
+
 void main() {
   setUpAll(() => registerFallbackValue(<String, dynamic>{}));
 
@@ -163,7 +177,12 @@ void main() {
       () => repo.getMessages(any(), page: any(named: 'page')),
     ).thenAnswer((_) async => []);
     when(
-      () => notifications.handleIncomingMessage(any(), any(), any()),
+      () => notifications.handleIncomingMessage(
+        any(),
+        any(),
+        any(),
+        orgId: any(named: 'orgId'),
+      ),
     ).thenAnswer((_) async {});
     when(
       () => notifications.handleIncomingChannelMessage(
@@ -171,6 +190,17 @@ void main() {
         channelId: any(named: 'channelId'),
         channelName: any(named: 'channelName'),
         senderName: any(named: 'senderName'),
+        orgId: any(named: 'orgId'),
+      ),
+    ).thenAnswer((_) async {});
+    when(
+      () => notifications.handleIncomingThreadReply(
+        any(),
+        channelId: any(named: 'channelId'),
+        channelName: any(named: 'channelName'),
+        threadId: any(named: 'threadId'),
+        senderName: any(named: 'senderName'),
+        isDirect: any(named: 'isDirect'),
         orgId: any(named: 'orgId'),
       ),
     ).thenAnswer((_) async {});
@@ -225,6 +255,7 @@ void main() {
         captureAny(),
         'dm-1',
         'Ada Lovelace',
+        orgId: null,
       ),
     ).captured;
     expect((captured.single as Map<String, dynamic>)['content'], 'hello there');
@@ -238,7 +269,14 @@ void main() {
     );
     await pumpEventQueue();
 
-    verifyNever(() => notifications.handleIncomingMessage(any(), any(), any()));
+    verifyNever(
+      () => notifications.handleIncomingMessage(
+        any(),
+        any(),
+        any(),
+        orgId: any(named: 'orgId'),
+      ),
+    );
   });
 
   test('a channel message shows a channel notification', () async {
@@ -258,7 +296,108 @@ void main() {
         orgId: null,
       ),
     ).called(1);
-    verifyNever(() => notifications.handleIncomingMessage(any(), any(), any()));
+    verifyNever(
+      () => notifications.handleIncomingMessage(
+        any(),
+        any(),
+        any(),
+        orgId: any(named: 'orgId'),
+      ),
+    );
+  });
+
+  group('thread replies', () {
+    test('a reply in a thread you started notifies', () async {
+      await start();
+
+      transport.channels['org-1/user-1']!.controller.add(_threadReply());
+      await pumpEventQueue();
+
+      final captured = verify(
+        () => notifications.handleIncomingThreadReply(
+          captureAny(),
+          channelId: 'ch-1',
+          channelName: 'general',
+          threadId: 'thread-1',
+          senderName: 'Ada Lovelace',
+          isDirect: false,
+          orgId: null,
+        ),
+      ).captured;
+      expect((captured.single as Map<String, dynamic>)['content'], 'a reply');
+    });
+
+    test('your own reply does not notify', () async {
+      await start();
+
+      transport.channels['org-1/user-1']!.controller.add(
+        _threadReply(userId: 'user-1'),
+      );
+      await pumpEventQueue();
+
+      verifyNever(
+        () => notifications.handleIncomingThreadReply(
+          any(),
+          channelId: any(named: 'channelId'),
+          channelName: any(named: 'channelName'),
+          threadId: any(named: 'threadId'),
+          senderName: any(named: 'senderName'),
+          isDirect: any(named: 'isDirect'),
+          orgId: any(named: 'orgId'),
+        ),
+      );
+    });
+
+    test('thread_notification gives the newest reply in the thread list', () {
+      final now = DateTime.utc(2026, 12, 6, 12);
+      Map<String, dynamic> message(String id, DateTime at) => {
+        'id': id,
+        'message': '<p>$id</p>',
+        'channels_id': 'ch-1',
+        'thread_id': 'thread-1',
+        'user_id': 'user-2',
+        'full_name': 'Bob',
+        'created_at': at.toIso8601String(),
+      };
+      Map<String, dynamic> list(List<Map<String, dynamic>> messages) => {
+        'threads': [
+          {
+            'thread_id': 'thread-1',
+            'channel_name': 'general',
+            'channel_type': 'public',
+            'thread_messages': [
+              {'thread_id': 'thread-1', 'messages': messages},
+            ],
+          },
+        ],
+      };
+
+      final reply = RealtimeNotificationsNotifier.threadReplyFromEvent(
+        'thread_notification',
+        list([
+          message('older', now.subtract(const Duration(seconds: 30))),
+          message('newest', now.subtract(const Duration(seconds: 1))),
+        ]),
+        now: now,
+      )!;
+      expect(reply.message['id'], 'newest');
+      expect(reply.message['content'], '<p>newest</p>');
+      expect(reply.channelId, 'ch-1');
+      expect(reply.channelName, 'general');
+      expect(reply.threadId, 'thread-1');
+      expect(reply.senderName, 'Bob');
+      expect(reply.isDirect, isFalse);
+
+      // A list whose newest reply is old is a refresh, not a new reply.
+      expect(
+        RealtimeNotificationsNotifier.threadReplyFromEvent(
+          'thread_notification',
+          list([message('old', now.subtract(const Duration(minutes: 10)))]),
+          now: now,
+        ),
+        isNull,
+      );
+    });
   });
 
   test('a webhook post in a channel notifies with the bot name', () async {
@@ -332,23 +471,62 @@ void main() {
       ).called(1);
     });
 
-    test('DMs and unread changes there wait for the switch', () async {
+    test('a DM there notifies with its workspace', () async {
       workspaces().setIds(['org-1', 'org-2']);
       await start();
 
-      final other = transport.channels['org-2/user-1']!.controller;
-      other.add(_event('thread_message'));
-      other.add({
+      transport.channels['org-2/user-1']!.controller.add(
+        _event('thread_message'),
+      );
+      await pumpEventQueue();
+
+      verify(
+        () => notifications.handleIncomingMessage(
+          any(),
+          'dm-1',
+          'Ada Lovelace',
+          orgId: 'org-2',
+        ),
+      ).called(1);
+      // The conversation list is the selected workspace's; it is left alone.
+      expect(
+        container.read(dmListProvider).value!.single.previewMessage,
+        'old',
+      );
+    });
+
+    test('unread changes there wait for the switch', () async {
+      workspaces().setIds(['org-1', 'org-2']);
+      await start();
+
+      transport.channels['org-2/user-1']!.controller.add({
         'notification_type': 'unread_thread_change',
         'section': 'dm_channels_section',
         'data': {'channel_id': 'dm-1', 'thread_count': 5},
       });
       await pumpEventQueue();
 
-      verifyNever(
-        () => notifications.handleIncomingMessage(any(), any(), any()),
-      );
       expect(container.read(dmListProvider).value!.single.unreadCount, 0);
+    });
+
+    test('a thread reply there notifies with its workspace', () async {
+      workspaces().setIds(['org-1', 'org-2']);
+      await start();
+
+      transport.channels['org-2/user-1']!.controller.add(_threadReply());
+      await pumpEventQueue();
+
+      verify(
+        () => notifications.handleIncomingThreadReply(
+          any(),
+          channelId: 'ch-1',
+          channelName: 'general',
+          threadId: 'thread-1',
+          senderName: 'Ada Lovelace',
+          isDirect: false,
+          orgId: 'org-2',
+        ),
+      ).called(1);
     });
 
     test('a new workspace keeps the live subscriptions', () async {

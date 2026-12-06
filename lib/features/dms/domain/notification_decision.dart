@@ -35,7 +35,8 @@ enum NotificationReason {
   /// The conversation is on screen in the focused window.
   conversationOpen,
 
-  /// The same sender raised a notification under 5 seconds ago.
+  /// The same sender raised a notification under 5 seconds ago. The message
+  /// is held and shown in one banner with any others when that time is up.
   throttled,
 }
 
@@ -50,6 +51,7 @@ class NotificationFacts {
     required this.now,
     this.mentionsUser = false,
     this.mentionsChannel = false,
+    this.threadReply = false,
     this.doNotDisturb = false,
     this.senderMuted = false,
     this.channelMuted = false,
@@ -71,6 +73,10 @@ class NotificationFacts {
 
   /// The message mentions @channel.
   final bool mentionsChannel;
+
+  /// A reply in a thread the user started, replied in or was mentioned in.
+  /// Counts as a mention.
+  final bool threadReply;
 
   /// Do Not Disturb is on (this device).
   final bool doNotDisturb;
@@ -95,24 +101,6 @@ class NotificationFacts {
 
   /// When this sender last raised a notification, if they have.
   final DateTime? lastShownFromSender;
-
-  /// These facts with the window's focus set to [focused].
-  NotificationFacts withWindowFocused(bool focused) => NotificationFacts(
-    isDirect: isDirect,
-    senderId: senderId,
-    currentUserId: currentUserId,
-    now: now,
-    mentionsUser: mentionsUser,
-    mentionsChannel: mentionsChannel,
-    doNotDisturb: doNotDisturb,
-    senderMuted: senderMuted,
-    channelMuted: channelMuted,
-    preferences: preferences,
-    status: status,
-    windowFocused: focused,
-    conversationOpen: conversationOpen,
-    lastShownFromSender: lastShownFromSender,
-  );
 
   bool get fromSelf =>
       senderId.isEmpty || senderId == currentUserId || senderId == 'me';
@@ -141,10 +129,11 @@ const notificationThrottle = Duration(seconds: 5);
 /// 3. Never while the status pauses notifications, with "Nothing" chosen, or
 ///    in quiet hours.
 /// 4. For a channel message: never in a muted channel, and with "Mentions"
-///    chosen only when it mentions the user or @channel. A direct message
-///    counts as a mention.
+///    chosen only when it mentions the user or @channel, or is a reply in
+///    one of their threads. A direct message counts as a mention.
 /// 5. Never when the conversation is on screen in the focused window.
-/// 6. At most one per sender every [notificationThrottle].
+/// 6. At most one banner per sender every [notificationThrottle]; the rest
+///    are grouped into one banner when it ends.
 NotificationDecision decideNotification(NotificationFacts facts) {
   NotificationDecision no(NotificationReason reason) =>
       NotificationDecision(reason);
@@ -172,7 +161,8 @@ NotificationDecision decideNotification(NotificationFacts facts) {
     if (facts.channelMuted) return no(NotificationReason.channelMuted);
     if (preferences?.mode == NotificationMode.mentionsOnly &&
         !facts.mentionsUser &&
-        !facts.mentionsChannel) {
+        !facts.mentionsChannel &&
+        !facts.threadReply) {
       return no(NotificationReason.notMentioned);
     }
   }

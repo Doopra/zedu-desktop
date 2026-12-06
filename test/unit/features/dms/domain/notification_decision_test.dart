@@ -10,6 +10,7 @@ void main() {
     String senderId = 'bob',
     bool mentionsUser = false,
     bool mentionsChannel = false,
+    bool threadReply = false,
     bool doNotDisturb = false,
     bool senderMuted = false,
     bool channelMuted = false,
@@ -26,6 +27,7 @@ void main() {
     now: now ?? noon,
     mentionsUser: mentionsUser,
     mentionsChannel: mentionsChannel,
+    threadReply: threadReply,
     doNotDisturb: doNotDisturb,
     senderMuted: senderMuted,
     channelMuted: channelMuted,
@@ -144,6 +146,13 @@ void main() {
       );
       // A DM counts as a mention.
       expect(reason(facts(preferences: mentions)), NotificationReason.show);
+      // So does a reply in one of your threads.
+      expect(
+        reason(
+          facts(isDirect: false, preferences: mentions, threadReply: true),
+        ),
+        NotificationReason.show,
+      );
     });
 
     test('no banner for the conversation on screen in the focused window', () {

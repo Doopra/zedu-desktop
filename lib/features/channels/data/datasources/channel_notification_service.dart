@@ -9,10 +9,19 @@ class ChannelNotificationPreference {
   const ChannelNotificationPreference({
     this.level = ChannelNotificationLevel.all,
     this.muted = false,
+    this.notifyAbout = defaultNotifyAbout,
   });
 
   final ChannelNotificationLevel level;
   final bool muted;
+
+  /// The backend's `notify_about` for the channel, sent back unchanged. The
+  /// backend overwrites it with whatever a save sends, and a blank one makes
+  /// it drop the channel's @mention notifications.
+  final String notifyAbout;
+
+  /// zedu-be's default for a channel: `all_new_messages`.
+  static const defaultNotifyAbout = 'all_new_messages';
 
   /// Reads the backend's `at_channel`, `at_mentions` and `muted` flags the
   /// way the web does.
@@ -26,6 +35,10 @@ class ChannelNotificationPreference {
           ? ChannelNotificationLevel.mentions
           : ChannelNotificationLevel.channels,
       muted: json['muted'] == true,
+      notifyAbout: switch (json['notify_about']) {
+        final String value when value.isNotEmpty => value,
+        _ => defaultNotifyAbout,
+      },
     );
   }
 
@@ -37,6 +50,7 @@ class ChannelNotificationPreference {
     'at_channel':
         level == ChannelNotificationLevel.all ||
         level == ChannelNotificationLevel.channels,
+    'notify_about': notifyAbout,
     'device_type': ChannelNotificationService.deviceType,
   };
 
@@ -46,6 +60,7 @@ class ChannelNotificationPreference {
   }) => ChannelNotificationPreference(
     level: level ?? this.level,
     muted: muted ?? this.muted,
+    notifyAbout: notifyAbout,
   );
 }
 

@@ -13,8 +13,8 @@ final Map<String, CliCommandSpec> notificationCliCommands = {
     '--notify-watch [--seconds n] [--open <channel id>] [--focused] [--raw]',
     "Listen to the realtime events the desktop gets, in every workspace, "
         "for n seconds (default 20), and say for each one whether it would "
-        "raise a notification and why not. --open says which conversation "
-        "is on screen, --focused that the window has the focus, --raw adds each "
+        "raise a notification, group it into the sender's next one, or not, "
+        "and why. --open says which conversation or thread is on screen, --focused that the window has the focus, --raw adds each "
         "event as it arrived. Prints "
         "'notify-watch: listening' to stderr once subscribed.",
     _notifyWatch,
@@ -79,6 +79,7 @@ Future<Object?> _notifyWatch(CliContext context) async {
   };
   final service = container.read(notificationServiceProvider);
   final events = <Map<String, Object?>>[];
+  final seenReplyIds = <String>{};
   final pending = <Future<void>>[];
   final listener = subscriptions.publications.listen((publication) {
     pending.add(
@@ -89,6 +90,7 @@ Future<Object?> _notifyWatch(CliContext context) async {
         selectedOrgId: selected,
         openChannelId: open,
         windowFocused: focused,
+        seenReplyIds: seenReplyIds,
       ).then(
         (described) => events.add(
           raw ? {...described, 'raw': publication.data} : described,
@@ -123,12 +125,16 @@ Future<Object?> _notifyWatch(CliContext context) async {
 
 /// What the desktop does with one realtime [event] that arrived on
 /// [channel] (`{orgId}/{userId}`), mirroring [RealtimeNotificationsNotifier]:
-/// - `new_message` in the selected workspace, or a channel message in another
-///   one: [NotificationService.decide] says whether it notifies (`notify`) or
-///   not (`suppressed`), with the reason.
-/// - a direct message in another workspace: `ignored`, as the app ignores it.
+/// - `new_message`, in any workspace: [NotificationService.decide] says
+///   whether it notifies (`notify`), waits to be grouped with the sender's
+///   next banner (`grouped`), or doesn't (`suppressed`), with the reason.
+/// - `thread_reply` / `thread_notification`: the same, for the reply they
+///   carry; a reply already seen in the other event is `duplicate`.
 /// - `unread_thread_change` in the selected workspace: `badge`.
 /// - anything else: `ignored`, the desktop has no handler for it.
+///
+/// [openChannelId] is the conversation or thread on screen. [seenReplyIds]
+/// carries the replies already described across calls.
 Future<Map<String, Object?>> describeRealtimeEvent(
   NotificationService service, {
   required String channel,
@@ -136,6 +142,7 @@ Future<Map<String, Object?>> describeRealtimeEvent(
   required String selectedOrgId,
   String openChannelId = '',
   bool windowFocused = false,
+  Set<String>? seenReplyIds,
 }) async {
   final orgId = channel.split('/').first;
   final type = event['notification_type']?.toString() ?? '';
@@ -143,48 +150,73 @@ Future<Map<String, Object?>> describeRealtimeEvent(
   final data = rawData is Map<String, dynamic>
       ? rawData
       : const <String, dynamic>{};
-  final channelId = (data['channel_id'] ?? data['channels_id'] ?? '')
-      .toString();
-  final direct = RealtimeNotificationsNotifier.isDirectMessageEvent(data);
   final inSelected = orgId == selectedOrgId;
+  final reply = RealtimeNotificationsNotifier.threadReplyFromEvent(type, data);
+  final direct =
+      reply?.isDirect ??
+      RealtimeNotificationsNotifier.isDirectMessageEvent(data);
+  final source = reply?.message ?? data;
+  final channelId =
+      reply?.channelId ??
+      (data['channel_id'] ?? data['channels_id'] ?? '').toString();
+  final threadId =
+      reply?.threadId ?? (data['thread_id'] ?? data['id'] ?? '').toString();
   final described = <String, Object?>{
     'type': type,
     'section': event['section']?.toString() ?? '',
     'org_id': orgId,
     'channel_id': channelId,
-    'sender_id': (data['user_id'] ?? '').toString(),
-    'thread_id': (data['thread_id'] ?? data['id'] ?? '').toString(),
+    'sender_id': (source['user_id'] ?? '').toString(),
+    'thread_id': threadId,
     'text': notificationPreview(
-      (data['content'] ?? data['message'] ?? '').toString(),
+      (source['content'] ?? source['message'] ?? '').toString(),
     ),
-    'kind': type == 'new_message' ? (direct ? 'dm' : 'channel') : 'other',
+    'kind': switch (type) {
+      'new_message' => direct ? 'dm' : 'channel',
+      'thread_reply' || 'thread_notification' => 'thread',
+      _ => 'other',
+    },
   };
 
-  String action;
-  String reason;
-  if (type == 'new_message' && !(direct && !inSelected)) {
-    final message = {...data, 'content': data['content'] ?? data['message']};
+  Future<(String, String)> decide({required bool threadReply}) async {
+    final message = {
+      ...source,
+      'content': source['content'] ?? source['message'],
+    };
+    final open =
+        openChannelId.isNotEmpty &&
+        inSelected &&
+        (threadReply ? threadId : channelId) == openChannelId;
     final decision = await service.decide(
       message,
       isDirect: direct,
-      channelId: channelId,
+      channelId: direct ? null : channelId,
       orgId: orgId,
-      conversationOpen:
-          inSelected && channelId.isNotEmpty && channelId == openChannelId,
+      threadReply: threadReply,
+      conversationOpen: open,
       windowFocused: windowFocused,
     );
-    action = decision.show ? 'notify' : 'suppressed';
-    reason = decision.reason.name;
-  } else if (type == 'new_message') {
-    action = 'ignored';
-    reason = 'dmInOtherWorkspace';
-  } else if (type == 'unread_thread_change' && inSelected) {
-    action = 'badge';
-    reason = 'unreadCount';
-  } else {
-    action = 'ignored';
-    reason = 'notHandledByDesktop';
+    final action = decision.show
+        ? 'notify'
+        : decision.reason == NotificationReason.throttled
+        ? 'grouped'
+        : 'suppressed';
+    return (action, decision.reason.name);
   }
+
+  final replyId = (reply?.message['id'] ?? '').toString();
+  final duplicate =
+      replyId.isNotEmpty && seenReplyIds != null && !seenReplyIds.add(replyId);
+  final (String action, String reason) = switch (type) {
+    'new_message' => await decide(threadReply: false),
+    'thread_reply' ||
+    'thread_notification' when reply == null => ('ignored', 'noNewReply'),
+    'thread_reply' ||
+    'thread_notification' when duplicate => ('ignored', 'duplicate'),
+    'thread_reply' || 'thread_notification' => await decide(threadReply: true),
+    'unread_thread_change' when inSelected => ('badge', 'unreadCount'),
+    _ => ('ignored', 'notHandledByDesktop'),
+  };
   return {...described, 'action': action, 'reason': reason};
 }
 
