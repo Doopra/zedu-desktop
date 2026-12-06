@@ -38,6 +38,12 @@ final Map<String, CliCommandSpec> channelCliCommands = {
     "The workspace's archived channels.",
     _archivedList,
   ),
+  'channel-star-toggle': CliCommandSpec(
+    '--channel-star-toggle <channel id>',
+    'Star a channel, or unstar it if it is starred, as the channel header '
+        'menu does; prints whether it is starred now.',
+    _toggleStar,
+  ),
   'channel-join': CliCommandSpec(
     '--channel-join <channel id>',
     'Join a channel.',
@@ -224,6 +230,16 @@ Future<Object?> _archivedList(CliContext context) async {
     'org_id': orgId,
     'channels': [for (final c in channels) _channel(c)],
   };
+}
+
+Future<Object?> _toggleStar(CliContext context) async {
+  final channelId = context.required(0, 'a channel id');
+  await context.orgId();
+  await context.container.read(channelProvider.future);
+  final starred = await cliResult(
+    context.container.read(channelProvider.notifier).toggleStar(channelId),
+  );
+  return {'channel_id': channelId, 'starred': starred};
 }
 
 Future<Object?> _join(CliContext context) async {
