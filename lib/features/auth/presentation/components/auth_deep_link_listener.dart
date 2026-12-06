@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
@@ -67,6 +68,15 @@ class _AuthDeepLinkListenerState extends ConsumerState<AuthDeepLinkListener> {
     // the guard, or every later link is dropped.
     try {
       await _verifyToken(token);
+    } catch (error, stackTrace) {
+      // Called through `unawaited` from the link stream, so an exception here
+      // would otherwise escape as an uncaught async error.
+      AppLogger.w(
+        'Failed to process magic link deep link: $error',
+        tag: _tag,
+        error: error,
+        stackTrace: stackTrace,
+      );
     } finally {
       _verifyingToken = null;
     }

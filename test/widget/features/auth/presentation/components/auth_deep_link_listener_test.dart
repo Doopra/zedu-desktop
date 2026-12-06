@@ -277,6 +277,35 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('a verification that throws is caught and the next link '
+        'still works (Ziki #4246)', (tester) async {
+      final verified = <String>[];
+      when(() => mockAppLinks.getInitialLink()).thenAnswer((_) async => null);
+      await _pumpRoutedListener(
+        tester,
+        appLinks: mockAppLinks,
+        notifier: FakeDeepLinkAuthNotifier(
+          onVerify: (token) {
+            if (token == 't-err') throw StateError('boom');
+            verified.add(token);
+          },
+        ),
+      );
+
+      linkController.add(
+        Uri.parse('zedu://auth/magick-link/verify?token=t-err'),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      linkController.add(
+        Uri.parse('zedu://auth/magick-link/verify?token=t-next'),
+      );
+      await tester.pumpAndSettle();
+
+      expect(verified, ['t-next']);
+    });
+
     group('while signed in (Ziki #2619)', () {
       setUp(() {
         when(() => mockAppLinks.getInitialLink()).thenAnswer((_) async => null);
