@@ -18,6 +18,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
     'Anywhere': [
       _Shortcut([modifier, 'K'], 'Jump to a channel or conversation'),
       _Shortcut([modifier, '/'], 'Show keyboard shortcuts'),
+      _Shortcut([modifier, 'N'], 'New message'),
       const _Shortcut(['Alt', 'Up'], 'Previous conversation'),
       const _Shortcut(['Alt', 'Down'], 'Next conversation'),
       _Shortcut([modifier, '+'], 'Zoom in'),

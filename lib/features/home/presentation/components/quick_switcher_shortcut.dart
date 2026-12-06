@@ -4,7 +4,7 @@ import 'package:zedu/features/features.dart';
 /// Opens the [QuickSwitcherDialog] on Cmd+K (macOS) or Ctrl+K (Windows,
 /// Linux), and the [KeyboardShortcutsDialog] on Cmd+/ or Ctrl+/, from any
 /// screen once the user is signed in. Alt+Up and Alt+Down move to the
-/// previous or next conversation in the Home sidebar, and Ctrl+1 to Ctrl+4
+/// previous or next conversation in the Home sidebar, Ctrl+1 to Ctrl+4
 /// (Cmd+1 to Cmd+4) open the rail's Home, DMs, People and Files, and Ctrl+N
 /// (Cmd+N) starts a new message.
 /// What Ctrl+1 to Ctrl+4 open, in the order the app rail lists them.
