@@ -28,6 +28,13 @@ steps:
   - type: wait_for
     target: logged_in
     timeout_ms: 20000
+  # Let the workspace finish loading first: a menu or dialog opened while it
+  # loads is closed again when the home screen rebuilds.
+  - type: wait_for
+    key: sidebar_dm_row_0
+    timeout_ms: 20000
+  - type: wait
+    duration_ms: 3000
 
   # The avatar shows initials for an account without a photo.
   - type: tap

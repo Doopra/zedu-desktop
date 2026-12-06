@@ -27,7 +27,23 @@ steps:
     target: logged_in
     timeout_ms: 30000
 
-  # Home opens a channel; its header has the "..." menu.
+  # Open a channel the account has joined; its header has the "..." menu.
+  # (Home can show a placeholder #general that is no real channel.)
+  # Let the workspace finish loading first: the home screen rebuilds when it
+  # does, and a tap before that is lost.
+  - type: wait_for
+    key: sidebar_dm_row_0
+    timeout_ms: 20000
+  - type: wait
+    duration_ms: 3000
+  - type: tap
+    text: View all channels
+  - type: wait_for
+    key: channel-directory-joined-row
+    timeout_ms: 15000
+  - type: tap
+    key: channel-directory-joined-row
+    index: 0
   - type: wait_for
     key: channel-header-menu
     timeout_ms: 20000

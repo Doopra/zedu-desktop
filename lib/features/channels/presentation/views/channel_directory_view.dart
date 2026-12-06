@@ -236,9 +236,12 @@ class _ChannelDirectoryViewState extends ConsumerState<ChannelDirectoryView> {
                   itemBuilder: (context, index) {
                     final channel = filteredChannels[index];
                     return ListTile(
-                      // Lets a GUI script find a channel it can preview.
-                      key: channel.hasAccess || channel.archived
+                      // Lets a GUI script find a channel it can open or
+                      // preview.
+                      key: channel.archived
                           ? null
+                          : channel.hasAccess
+                          ? const ValueKey('channel-directory-joined-row')
                           : const ValueKey('channel-directory-unjoined-row'),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 24.0,

@@ -27,13 +27,20 @@ steps:
   - type: wait_for
     target: logged_in
     timeout_ms: 30000
+  # Let the workspace finish loading first: a menu or dialog opened while it
+  # loads is closed again when the home screen rebuilds.
+  - type: wait_for
+    key: sidebar_dm_row_0
+    timeout_ms: 20000
+  - type: wait
+    duration_ms: 3000
   - type: wait_for
     key: user_menu_button
     timeout_ms: 15000
   - type: tap
     key: user_menu_button
   - type: tap
-    key: profile_menu_row_preferences
+    text: Preferences…
   - type: wait_for
     text: Appearance
     timeout_ms: 10000
@@ -42,7 +49,8 @@ steps:
   - type: wait_for
     text: Message sound
     timeout_ms: 10000
+  # Group labels are drawn in capitals.
   - type: expect_text
-    text: Sound
+    text: SOUND
   - type: screenshot
     path: output/message_sound.png
