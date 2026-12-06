@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -59,7 +58,7 @@ class GuiTestRunner {
     } catch (error) {
       _write(log, '[GUITEST] FAIL could not read ${file.path}: $error');
       await log.flush();
-      _quit(2);
+      quitProcess(2);
       return;
     }
 
@@ -102,26 +101,7 @@ class GuiTestRunner {
     AppLogger.sink = null;
     await _log.flush();
     await _log.close();
-    _quit(_failures == 0 ? 0 : 1);
-  }
-
-  /// Ends the process with [code]. On Windows, dart:io's exit() can crash
-  /// while plugins tear down, which hides the code, so the process is ended
-  /// at once instead: the log is already flushed.
-  static void _quit(int code) {
-    if (Platform.isWindows) {
-      final kernel = DynamicLibrary.open('kernel32.dll');
-      final current = kernel.lookupFunction<IntPtr Function(), int Function()>(
-        'GetCurrentProcess',
-      );
-      final terminate = kernel
-          .lookupFunction<
-            Int32 Function(IntPtr, Uint32),
-            int Function(int, int)
-          >('TerminateProcess');
-      terminate(current(), code);
-    }
-    exit(code);
+    quitProcess(_failures == 0 ? 0 : 1);
   }
 
   /// Puts text into a field: the [field_index]th on-screen text field, or the

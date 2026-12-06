@@ -3,10 +3,21 @@ import 'dart:io' show exit;
 
 import 'package:zedu/core/core.dart';
 import 'package:zedu/app/app.dart';
+import 'package:zedu/cli/cli.dart';
 import 'package:zedu/core/guitest/guitest_runner.dart';
 import 'package:zedu/core/window/window_startup.dart';
 
 Future<void> main(List<String> args) async {
+  // A command-line run: no window, JSON out, then exit (debug builds only,
+  // see read_me_before_coding.md).
+  if (ZeduCli.requested(args)) {
+    WidgetsFlutterBinding.ensureInitialized();
+    await loadAppEnv();
+    setupLocator();
+    await ZeduCli.runAndExit(args);
+    return;
+  }
+
   // A GUI test run (debug and profile builds only, see read_me_before_coding.md).
   final guiTestScript = GuiTestRunner.scriptPathFrom(args);
   StartupLog.begin();
