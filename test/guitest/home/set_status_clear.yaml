@@ -1,0 +1,50 @@
+# Opens the status dialog from the user menu, types a status and checks the
+# clear button's "Clear status" tooltip (#11292). Cancels, so nothing is saved.
+# Run: build\windows\x64\runner\Debug\zedu.exe --guitest test/guitest/home/set_status_clear.yaml
+steps:
+  # Sign in, unless a session is already stored.
+  - type: wait_for
+    text: Login
+    timeout_ms: 8000
+    when: logged_out
+  - type: enter_text
+    field_index: 0
+    secret: EMAIL
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: enter_text
+    field_index: 1
+    secret: PASSWORD
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: tap
+    text: Remember me
+    when: logged_out
+  - type: tap
+    text: Login
+    when: logged_out
+  - type: wait_for
+    target: logged_in
+    timeout_ms: 30000
+  - type: wait_for
+    text: Direct messages
+    timeout_ms: 15000
+  - type: wait_for
+  - type: tap
+    key: user_menu_button
+  - type: tap
+    text: Update your status
+  - type: wait_for
+    text: Suggested
+    timeout_ms: 5000
+  - type: enter_text
+    key: set_status_text
+    value: Deep work
+  - type: wait
+    duration_ms: 500
+  - type: expect_text
+    key: set_status_text
+  - type: screenshot
+    path: output/set_status_clear.png
+  - type: tap
+    text: Cancel

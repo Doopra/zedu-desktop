@@ -213,6 +213,7 @@ class _SetStatusDialogState extends ConsumerState<SetStatusDialog> {
                       ),
                       // Text input
                       Expanded(
+                        key: const ValueKey('set_status_text'),
                         child: TextField(
                           controller: _textCtrl,
                           decoration: InputDecoration(
@@ -249,6 +250,7 @@ class _SetStatusDialogState extends ConsumerState<SetStatusDialog> {
                       // Clear button
                       if (_textCtrl.text.isNotEmpty || _selectedEmoji != null)
                         IconButton(
+                          tooltip: 'Clear status',
                           icon: Icon(
                             Icons.close,
                             size: 16,
