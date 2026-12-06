@@ -61,4 +61,33 @@ void main() {
     expect(parse(['--cli', '--dms'])!.intOption('page', 1), 1);
     expect(parse(['--cli', '--dms', '--page', '3'])!.intOption('page', 1), 3);
   });
+
+  test('--api names the backend for a CLI run', () {
+    expect(
+      ZeduCli.apiOverride([
+        '--cli',
+        '--auth-status',
+        '--api',
+        'http://x/api/v1/',
+      ]),
+      'http://x/api/v1/',
+    );
+    expect(ZeduCli.apiOverride(['--cli', '--auth-status']), isNull);
+    expect(ZeduCli.apiOverride(['--cli', '--api']), isNull);
+    expect(ZeduCli.apiOverride(['--cli', '--api', '--org', 'o']), isNull);
+  });
+
+  test('a switch such as --off is read as an option with no value', () {
+    final args = parse([
+      '--cli',
+      '--notify-mute-sender',
+      'u1',
+      '--off',
+      '--api',
+      'x',
+    ])!;
+    expect(args.options.containsKey('off'), isTrue);
+    expect(args.options['api'], 'x');
+    expect(args.positional, ['u1']);
+  });
 }

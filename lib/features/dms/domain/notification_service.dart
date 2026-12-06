@@ -139,25 +139,20 @@ class NotificationService {
     String senderName, {
     bool forceShow = false,
   }) async {
-    final settings = _ref.read(notificationSettingsProvider);
-    final authState = _ref.read(authNotifierProvider);
-    final currentUserId = authState.user?.id ?? '';
-
     final senderId = (message['user_id'] ?? message['userId']).toString();
-
-    // Never notify about our own messages (unless forced for testing).
-    if (!forceShow && (senderId == currentUserId || senderId == 'me')) return;
-
-    if (settings.isDndActive) return;
-    if (settings.isMuted(senderId)) return;
 
     if (!forceShow) {
       final selectedChannel = _ref.read(selectedDmProvider)?.channelId;
-      final allowed = await _passesGates(
-        senderId: senderId,
-        isOpen: selectedChannel == channelId,
+      final decision = await decide(
+        message,
+        isDirect: true,
+        conversationOpen: selectedChannel == channelId,
       );
-      if (!allowed) return;
+      if (!decision.show) return;
+    } else {
+      // A forced banner (tests, manual checks) still honours these.
+      final settings = _ref.read(notificationSettingsProvider);
+      if (settings.isDndActive || settings.isMuted(senderId)) return;
     }
 
     final contentPreview = _previewOf(message);
@@ -197,29 +192,11 @@ class NotificationService {
     required String senderName,
     String? orgId,
   }) async {
-    final senderId = (message['user_id'] ?? message['userId']).toString();
-    final currentUserId = _ref.read(authNotifierProvider).user?.id ?? '';
-    if (senderId == currentUserId || senderId == 'me') return;
-    if (_ref.read(notificationSettingsProvider).isDndActive) return;
-    if (_ref.read(notificationSettingsProvider).isMuted(senderId)) return;
-
     final currentOrgId = _ref.read(currentOrgIdProvider);
     final messageOrgId = (orgId == null || orgId.isEmpty)
         ? currentOrgId
         : orgId;
     final inSelectedWorkspace = messageOrgId == currentOrgId;
-
-    if (!channelNotificationAllowed(
-      muted: (await _mutedChannelIds(messageOrgId)).contains(channelId),
-      mode: _ref
-          .read(desktopNotificationPreferencesProvider(messageOrgId))
-          .value
-          ?.mode,
-      message: message,
-      userId: currentUserId,
-    )) {
-      return;
-    }
 
     final active = _ref.read(activeChatProvider);
     final isOpen =
@@ -227,13 +204,14 @@ class NotificationService {
         _ref.read(homeSidebarProvider) == HomeSidebarType.home &&
         active.type == ActiveChatType.channel &&
         active.channelId == channelId;
-    if (!await _passesGates(
-      senderId: senderId,
-      isOpen: isOpen,
+    final decision = await decide(
+      message,
+      isDirect: false,
+      channelId: channelId,
       orgId: messageOrgId,
-    )) {
-      return;
-    }
+      conversationOpen: isOpen,
+    );
+    if (!decision.show) return;
 
     final text = channelNotificationText(
       workspaceName: _workspaceName(messageOrgId),
@@ -253,37 +231,69 @@ class NotificationService {
     } catch (_) {}
   }
 
-  /// The preferences, focus and per-sender throttle checks shared by DM and
-  /// channel notifications. [isOpen] is whether the conversation is the one
-  /// on screen. Records the time when it lets a notification through.
-  Future<bool> _passesGates({
-    required String senderId,
-    required bool isOpen,
+  /// Decides whether [message] raises a desktop notification, from the app's
+  /// state, with [decideNotification]. [conversationOpen] is whether its
+  /// conversation is the one on screen; [orgId] its workspace (default: the
+  /// selected one); [channelId] its channel, for a channel message. When it
+  /// lets one through, the sender's time is recorded for the throttle.
+  ///
+  /// Public so the CLI (`--notify-watch`) decides exactly as the app does.
+  Future<NotificationDecision> decide(
+    Map<String, dynamic> message, {
+    required bool isDirect,
+    required bool conversationOpen,
+    String? channelId,
     String? orgId,
+    bool? windowFocused,
   }) async {
-    final allowed = desktopNotificationAllowed(
+    final senderId = (message['user_id'] ?? message['userId'])?.toString();
+    final currentUserId = _ref.read(authNotifierProvider).user?.id ?? '';
+    final workspaceId = (orgId == null || orgId.isEmpty)
+        ? _ref.read(currentOrgIdProvider)
+        : orgId;
+    final settings = _ref.read(notificationSettingsProvider);
+    final mentions = messageMentions(message, currentUserId);
+    final channelMuted =
+        !isDirect &&
+        channelId != null &&
+        (await _mutedChannelIds(workspaceId)).contains(channelId);
+    // Built again after every await, so the throttle sees a notification
+    // another message raised meanwhile.
+    NotificationFacts factsNow({required bool focused}) => NotificationFacts(
+      isDirect: isDirect,
+      senderId: senderId ?? '',
+      currentUserId: currentUserId,
+      now: DateTime.now(),
+      mentionsUser: mentions.user,
+      mentionsChannel: mentions.channel,
+      doNotDisturb: settings.isDndActive,
+      senderMuted: senderId != null && settings.isMuted(senderId),
+      channelMuted: channelMuted,
       preferences: _ref
-          .read(
-            desktopNotificationPreferencesProvider(
-              orgId ?? _ref.read(currentOrgIdProvider),
-            ),
-          )
+          .read(desktopNotificationPreferencesProvider(workspaceId))
           .value,
       status: _ref.read(authNotifierProvider).user?.status,
-      now: DateTime.now(),
+      windowFocused: focused,
+      conversationOpen: conversationOpen,
+      lastShownFromSender: senderId == null
+          ? null
+          : _lastNotificationTimes[senderId],
     );
-    if (!allowed) return false;
 
-    final isFocused = await (_isFocused?.call() ?? _defaultIsFocused());
-    if (isFocused && isOpen) return false;
-
-    final now = DateTime.now();
-    final lastTime = _lastNotificationTimes[senderId];
-    if (lastTime != null && now.difference(lastTime).inSeconds < 5) {
-      return false;
+    var facts = factsNow(focused: windowFocused ?? false);
+    var decision = decideNotification(facts);
+    // The window's focus is only asked for once the earlier rules let the
+    // message through.
+    if (windowFocused == null &&
+        (decision.show || decision.reason == NotificationReason.throttled)) {
+      final focused = await (_isFocused?.call() ?? _defaultIsFocused());
+      facts = factsNow(focused: focused);
+      decision = decideNotification(facts);
     }
-    _lastNotificationTimes[senderId] = now;
-    return true;
+    if (decision.show && senderId != null) {
+      _lastNotificationTimes[senderId] = facts.now;
+    }
+    return decision;
   }
 
   Future<Set<String>> _mutedChannelIds(String orgId) async {

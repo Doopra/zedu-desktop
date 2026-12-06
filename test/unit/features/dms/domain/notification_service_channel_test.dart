@@ -207,6 +207,22 @@ void main() {
       await receive('ch-2', orgId: 'org-2');
       expect(focusChecks, 1);
     });
+
+    test('two quick messages from one sender give one banner, even when '
+        'both are decided at once', () async {
+      final service = container.read(notificationServiceProvider);
+      Future<NotificationDecision> decide() => service.decide(
+        _message(),
+        isDirect: false,
+        channelId: 'ch-1',
+        conversationOpen: false,
+      );
+      final decisions = await Future.wait([decide(), decide()]);
+      expect(decisions.map((d) => d.reason), [
+        NotificationReason.show,
+        NotificationReason.throttled,
+      ]);
+    });
   });
 
   testWidgets('clicking a channel notification opens the channel', (

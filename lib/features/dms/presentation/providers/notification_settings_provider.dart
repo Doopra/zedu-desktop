@@ -40,6 +40,19 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
   /// not bring them back.
   final Set<String> _unmutedWhileRestoring = {};
 
+  /// Restores and writes still running.
+  final List<Future<void>> _pending = [];
+
+  /// Completes once the saved mutes and Do Not Disturb have loaded and every
+  /// change so far is written. The CLI waits for it before reading or
+  /// exiting.
+  Future<void> get settled => Future.wait(List.of(_pending));
+
+  void _track(Future<void> work) {
+    _pending.add(work);
+    unawaited(work.whenComplete(() => _pending.remove(work)));
+  }
+
   @override
   NotificationSettings build() {
     ref.onDispose(() => _dndExpiry?.cancel());
@@ -51,9 +64,9 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
     _dndKey = signedIn ? DmPreferencesStore.dndKey(userId) : null;
     final key = _mutedKey;
     _unmutedWhileRestoring.clear();
-    if (key != null) _restoreMuted(key);
+    if (key != null) _track(_restoreMuted(key));
     final dndKey = _dndKey;
-    if (dndKey != null) _restoreDnd(dndKey);
+    if (dndKey != null) _track(_restoreDnd(dndKey));
     return const NotificationSettings();
   }
 
@@ -91,7 +104,7 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
   void _saveDnd(DateTime? until) {
     final key = _dndKey;
     if (key == null) return;
-    unawaited(ref.read(dmPreferencesStoreProvider).writeTime(key, until));
+    _track(ref.read(dmPreferencesStoreProvider).writeTime(key, until));
   }
 
   void _armDndExpiry(Duration remaining) {
@@ -102,7 +115,7 @@ class NotificationSettingsNotifier extends Notifier<NotificationSettings> {
   void _saveMuted() {
     final key = _mutedKey;
     if (key == null) return;
-    unawaited(
+    _track(
       ref
           .read(dmPreferencesStoreProvider)
           .write(key, state.mutedParticipantIds),

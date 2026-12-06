@@ -1,11 +1,27 @@
 import 'package:zedu/core/core.dart';
 
 class SecureStorageService {
-  SecureStorageService() : _storage = const FlutterSecureStorage();
+  SecureStorageService({String accessTokenKey = defaultAccessTokenKey})
+    : _storage = const FlutterSecureStorage(),
+      _accessTokenKey = accessTokenKey;
 
   final FlutterSecureStorage _storage;
 
-  static const _accessTokenKey = 'access_token';
+  static const defaultAccessTokenKey = 'access_token';
+
+  /// Where the session for another backend is kept (`--cli --api <url>`):
+  /// one key per host and port, apart from the default backend's.
+  static String accessTokenKeyFor(String apiBaseUrl) {
+    final uri = Uri.tryParse(apiBaseUrl.trim());
+    final host = uri == null || uri.host.isEmpty
+        ? apiBaseUrl.trim()
+        : uri.hasPort
+        ? '${uri.host}:${uri.port}'
+        : uri.host;
+    return '$defaultAccessTokenKey@$host';
+  }
+
+  final String _accessTokenKey;
 
   /// Token kept for this run only, never written to disk.
   String? _sessionToken;

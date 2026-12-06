@@ -205,6 +205,7 @@ final Map<String, CliCommandSpec> cliCommands = {
   ...conversationCliCommands,
   ...filesCliCommands,
   ...accountCliCommands,
+  ...notificationCliCommands,
 };
 
 Future<Object?> _help(CliContext context) async => {
