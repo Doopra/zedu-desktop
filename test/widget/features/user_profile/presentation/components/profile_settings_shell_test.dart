@@ -108,6 +108,16 @@ void main() {
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
       expect(scaffold.backgroundColor, palette.background);
     });
+
+    testWidgets('the $name sidebar text uses onPrimary', (tester) async {
+      await pumpShell(tester, theme: theme);
+
+      Color? colorOf(String text) =>
+          tester.widget<Text>(find.text(text)).style?.color;
+      expect(colorOf('Settings'), palette.onPrimary);
+      expect(colorOf('Account'), palette.onPrimary);
+      expect(colorOf('Personal'), palette.onPrimary.withValues(alpha: 0.70));
+    });
   }
 
   testWidgets('Appearance sits after Notifications and selects its section', (

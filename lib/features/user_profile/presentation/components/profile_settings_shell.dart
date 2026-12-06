@@ -97,7 +97,7 @@ class _ProfileTopBar extends StatelessWidget {
             'assets/pngs/zedu_logo.png',
             width: 82,
             height: 31,
-            color: Colors.white,
+            color: context.colors.onPrimary,
             colorBlendMode: BlendMode.srcIn,
           ),
           const SizedBox(width: 24),
@@ -155,7 +155,7 @@ class _SettingsNavigationState extends State<_SettingsNavigation> {
                   Text(
                     'Settings',
                     style: context.textTheme.titleLarge?.copyWith(
-                      color: Colors.white,
+                      color: context.colors.onPrimary,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -166,14 +166,14 @@ class _SettingsNavigationState extends State<_SettingsNavigation> {
                         child: Text(
                           userName,
                           style: context.textTheme.bodyMedium?.copyWith(
-                            color: Colors.white,
+                            color: context.colors.onPrimary,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
-                      const Icon(
+                      Icon(
                         Icons.keyboard_arrow_down,
-                        color: Colors.white70,
+                        color: context.colors.onPrimary.withValues(alpha: 0.70),
                         size: 18,
                       ),
                     ],
@@ -325,13 +325,13 @@ class _NavigationGroupLabel extends StatelessWidget {
               children: [
                 Icon(
                   expanded ? Icons.arrow_drop_down : Icons.arrow_right,
-                  color: Colors.white70,
+                  color: context.colors.onPrimary.withValues(alpha: 0.70),
                   size: 18,
                 ),
                 Text(
                   label,
                   style: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.white70,
+                    color: context.colors.onPrimary.withValues(alpha: 0.70),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -373,7 +373,11 @@ class _NavigationTile extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Icon(icon, color: Colors.white70, size: 18),
+              Icon(
+                icon,
+                color: context.colors.onPrimary.withValues(alpha: 0.70),
+                size: 18,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
@@ -381,7 +385,7 @@ class _NavigationTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: context.textTheme.bodySmall?.copyWith(
-                    color: Colors.white,
+                    color: context.colors.onPrimary,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
                   ),
                 ),
