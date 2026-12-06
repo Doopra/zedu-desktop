@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:zedu/core/core.dart';
 
@@ -7,20 +6,46 @@ enum NetworkStatus { online, offline }
 
 typedef ReachabilityChecker = Future<bool> Function();
 
-/// Provides a reachability check strategy. Defaults to resolving DNS via `InternetAddress.lookup`.
+/// Provides a reachability check strategy. Defaults to asking the app's API
+/// host ([AppConfig.apiBaseUrl]) for any HTTP response.
 final reachabilityCheckerProvider = Provider<ReachabilityChecker>((ref) {
-  return NetworkStatusNotifier.defaultReachabilityChecker;
+  return () => NetworkStatusNotifier.apiReachabilityChecker(
+    locator<AppConfig>().apiBaseUrl,
+  );
 });
 
 class NetworkStatusNotifier extends Notifier<NetworkStatus> {
   Timer? _checkTimer;
 
-  static Future<bool> defaultReachabilityChecker() async {
+  /// Counts reachability checks, so only the latest one sets the status.
+  int _checkGeneration = 0;
+
+  /// A plain client with short timeouts, so the check sends no session token
+  /// and an unreachable host is reported quickly.
+  static final Dio _reachabilityClient = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 5),
+      sendTimeout: const Duration(seconds: 5),
+      receiveTimeout: const Duration(seconds: 5),
+      validateStatus: (_) => true,
+    ),
+  );
+
+  /// Sends `HEAD` to [baseUrl], the app's API host. Any HTTP response, even
+  /// an error status, means the device is online; a connection error or a
+  /// timeout means it is offline.
+  static Future<bool> apiReachabilityChecker(
+    String baseUrl, {
+    Dio? client,
+  }) async {
     try {
-      final result = await InternetAddress.lookup(
-        'one.one.one.one',
-      ).timeout(const Duration(seconds: 3));
-      return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+      await (client ?? _reachabilityClient).head<void>(
+        baseUrl,
+        options: Options(validateStatus: (_) => true),
+      );
+      return true;
+    } on DioException catch (error) {
+      return error.response != null;
     } catch (_) {
       return false;
     }
@@ -28,12 +53,11 @@ class NetworkStatusNotifier extends Notifier<NetworkStatus> {
 
   @override
   NetworkStatus build() {
-    final checker = ref.watch(reachabilityCheckerProvider);
-    _startMonitoring(checker);
     ref.onDispose(() {
       _checkTimer?.cancel();
       _checkTimer = null;
     });
+    _startMonitoring(ref.read(reachabilityCheckerProvider));
     return NetworkStatus.online;
   }
 
@@ -52,12 +76,14 @@ class NetworkStatusNotifier extends Notifier<NetworkStatus> {
   }
 
   Future<void> _checkReachability(ReachabilityChecker checker) async {
+    final generation = ++_checkGeneration;
+    bool isLatest() => ref.mounted && generation == _checkGeneration;
     try {
       final isOnline = await checker();
-      if (!ref.mounted) return;
+      if (!isLatest()) return;
       state = isOnline ? NetworkStatus.online : NetworkStatus.offline;
     } catch (_) {
-      if (!ref.mounted) return;
+      if (!isLatest()) return;
       state = NetworkStatus.offline;
     }
   }

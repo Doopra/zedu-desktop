@@ -31,7 +31,7 @@ Future<void> showProfileConfirmDialog(
           expand: false,
           height: 40,
           style: ElevatedButton.styleFrom(
-            backgroundColor: destructive ? const Color(0xFFEF4444) : null,
+            backgroundColor: destructive ? context.colors.error : null,
           ),
           onPressed: () => Navigator.pop(context, true),
         ),
@@ -46,30 +46,70 @@ Future<void> showEditAccountDialog(
   BuildContext context,
   ProfileAccount account,
   ValueChanged<ProfileAccount> onSave,
-) async {
-  final nameCtrl = TextEditingController(text: account.name);
-  final emailCtrl = TextEditingController(text: account.email);
-  final timezoneCtrl = TextEditingController(text: account.timezone);
-  final formKey = GlobalKey<FormState>();
-
-  await showDialog<void>(
+) {
+  return showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (_) => _EditAccountDialog(account: account, onSave: onSave),
+  );
+}
+
+class _EditAccountDialog extends StatefulWidget {
+  const _EditAccountDialog({required this.account, required this.onSave});
+
+  final ProfileAccount account;
+  final ValueChanged<ProfileAccount> onSave;
+
+  @override
+  State<_EditAccountDialog> createState() => _EditAccountDialogState();
+}
+
+class _EditAccountDialogState extends State<_EditAccountDialog> {
+  late final _nameCtrl = TextEditingController(text: widget.account.name);
+  late final _emailCtrl = TextEditingController(text: widget.account.email);
+  final _formKey = GlobalKey<FormState>();
+
+  // A saved id outside the list stays selectable so it is not overwritten.
+  late String _timezone = normalizeProfileTimezone(widget.account.timezone);
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    widget.onSave(
+      widget.account.copyWith(
+        name: _nameCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        timezone: _timezone,
+      ),
+    );
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       title: Text(
         'Edit Account',
-        style: ctx.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        style: context.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
       ),
       content: SizedBox(
         width: 480,
         child: Form(
-          key: formKey,
+          key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               AppTextField(
                 label: 'Name',
-                controller: nameCtrl,
+                controller: _nameCtrl,
                 hint: 'Enter your full name',
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Name is required' : null,
@@ -77,7 +117,7 @@ Future<void> showEditAccountDialog(
               const SizedBox(height: 16),
               AppTextField(
                 label: 'Email Address',
-                controller: emailCtrl,
+                controller: _emailCtrl,
                 hint: 'Enter your email',
                 keyboardType: TextInputType.emailAddress,
                 validator: (v) {
@@ -86,10 +126,38 @@ Future<void> showEditAccountDialog(
                 },
               ),
               const SizedBox(height: 16),
-              AppTextField(
-                label: 'Timezone',
-                controller: timezoneCtrl,
-                hint: 'e.g. Africa/Lagos',
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ProfileFieldLabel('Timezone'),
+              ),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('edit-account-timezone'),
+                initialValue: _timezone,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                ),
+                items: [
+                  if (!kProfileTimezones.containsKey(_timezone))
+                    DropdownMenuItem(
+                      value: _timezone,
+                      child: Text(_timezone, overflow: TextOverflow.ellipsis),
+                    ),
+                  ...kProfileTimezones.entries.map(
+                    (tz) => DropdownMenuItem(
+                      value: tz.key,
+                      child: Text(tz.value, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
+                onChanged: (v) => setState(() => _timezone = v ?? _timezone),
               ),
             ],
           ),
@@ -97,33 +165,18 @@ Future<void> showEditAccountDialog(
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(ctx),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         AppButton(
           label: 'Save changes',
           expand: false,
           height: 40,
-          onPressed: () {
-            if (formKey.currentState?.validate() ?? false) {
-              onSave(
-                account.copyWith(
-                  name: nameCtrl.text.trim(),
-                  email: emailCtrl.text.trim(),
-                  timezone: timezoneCtrl.text.trim(),
-                ),
-              );
-              Navigator.pop(ctx);
-            }
-          },
+          onPressed: _save,
         ),
       ],
-    ),
-  );
-
-  nameCtrl.dispose();
-  emailCtrl.dispose();
-  timezoneCtrl.dispose();
+    );
+  }
 }
 
 /// Dialog for changing password. It stays open while [onSave] runs and closes
@@ -540,21 +593,24 @@ class _InviteMemberDialogState extends State<_InviteMemberDialog> {
   }
 }
 
-/// Dialog for editing a team member's role.
+/// The roles offered when the organisation's roles have not loaded.
+const List<String> _kDefaultMemberRoles = ['Administrator', 'Manager', 'User'];
+
+/// Dialog for editing a team member's role. [roles] are the organisation's
+/// role names; the member's current role is always offered, even when it is
+/// not one of them, so the dropdown never starts on a missing value.
 Future<void> showEditMemberDialog(
   BuildContext context,
   TeamMember member,
-  ValueChanged<TeamMember> onUpdate,
-) async {
+  ValueChanged<TeamMember> onUpdate, {
+  List<String> roles = const [],
+}) async {
   String role = member.role;
-  const supportedRoles = ['Administrator', 'Manager', 'User'];
-  // A member can already hold a role this editor doesn't offer. List it too,
-  // or the dropdown has no item for its value and fails to build; saving
-  // without a change then keeps it.
-  final roles = [
-    if (!supportedRoles.contains(member.role)) member.role,
-    ...supportedRoles,
-  ];
+  final options = <String>{
+    if (member.role.trim().isNotEmpty) member.role,
+    for (final name in roles.isEmpty ? _kDefaultMemberRoles : roles)
+      if (name.trim().isNotEmpty) name,
+  }.toList();
 
   await showDialog<void>(
     context: context,
@@ -583,7 +639,7 @@ Future<void> showEditMemberDialog(
               ProfileFieldLabel('Role'),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                initialValue: role,
+                initialValue: options.contains(role) ? role : null,
                 decoration: InputDecoration(
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
@@ -594,8 +650,8 @@ Future<void> showEditMemberDialog(
                   ),
                 ),
                 items: [
-                  for (final option in roles)
-                    DropdownMenuItem(value: option, child: Text(option)),
+                  for (final name in options)
+                    DropdownMenuItem(value: name, child: Text(name)),
                 ],
                 onChanged: (v) => setDialogState(() => role = v ?? member.role),
               ),

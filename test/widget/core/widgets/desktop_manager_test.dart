@@ -117,6 +117,18 @@ void main() {
       expect(actions, ['show', 'focus']);
     });
 
+    testWidgets('right-clicking the tray icon opens the tray menu', (
+      tester,
+    ) async {
+      await pumpManager(tester);
+      trayCalls.clear();
+
+      stateOf(tester).onTrayIconRightMouseDown();
+      await tester.pumpAndSettle();
+
+      expect(trayCalls.map((c) => c.method), ['popUpContextMenu']);
+    });
+
     testWidgets('Exit in the tray menu turns off close-to-tray, then quits', (
       tester,
     ) async {

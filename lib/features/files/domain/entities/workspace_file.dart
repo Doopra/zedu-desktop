@@ -1,3 +1,5 @@
+import 'package:zedu/features/features.dart';
+
 /// A file in the workspace's Files area.
 class WorkspaceFile {
   final String id;
@@ -21,6 +23,10 @@ class WorkspaceFile {
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
+  /// `private` or `public`, as `GET /files/file/{id}` reports it. Empty when
+  /// unknown: the files list leaves it out.
+  final String accessType;
+
   const WorkspaceFile({
     required this.id,
     required this.name,
@@ -34,12 +40,13 @@ class WorkspaceFile {
     this.owner = '',
     this.createdAt,
     this.updatedAt,
+    this.accessType = '',
   });
 
-  static const _imageTypes = {'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'};
-
-  bool get isImage =>
-      _imageTypes.contains(fileType) || mimeType.startsWith('image/');
+  bool get isImage => switch (FilePreviewKind.of(this)) {
+    FilePreviewKind.image || FilePreviewKind.svg => true,
+    _ => false,
+  };
 
   /// When the file last changed, falling back to when it was uploaded.
   DateTime? get modifiedAt => updatedAt ?? createdAt;
@@ -68,16 +75,21 @@ class WorkspaceFile {
       owner: text(['uploader_display_name', 'owner']),
       createdAt: DateTime.tryParse(text(['created_at']))?.toLocal(),
       updatedAt: DateTime.tryParse(text(['updated_at']))?.toLocal(),
+      accessType: text(['access_type']).toLowerCase(),
     );
   }
 }
 
+/// A MIME subtype that reads as an extension, such as `png` in `image/png`.
+final _extensionLikeSubtype = RegExp(r'^[a-z0-9]{1,5}$');
+
 String _fileType(String fileType, String fileName) {
   final type = fileType.toLowerCase();
-  if (type.isNotEmpty) {
-    // Accept a MIME type such as `image/png` as well as a bare extension.
-    return type.contains('/') ? type.split('/').last : type;
-  }
+  if (type.isNotEmpty && !type.contains('/')) return type;
+  // Accept a MIME type such as `image/png`, but not a subtype such as
+  // `svg+xml` or `vnd.openxmlformats-...`: use the name's extension instead.
+  final subtype = type.split('/').last;
+  if (_extensionLikeSubtype.hasMatch(subtype)) return subtype;
   final dot = fileName.lastIndexOf('.');
   return dot == -1 ? '' : fileName.substring(dot + 1).toLowerCase();
 }

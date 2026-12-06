@@ -40,15 +40,21 @@ void main() {
     when(
       () => repo.getNotificationPreferences(orgId: any(named: 'orgId')),
     ).thenAnswer((_) => failed());
-    when(() => repo.getSecuritySessions()).thenAnswer((_) => failed());
+    when(
+      () => repo.getSecuritySessions(userId: any(named: 'userId')),
+    ).thenAnswer((_) => failed());
     when(
       () => repo.getOrganization(orgId: any(named: 'orgId')),
     ).thenAnswer((_) => failed());
     when(
       () => repo.getTeamMembers(orgId: any(named: 'orgId')),
     ).thenAnswer((_) => failed());
-    when(() => repo.getRolesAndPermissions()).thenAnswer((_) => failed());
-    when(() => repo.getBillingInfo()).thenAnswer((_) => failed());
+    when(
+      () => repo.getRolesAndPermissions(orgId: any(named: 'orgId')),
+    ).thenAnswer((_) => failed());
+    when(
+      () => repo.getBillingInfo(orgId: any(named: 'orgId')),
+    ).thenAnswer((_) => failed());
   });
 
   tearDown(() async => locator.reset());

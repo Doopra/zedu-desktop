@@ -9,6 +9,8 @@ class TeamMember {
     required this.status,
     this.name,
     this.avatarUrl,
+    this.online = false,
+    this.deactivated = false,
   });
 
   final String id;
@@ -18,6 +20,8 @@ class TeamMember {
   final TeamMemberStatus status;
   final String? name;
   final String? avatarUrl;
+  final bool online;
+  final bool deactivated;
 
   TeamMember copyWith({
     String? id,
@@ -27,6 +31,8 @@ class TeamMember {
     TeamMemberStatus? status,
     String? name,
     String? avatarUrl,
+    bool? online,
+    bool? deactivated,
   }) {
     return TeamMember(
       id: id ?? this.id,
@@ -36,6 +42,8 @@ class TeamMember {
       status: status ?? this.status,
       name: name ?? this.name,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      online: online ?? this.online,
+      deactivated: deactivated ?? this.deactivated,
     );
   }
 }

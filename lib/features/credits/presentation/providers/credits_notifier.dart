@@ -7,6 +7,10 @@ class CreditsNotifier extends Notifier<CreditsState> {
 
   static const _tag = 'CreditsNotifier';
 
+  /// Bumped by every [load]; an older request that finishes later sees a
+  /// different value and stops instead of overwriting newer state.
+  int _loadGeneration = 0;
+
   @override
   CreditsState build() {
     _repository = ref.read(creditsRepositoryProvider);
@@ -15,6 +19,8 @@ class CreditsNotifier extends Notifier<CreditsState> {
 
   Future<void> load({String? orgId}) async {
     if (orgId == null || orgId.isEmpty) return;
+
+    final generation = ++_loadGeneration;
     // Another organisation's usage and history must not show for this one.
     if (state.orgId != orgId) {
       state = CreditsState(
@@ -33,6 +39,9 @@ class CreditsNotifier extends Notifier<CreditsState> {
     final usageResult = await _repository.getUsage(orgId);
     final reportResult = await _repository.getUsageReport(orgId);
     final transactionsResult = await _repository.getTransactions(orgId);
+    // A newer load owns the state now: drop this one's results, success or
+    // failure, so an earlier workspace cannot replace the current balance.
+    if (generation != _loadGeneration) return;
     // A load for another organisation started meanwhile; its result wins.
     if (state.orgId != orgId) return;
 
@@ -54,17 +63,20 @@ class CreditsNotifier extends Notifier<CreditsState> {
       case Failure<CreditUsage>():
         error ??= usageResult.error.friendlyMessage;
     }
+    // The billing page does not show the usage report or the transaction
+    // history, so their failures keep the previous value and raise no error
+    // toast. The repository already logs them.
     switch (reportResult) {
       case Success<CreditUsageReport>():
         report = reportResult.value;
       case Failure<CreditUsageReport>():
-        error ??= reportResult.error.friendlyMessage;
+        break;
     }
     switch (transactionsResult) {
       case Success<List<CreditTransaction>>():
         transactions = transactionsResult.value;
       case Failure<List<CreditTransaction>>():
-        error ??= transactionsResult.error.friendlyMessage;
+        break;
     }
 
     state = state.copyWith(
@@ -83,7 +95,19 @@ class CreditsNotifier extends Notifier<CreditsState> {
     required CreditPackage package,
     required String email,
   }) async {
-    if (package.isFree || _purchaseInFlight) return null;
+    if (package.isFree || _purchaseInFlight) {
+      final navigator = AppRouter.navigatorKey.currentState;
+      if (navigator != null) {
+        AppToastService.showAtRoot(
+          navigator,
+          type: AppToastType.error,
+          message: package.isFree
+              ? 'This package is free, so there is nothing to purchase'
+              : 'A purchase is already in progress',
+        );
+      }
+      return null;
+    }
     _purchaseInFlight = true;
 
     try {

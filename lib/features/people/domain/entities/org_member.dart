@@ -1,3 +1,5 @@
+import 'package:zedu/core/core.dart';
+
 /// A member of the workspace, as `GET /organisations/{id}/users` lists them.
 class OrgMember {
   final String id;
@@ -30,7 +32,7 @@ class OrgMember {
     return 'Unknown';
   }
 
-  String get initial => displayName.substring(0, 1).toUpperCase();
+  String get initial => avatarInitial(displayName);
 
   /// The uploaded avatar, else the generated default, else empty.
   String get photoUrl => avatarUrl.isNotEmpty ? avatarUrl : defaultAvatarUrl;
@@ -44,8 +46,6 @@ class OrgMember {
       return '';
     }
 
-    bool flag(String key) => json[key] == true || json[key] == 'true';
-
     return OrgMember(
       id: text(['id', 'user_id']),
       name: text(['name', 'full_name']),
@@ -54,8 +54,8 @@ class OrgMember {
       phone: text(['phone_number', 'phone']),
       avatarUrl: text(['avatar_url']),
       defaultAvatarUrl: text(['default_avatar_url']),
-      online: flag('online'),
-      deactivated: flag('is_deactivated'),
+      online: readPresenceFlag(json, onlinePresenceKeys) ?? false,
+      deactivated: readPresenceFlag(json, deactivatedPresenceKeys) ?? false,
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' show Random;
 
 import 'package:zedu/core/core.dart';
@@ -8,6 +9,35 @@ final dmRepositoryProvider = Provider<DmRepository>((ref) {
   return DmRepository(apiClient);
 });
 
+class DmConversationsPage with ListMixin<DmConversation> {
+  final List<DmConversation> conversations;
+  final int currentPage;
+  final int totalPages;
+  final int totalItems;
+
+  const DmConversationsPage({
+    required this.conversations,
+    required this.currentPage,
+    required this.totalPages,
+    this.totalItems = 0,
+  });
+
+  @override
+  int get length => conversations.length;
+
+  @override
+  set length(int newLength) => conversations.length = newLength;
+
+  @override
+  DmConversation operator [](int index) => conversations[index];
+
+  @override
+  void operator []=(int index, DmConversation value) =>
+      conversations[index] = value;
+
+  bool get hasMore => currentPage < totalPages;
+}
+
 class DmRepository {
   static const int pageSize = 20;
 
@@ -15,7 +45,7 @@ class DmRepository {
 
   DmRepository(this._apiClient);
 
-  Future<List<DmConversation>> getConversations({
+  Future<DmConversationsPage> getConversations({
     required String orgId,
     int page = 1,
     bool recentDm = false,
@@ -40,7 +70,28 @@ class DmRepository {
 
     list.sort((a, b) => b.lastActivityAt.compareTo(a.lastActivityAt));
 
-    return list;
+    var pagination = data['pagination'];
+    if (pagination is List) {
+      pagination = pagination.isEmpty ? null : pagination.first;
+    }
+    int? value(String key) => pagination is Map
+        ? num.tryParse(pagination[key]?.toString() ?? '')?.toInt()
+        : null;
+
+    final currentPage = value('current_page') ?? page;
+    final totalPages =
+        value('total_pages') ??
+        value('total_pages_count') ??
+        (list.length >= pageSize ? currentPage + 1 : currentPage);
+    final totalItems =
+        value('total_items') ?? (page - 1) * pageSize + list.length;
+
+    return DmConversationsPage(
+      conversations: list,
+      currentPage: currentPage < 1 ? 1 : currentPage,
+      totalPages: totalPages < 1 ? 1 : totalPages,
+      totalItems: totalItems < 0 ? 0 : totalItems,
+    );
   }
 
   /// Removes the DM from the caller's list on the server. The other
@@ -54,27 +105,61 @@ class DmRepository {
     );
   }
 
+  /// Searches the whole history of one conversation on the server, not just
+  /// the messages loaded on screen.
+  Future<List<ConversationSearchHit>> searchMessages({
+    required String channelId,
+    required String query,
+  }) async {
+    final trimmed = query.trim();
+    if (channelId.isEmpty || trimmed.isEmpty) return const [];
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      path: '/search/channel/$channelId',
+      // The backend reads `sortby`; `sortBy` is ignored.
+      queryParameters: {'query': trimmed, 'sortby': 'relevance'},
+    );
+    return ConversationSearchHit.fromResponse(response.data['data']);
+  }
+
+  /// Loads one page of a DM's history, newest first.
+  ///
+  /// DM history lives on the DM threads route, the same one the web app reads
+  /// and the one [sendMessage] posts to. `/channels/:id/messages` only serves
+  /// ordinary channel members, so it answers a DM channel with a 400.
   Future<List<Map<String, dynamic>>> getMessages(
     String channelId, {
     int page = 1,
   }) async {
     final response = await _apiClient.get<Map<String, dynamic>>(
-      path: '/channels/$channelId/messages',
+      path: '/dms/channels/$channelId/threads',
       queryParameters: {'page': page, 'limit': pageSize},
     );
 
-    final data = response.data;
-    final rawMessages = data['messages'] ?? data['data'];
-    final messages = rawMessages is Map<String, dynamic>
-        ? rawMessages['messages'] ?? rawMessages['data']
-        : rawMessages;
+    final threads = response.data['data'];
+    if (threads == null && response.data.containsKey('data')) return const [];
+    if (threads is! List) {
+      throw const FormatException('Invalid DM threads response.');
+    }
 
-    if (messages is! List) return const [];
+    return threads.map((thread) {
+      if (thread is! Map) {
+        throw const FormatException('Invalid DM thread in response.');
+      }
+      return threadToMessage(Map<String, dynamic>.from(thread));
+    }).toList();
+  }
 
-    return messages
-        .whereType<Map<dynamic, dynamic>>()
-        .map((message) => Map<String, dynamic>.from(message))
-        .toList();
+  /// Maps a DM thread to the message shape the chat reads: the thread's
+  /// `thread_id` becomes `id` (the id the edit and delete routes take) and its
+  /// `message` text becomes `content`. The server's own `status` is dropped,
+  /// because the chat reads a `status` as "still sending" or "failed". Every
+  /// other field (`user_id`, `username`, `created_at`, `media`, ...) is kept.
+  static Map<String, dynamic> threadToMessage(Map<String, dynamic> thread) {
+    return {
+      ...thread,
+      'id': thread['thread_id'] ?? thread['id'],
+      'content': thread['message'] ?? thread['content'] ?? '',
+    }..remove('status');
   }
 
   /// Opens (or creates) the direct message with [participantId].
@@ -95,6 +180,43 @@ class DmRepository {
     return (channelId: channelId, participantId: openedParticipantId);
   }
 
+  Future<void> forwardMessage({
+    required String sourceChannelId,
+    required String destinationId,
+    required String threadId,
+    required String content,
+    required List<dynamic> media,
+    required List<dynamic> mentions,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: '/channels/$sourceChannelId/thread/forward',
+      data: {
+        'thread_id': threadId,
+        'forwarded_to_channel_id': destinationId,
+        'content': content,
+        'media': media,
+        'mentions': mentions,
+      },
+    );
+  }
+
+  Future<void> forwardAttachment({
+    required String destinationId,
+    required Map<dynamic, dynamic> attachment,
+    required bool isChannel,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: isChannel
+          ? '/threads/$destinationId'
+          : '/dms/channels/$destinationId/threads',
+      data: {
+        'content': '<p></p>',
+        'thread_id': _newUuidV7(),
+        'media': [attachment],
+      },
+    );
+  }
+
   /// Sends a message and returns the thread id it was created with, which the
   /// delete endpoint needs.
   Future<String> sendMessage(
@@ -107,7 +229,7 @@ class DmRepository {
     // Files are uploaded first (same as the web app); the message then
     // carries the file details the server returns, not a local file path.
     final uploaded = media != null && media.isNotEmpty
-        ? await _uploadFiles(media)
+        ? await uploadFiles(media)
         : const <Map<String, dynamic>>[];
 
     // The server requires a thread_id; like the web app, a new message
@@ -151,7 +273,9 @@ class DmRepository {
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  Future<List<Map<String, dynamic>>> _uploadFiles(List<XFile> files) async {
+  /// Uploads [files] and returns the file details the server gives back,
+  /// which a message's `media` carries.
+  Future<List<Map<String, dynamic>>> uploadFiles(List<XFile> files) async {
     final formData = FormData();
     for (final file in files) {
       final mime = file.mimeType;
@@ -208,6 +332,24 @@ class DmRepository {
     );
   }
 
+  /// Pins a message for everyone in the conversation, through the route the
+  /// web app uses for channels and DMs alike.
+  Future<void> pinMessage({
+    required String threadId,
+    required String channelId,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: '/channels/pin/$channelId/thread',
+      data: {'thread_id': threadId},
+    );
+  }
+
+  /// Edits a DM message. With its [threadId] this is
+  /// `PUT /dms/thread/:threadId/channels/:channelId`, as Zedu web edits a DM.
+  /// The older `PUT /dms/messages/:channelId` needs the message row's own id
+  /// (`message_id`), which the DM history doesn't carry, so zedu-be rejects
+  /// it ("Validation failed", then "message not found"). That route is only
+  /// used without a thread id.
   Future<void> editMessage(
     String channelId, {
     required String content,
@@ -215,11 +357,17 @@ class DmRepository {
     List<Map<String, dynamic>>? media,
     List<Map<String, dynamic>>? mentions,
   }) async {
+    if (threadId != null && threadId.isNotEmpty) {
+      await _apiClient.put<Map<String, dynamic>>(
+        path: '/dms/thread/$threadId/channels/$channelId',
+        data: {'content': content},
+      );
+      return;
+    }
     await _apiClient.put<Map<String, dynamic>>(
       path: '/dms/messages/$channelId',
       data: {
         'content': content,
-        ...?(threadId != null ? {'thread_id': threadId} : null),
         ...?(media != null ? {'media': media} : null),
         ...?(mentions != null ? {'mentions': mentions} : null),
       },

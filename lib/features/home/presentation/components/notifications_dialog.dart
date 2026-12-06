@@ -94,7 +94,7 @@ class NotificationsDialog extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   children: [
                     for (final conversation in unread)
-                      _UnreadDmRow(
+                      UnreadDmRow(
                         conversation: conversation,
                         onTap: () =>
                             _openConversation(context, ref, conversation),
@@ -109,8 +109,13 @@ class NotificationsDialog extends ConsumerWidget {
   }
 }
 
-class _UnreadDmRow extends StatelessWidget {
-  const _UnreadDmRow({required this.conversation, required this.onTap});
+/// One unread DM in the notifications panel and the bell's hover preview.
+class UnreadDmRow extends StatelessWidget {
+  const UnreadDmRow({
+    super.key,
+    required this.conversation,
+    required this.onTap,
+  });
 
   final DmConversation conversation;
   final VoidCallback onTap;
@@ -180,13 +185,15 @@ class _UnreadDmRow extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Container(
+              constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
+              alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
                 color: colors.primary,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                '${conversation.unreadCount}',
+                conversation.unreadCount.unreadBadgeText,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w600,

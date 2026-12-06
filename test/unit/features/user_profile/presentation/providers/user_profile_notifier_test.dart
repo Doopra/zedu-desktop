@@ -19,6 +19,17 @@ class _FakeWorkspaceNotifier extends WorkspaceNotifier {
   );
 }
 
+/// Counts refreshes of the signed-in user.
+class _RefreshCountingAuthNotifier extends AuthNotifier {
+  int refreshes = 0;
+
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.authenticated);
+
+  @override
+  Future<void> refreshCurrentUser() async => refreshes++;
+}
+
 /// Builds an [ApiBaseService] whose Dio is intercepted to reply with the
 /// canned roles payload so the notifier's role lookup can be verified
 /// end-to-end without a real network. Outgoing requests are captured too.
@@ -64,7 +75,10 @@ void main() {
   group('UserProfileNotifier.updateAccount', () {
     late MockUserProfileRepository repository;
 
-    setUpAll(() => registerFallbackValue(ProfileAccount.empty()));
+    setUpAll(() {
+      registerFallbackValue(ProfileAccount.empty());
+      registerFallbackValue(const ProfileAvatarChange.remove());
+    });
 
     setUp(() {
       repository = MockUserProfileRepository();
@@ -108,13 +122,60 @@ void main() {
         final sent =
             verify(() => repository.updateAccount(captureAny())).captured.single
                 as ProfileAccount;
-        expect(sent.name, '');
+        expect(sent.name, kUnchangedField);
         expect(sent.phoneNumber, '+2348012345678');
 
         final shown = container.read(userProfileNotifierProvider).account!;
         expect(shown.phoneNumber, '+2348012345678');
         expect(shown.name, placeholder.name);
         expect(shown.email, placeholder.email);
+      });
+    });
+
+    test('a saved profile refreshes the signed-in user app-wide', () {
+      return ignoringProfileLoadError(() async {
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+        final notifier = container.read(userProfileNotifierProvider.notifier);
+
+        await notifier.updateAccount(
+          ProfileAccount.empty().copyWith(username: 'new-name'),
+        );
+
+        expect(auth.refreshes, 1);
+      });
+    });
+
+    test('a failed save does not refresh the signed-in user', () {
+      return ignoringProfileLoadError(() async {
+        when(() => repository.updateAccount(any())).thenAnswer(
+          (_) async => const Failure<ProfileAccount>(
+            ApiFailure(message: 'Taken', kind: ApiFailureKind.client),
+          ),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+        final notifier = container.read(userProfileNotifierProvider.notifier);
+
+        await notifier.updateAccount(
+          ProfileAccount.empty().copyWith(username: 'new-name'),
+        );
+
+        expect(auth.refreshes, 0);
       });
     });
 
@@ -174,6 +235,100 @@ void main() {
         );
       });
     });
+
+    test('a saved avatar refreshes the signed-in user app-wide', () {
+      return ignoringProfileLoadError(() async {
+        when(
+          () => repository.updateAvatar(any()),
+        ).thenAnswer((_) async => const Success<void>(null));
+        when(() => repository.getAccount()).thenAnswer(
+          (_) async => Success(
+            ProfileAccount.empty().copyWith(avatarUrl: 'https://x/a.png'),
+          ),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+        final notifier = container.read(userProfileNotifierProvider.notifier);
+
+        final error = await notifier.updateAvatar(
+          ProfileAvatarChange.upload(
+            bytes: Uint8List.fromList([1, 2, 3]),
+            fileName: 'me.png',
+          ),
+        );
+
+        expect(error, isNull);
+        expect(auth.refreshes, 1);
+        expect(
+          container.read(userProfileNotifierProvider).account?.avatarUrl,
+          'https://x/a.png',
+        );
+      });
+    });
+
+    test('removing the avatar refreshes the signed-in user too', () {
+      return ignoringProfileLoadError(() async {
+        when(
+          () => repository.updateAvatar(any()),
+        ).thenAnswer((_) async => const Success<void>(null));
+        when(() => repository.getAccount()).thenAnswer(
+          (_) async => Success(ProfileAccount.empty().copyWith(avatarUrl: '')),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+
+        await container
+            .read(userProfileNotifierProvider.notifier)
+            .updateAvatar(const ProfileAvatarChange.remove());
+
+        expect(auth.refreshes, 1);
+      });
+    });
+
+    test('a failed avatar save does not refresh the signed-in user', () {
+      return ignoringProfileLoadError(() async {
+        when(() => repository.updateAvatar(any())).thenAnswer(
+          (_) async => const Failure<void>(
+            ApiFailure(message: 'Too big', kind: ApiFailureKind.client),
+          ),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+
+        final error = await container
+            .read(userProfileNotifierProvider.notifier)
+            .updateAvatar(
+              ProfileAvatarChange.upload(
+                bytes: Uint8List.fromList([1, 2, 3]),
+                fileName: 'me.png',
+              ),
+            );
+
+        expect(error, 'Too big');
+        expect(auth.refreshes, 0);
+      });
+    });
   });
 
   group('UserProfileNotifier.updateNotificationPreferences', () {
@@ -205,7 +360,7 @@ void main() {
         () => repository.getNotificationPreferences(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(NotificationPreferences.empty()));
       when(
-        () => repository.getSecuritySessions(),
+        () => repository.getSecuritySessions(userId: any(named: 'userId')),
       ).thenAnswer((_) async => const Success(<SecuritySession>[]));
       when(
         () => repository.getOrganization(orgId: any(named: 'orgId')),
@@ -223,10 +378,10 @@ void main() {
         () => repository.getTeamMembers(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => const Success(<TeamMember>[]));
       when(
-        () => repository.getRolesAndPermissions(),
+        () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => const Success(<RolePermission>[]));
       when(
-        () => repository.getBillingInfo(),
+        () => repository.getBillingInfo(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(BillingInfo.empty()));
 
       container = ProviderContainer(
@@ -343,7 +498,7 @@ void main() {
         () => repository.getNotificationPreferences(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(NotificationPreferences.empty()));
       when(
-        () => repository.getSecuritySessions(),
+        () => repository.getSecuritySessions(userId: any(named: 'userId')),
       ).thenAnswer((_) async => Success(<SecuritySession>[]));
       when(
         () => repository.getOrganization(orgId: any(named: 'orgId')),
@@ -361,10 +516,10 @@ void main() {
         () => repository.getTeamMembers(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(<TeamMember>[]));
       when(
-        () => repository.getRolesAndPermissions(),
+        () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(<RolePermission>[]));
       when(
-        () => repository.getBillingInfo(),
+        () => repository.getBillingInfo(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(BillingInfo.empty()));
     });
 
@@ -618,6 +773,50 @@ void main() {
       expect(state.teamMembers, isEmpty);
       expect(state.error, isNotNull);
       expect(state.isSaving, isFalse);
+    });
+
+    test('never sends a role label as role_id when the roles lookup fails '
+        '(Ziki #3056)', () async {
+      stubRoles(const []);
+      // The loaded role list still holds the label.
+      when(
+        () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
+      ).thenAnswer(
+        (_) async => const Success(<RolePermission>[
+          RolePermission(role: 'User', description: '', permissions: []),
+        ]),
+      );
+      stubInvite(
+        Success(
+          const TeamMember(
+            id: 'new-member',
+            email: 'invitee@example.com',
+            role: 'User',
+            dateJoined: '2026-01-01',
+            status: TeamMemberStatus.pending,
+          ),
+        ),
+      );
+
+      final container = makeContainer();
+      await waitForLoad(container);
+      expect(
+        container.read(userProfileNotifierProvider).rolesAndPermissions,
+        isNotEmpty,
+      );
+      await invite(container, role: 'User');
+
+      verifyNever(
+        () => repository.inviteMember(
+          email: any(named: 'email'),
+          role: any(named: 'role'),
+          orgId: any(named: 'orgId'),
+        ),
+      );
+      expect(lastInviteRoleId, isNot('User'));
+      final state = container.read(userProfileNotifierProvider);
+      expect(state.error, isNotNull);
+      expect(state.teamMembers, isEmpty);
     });
 
     test('does not add a member when the invitation fails', () async {
