@@ -43,6 +43,32 @@ void main() {
     });
   });
 
+  group('UserProfileRemoteDataSourceImpl.removeMember (#581)', () {
+    test('calls DELETE /organisations/{org}/users/{user}', () async {
+      final api = MockApiBaseService();
+      final datasource = UserProfileRemoteDataSourceImpl(
+        config: const AppConfig(apiBaseUrl: 'http://test', usesMockData: false),
+        apiBaseService: api,
+      );
+      when(
+        () => api.delete<Map<String, dynamic>>(path: any(named: 'path')),
+      ).thenAnswer(
+        (_) async => ApiResponseModel<Map<String, dynamic>>(
+          data: const <String, dynamic>{},
+          statusCode: 200,
+        ),
+      );
+
+      await datasource.removeMember('user-1', orgId: 'org-1');
+
+      verify(
+        () => api.delete<Map<String, dynamic>>(
+          path: '/organisations/org-1/users/user-1',
+        ),
+      ).called(1);
+    });
+  });
+
   group('UserProfileRemoteDataSourceImpl.getTeamMembers', () {
     test('lists the organisation users with their real names', () async {
       final mockApi = MockApiBaseService();

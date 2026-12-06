@@ -803,7 +803,15 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
       clearError: true,
       clearSuccess: true,
     );
-    final result = await _repository.removeMember(memberId);
+    final orgId = ref.read(workspaceProvider).selectedWorkspace?.id;
+    if (orgId == null) {
+      state = state.copyWith(
+        isSaving: false,
+        error: 'No active workspace selected to remove members.',
+      );
+      return;
+    }
+    final result = await _repository.removeMember(memberId, orgId: orgId);
     switch (result) {
       case Success<void>():
         state = state.copyWith(

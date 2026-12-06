@@ -57,7 +57,7 @@ abstract interface class UserProfileRemoteDataSource {
     required String roleId,
     required String orgId,
   });
-  Future<void> removeMember(String memberId);
+  Future<void> removeMember(String memberId, {required String orgId});
   Future<List<RolePermissionModel>> getRolesAndPermissions({String? orgId});
   Future<BillingInfoModel> getBillingInfo({String? orgId});
 }
@@ -672,10 +672,12 @@ class UserProfileRemoteDataSourceImpl implements UserProfileRemoteDataSource {
   }
 
   @override
-  Future<void> removeMember(String memberId) async {
+  Future<void> removeMember(String memberId, {required String orgId}) async {
     if (_config.usesMockData) return;
+    // zedu-be: DELETE /organisations/:org_id/users/:user_id (#581). The old
+    // /profile/organization/members/{id} route does not exist on the API.
     await _apiBaseService.delete<Map<String, dynamic>>(
-      path: '/profile/organization/members/$memberId',
+      path: '/organisations/$orgId/users/$memberId',
     );
   }
 

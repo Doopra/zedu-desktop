@@ -60,7 +60,7 @@ abstract interface class UserProfileRepository {
     required String roleId,
     required String orgId,
   });
-  Future<Result<void>> removeMember(String memberId);
+  Future<Result<void>> removeMember(String memberId, {required String orgId});
   Future<Result<List<RolePermission>>> getRolesAndPermissions({String? orgId});
 
   /// The workspace's plan and its subscription payments.

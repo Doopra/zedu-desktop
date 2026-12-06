@@ -144,8 +144,8 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
-  Future<Result<void>> removeMember(String memberId) {
-    return _guard(() => _remote.removeMember(memberId));
+  Future<Result<void>> removeMember(String memberId, {required String orgId}) {
+    return _guard(() => _remote.removeMember(memberId, orgId: orgId));
   }
 
   @override

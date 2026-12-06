@@ -58,6 +58,12 @@ final Map<String, CliCommandSpec> accountCliCommands = {
     "A workspace's members, as Settings > User management lists them.",
     _teamMembers,
   ),
+  'team-member-remove': CliCommandSpec(
+    '--team-member-remove <user id> [--org <id>]',
+    'Remove someone from a workspace (the selected one by default), as '
+        'Settings > User management does.',
+    _teamMemberRemove,
+  ),
   'roles': CliCommandSpec(
     '--roles [<org id>]',
     "A workspace's roles and their permissions.",
@@ -358,6 +364,15 @@ Future<Object?> _teamMembers(CliContext context) async {
         },
     ],
   };
+}
+
+Future<Object?> _teamMemberRemove(CliContext context) async {
+  final userId = context.required(0, 'the user id to remove');
+  final orgId = await context.orgId();
+  await cliResult(
+    _profileRepository(context).removeMember(userId, orgId: orgId),
+  );
+  return {'org_id': orgId, 'removed': userId};
 }
 
 Future<Object?> _roles(CliContext context) async {

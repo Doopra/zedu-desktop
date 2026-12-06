@@ -22,7 +22,8 @@ foreach ($case in @(
         @{ Name = 'set-presence with a bad value'; Args = @('--set-presence', 'sideways') },
         @{ Name = 'login-audit page 0'; Args = @('--login-audit', '--page', '0') },
         @{ Name = 'people page 0'; Args = @('--people', '--page', '0') },
-        @{ Name = 'notification-feed-read without an id'; Args = @('--notification-feed-read') }
+        @{ Name = 'notification-feed-read without an id'; Args = @('--notification-feed-read') },
+        @{ Name = 'team-member-remove without a user id'; Args = @('--team-member-remove') }
     )) {
     $r = Invoke-ZeduCli $case.Args
     Assert-Exit "$($case.Name) is a usage error" $r 2
@@ -164,6 +165,13 @@ Assert-That 'a search with no match lists nobody' (@($nobody.Json.members).Count
 # Ids the server doesn't know.
 $bad = Invoke-ZeduCli @('--team-members', '00000000-0000-0000-0000-000000000000')
 Assert-Exit '--team-members for an unknown organisation fails' $bad 1
+# Removes nobody: zedu-be answers DELETE /organisations/{org}/users/{id} for
+# an id that is not a uuid with its own 400 ("invalid user id format"), which
+# shows the app calls that route. The old /profile/organization/members/{id}
+# route doesn't exist and answered 404 (#581).
+$remove = Invoke-ZeduCli @('--team-member-remove', 'not-a-user-id')
+Assert-Exit '--team-member-remove with a malformed id fails' $remove 1
+Assert-That 'member removal reaches the organisation users route' ($remove.Raw -match 'user id') $remove.Raw
 # zedu-be answers GET /organisations/{id} and /organisations/{id}/roles for an
 # unknown id with the caller's own workspace, so the app can't tell.
 Skip-Test '--org-profile / --roles for an unknown organisation' 'zedu-be returns the caller''s workspace for an unknown id'
