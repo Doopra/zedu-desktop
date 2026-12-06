@@ -31,7 +31,7 @@ Future<void> showProfileConfirmDialog(
           expand: false,
           height: 40,
           style: ElevatedButton.styleFrom(
-            backgroundColor: destructive ? const Color(0xFFEF4444) : null,
+            backgroundColor: destructive ? context.colors.error : null,
           ),
           onPressed: () => Navigator.pop(context, true),
         ),
@@ -46,30 +46,70 @@ Future<void> showEditAccountDialog(
   BuildContext context,
   ProfileAccount account,
   ValueChanged<ProfileAccount> onSave,
-) async {
-  final nameCtrl = TextEditingController(text: account.name);
-  final emailCtrl = TextEditingController(text: account.email);
-  final timezoneCtrl = TextEditingController(text: account.timezone);
-  final formKey = GlobalKey<FormState>();
-
-  await showDialog<void>(
+) {
+  return showDialog<void>(
     context: context,
-    builder: (ctx) => AlertDialog(
+    builder: (_) => _EditAccountDialog(account: account, onSave: onSave),
+  );
+}
+
+class _EditAccountDialog extends StatefulWidget {
+  const _EditAccountDialog({required this.account, required this.onSave});
+
+  final ProfileAccount account;
+  final ValueChanged<ProfileAccount> onSave;
+
+  @override
+  State<_EditAccountDialog> createState() => _EditAccountDialogState();
+}
+
+class _EditAccountDialogState extends State<_EditAccountDialog> {
+  late final _nameCtrl = TextEditingController(text: widget.account.name);
+  late final _emailCtrl = TextEditingController(text: widget.account.email);
+  final _formKey = GlobalKey<FormState>();
+
+  // A saved id outside the list stays selectable so it is not overwritten.
+  late String _timezone = normalizeProfileTimezone(widget.account.timezone);
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    widget.onSave(
+      widget.account.copyWith(
+        name: _nameCtrl.text.trim(),
+        email: _emailCtrl.text.trim(),
+        timezone: _timezone,
+      ),
+    );
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       title: Text(
         'Edit Account',
-        style: ctx.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        style: context.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
       ),
       content: SizedBox(
         width: 480,
         child: Form(
-          key: formKey,
+          key: _formKey,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               AppTextField(
                 label: 'Name',
-                controller: nameCtrl,
+                controller: _nameCtrl,
                 hint: 'Enter your full name',
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? 'Name is required' : null,
@@ -77,20 +117,47 @@ Future<void> showEditAccountDialog(
               const SizedBox(height: 16),
               AppTextField(
                 label: 'Email Address',
-                controller: emailCtrl,
+                controller: _emailCtrl,
                 hint: 'Enter your email',
                 keyboardType: TextInputType.emailAddress,
                 validator: (v) {
                   if (v == null || v.trim().isEmpty) return 'Email is required';
-                  if (!v.contains('@')) return 'Enter a valid email';
-                  return null;
+                  return Validators.validateEmail(context, v.trim());
                 },
               ),
               const SizedBox(height: 16),
-              AppTextField(
-                label: 'Timezone',
-                controller: timezoneCtrl,
-                hint: 'e.g. Africa/Lagos',
+              Align(
+                alignment: Alignment.centerLeft,
+                child: ProfileFieldLabel('Timezone'),
+              ),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                key: const ValueKey('edit-account-timezone'),
+                initialValue: _timezone,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                ),
+                items: [
+                  if (!kProfileTimezones.containsKey(_timezone))
+                    DropdownMenuItem(
+                      value: _timezone,
+                      child: Text(_timezone, overflow: TextOverflow.ellipsis),
+                    ),
+                  ...kProfileTimezones.entries.map(
+                    (tz) => DropdownMenuItem(
+                      value: tz.key,
+                      child: Text(tz.value, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                ],
+                onChanged: (v) => setState(() => _timezone = v ?? _timezone),
               ),
             ],
           ),
@@ -98,58 +165,98 @@ Future<void> showEditAccountDialog(
       ),
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(ctx),
+          onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         AppButton(
           label: 'Save changes',
           expand: false,
           height: 40,
-          onPressed: () {
-            if (formKey.currentState?.validate() ?? false) {
-              onSave(
-                account.copyWith(
-                  name: nameCtrl.text.trim(),
-                  email: emailCtrl.text.trim(),
-                  timezone: timezoneCtrl.text.trim(),
-                ),
-              );
-              Navigator.pop(ctx);
-            }
-          },
+          onPressed: _save,
         ),
       ],
-    ),
-  );
-
-  nameCtrl.dispose();
-  emailCtrl.dispose();
-  timezoneCtrl.dispose();
+    );
+  }
 }
 
-/// Dialog for changing password.
+/// Dialog for changing password. It stays open while [onSave] runs and closes
+/// only when [onSave] succeeds; a failure is shown in the dialog.
 Future<void> showChangePasswordDialog(
   BuildContext context,
-  Future<void> Function({
+  Future<Result<void>> Function({
     required String currentPassword,
     required String newPassword,
   })
   onSave,
-) async {
-  final currentCtrl = TextEditingController();
-  final newCtrl = TextEditingController();
-  final confirmCtrl = TextEditingController();
-  final formKey = GlobalKey<FormState>();
-  bool hasAttemptedSubmit = false;
-
-  await showDialog<void>(
+) {
+  return showDialog<void>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => AlertDialog(
+    builder: (_) => _ChangePasswordDialog(onSave: onSave),
+  );
+}
+
+class _ChangePasswordDialog extends StatefulWidget {
+  const _ChangePasswordDialog({required this.onSave});
+
+  final Future<Result<void>> Function({
+    required String currentPassword,
+    required String newPassword,
+  })
+  onSave;
+
+  @override
+  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+  final _currentCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  bool _hasAttemptedSubmit = false;
+  bool _isSubmitting = false;
+  String? _submitError;
+
+  @override
+  void dispose() {
+    _currentCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() => _hasAttemptedSubmit = true);
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+
+    setState(() {
+      _isSubmitting = true;
+      _submitError = null;
+    });
+    final result = await widget.onSave(
+      currentPassword: _currentCtrl.text,
+      newPassword: _newCtrl.text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isSubmitting = false;
+      if (result case Failure(:final error)) {
+        _submitError = error.friendlyMessage;
+      }
+    });
+    if (result is Success) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      // The dialog closes only once the request has finished.
+      canPop: !_isSubmitting,
+      child: AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: Text(
-          'Change Password',
-          style: ctx.textTheme.titleMedium?.copyWith(
+          'Change password',
+          style: context.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -157,43 +264,53 @@ Future<void> showChangePasswordDialog(
           width: 480,
           child: SingleChildScrollView(
             child: Form(
-              key: formKey,
+              key: _formKey,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AppTextField(
                     label: 'Current Password',
-                    controller: currentCtrl,
+                    controller: _currentCtrl,
                     hint: 'Enter current password',
                     isPassword: true,
                     validator: (v) =>
                         (v == null || v.isEmpty) ? 'Required' : null,
                   ),
+                  if (_submitError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        _submitError!,
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: context.colors.error,
+                        ),
+                      ),
+                    ),
                   const SizedBox(height: 16),
                   AppTextField(
                     label: 'New Password',
-                    controller: newCtrl,
+                    controller: _newCtrl,
                     hint: 'Enter new password',
                     isPassword: true,
                     onChanged: (_) {
-                      setDialogState(() {});
-                      if (hasAttemptedSubmit) {
-                        formKey.currentState?.validate();
+                      setState(() {});
+                      if (_hasAttemptedSubmit) {
+                        _formKey.currentState?.validate();
                       }
                     },
-                    validator: (v) => Validators.validatePassword(ctx, v),
+                    validator: (v) => Validators.validatePassword(context, v),
                   ),
                   const SizedBox(height: 10),
                   Text(
                     'Password requirements',
-                    style: ctx.textTheme.bodySmall?.copyWith(
-                      color: ctx.colors.textSecondary,
+                    style: context.textTheme.bodySmall?.copyWith(
+                      color: context.colors.textSecondary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   const SizedBox(height: 8),
-                  ...Validators.passwordRequirements(newCtrl.text).map(
+                  ...Validators.passwordRequirements(_newCtrl.text).map(
                     (requirement) => Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Row(
@@ -205,15 +322,15 @@ Future<void> showChangePasswordDialog(
                                 : Icons.circle_outlined,
                             size: 16,
                             color: requirement.isMet
-                                ? ctx.colors.primary
-                                : ctx.colors.textSecondary,
+                                ? context.colors.primary
+                                : context.colors.textSecondary,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               requirement.label,
-                              style: ctx.textTheme.bodySmall?.copyWith(
-                                color: ctx.colors.textSecondary,
+                              style: context.textTheme.bodySmall?.copyWith(
+                                color: context.colors.textSecondary,
                               ),
                             ),
                           ),
@@ -224,34 +341,34 @@ Future<void> showChangePasswordDialog(
                   const SizedBox(height: 10),
                   AppTextField(
                     label: 'Confirm New Password',
-                    controller: confirmCtrl,
+                    controller: _confirmCtrl,
                     hint: 'Re-enter new password',
                     isPassword: true,
                     onChanged: (_) {
-                      setDialogState(() {});
-                      if (hasAttemptedSubmit) {
-                        formKey.currentState?.validate();
+                      setState(() {});
+                      if (_hasAttemptedSubmit) {
+                        _formKey.currentState?.validate();
                       }
                     },
                     validator: (v) {
                       if (v == null || v.isEmpty) {
                         return 'Please confirm your new password';
                       }
-                      if (v != newCtrl.text) {
+                      if (v != _newCtrl.text) {
                         return 'Passwords do not match';
                       }
                       return null;
                     },
                   ),
-                  if (!hasAttemptedSubmit &&
-                      confirmCtrl.text.isNotEmpty &&
-                      confirmCtrl.text != newCtrl.text)
+                  if (!_hasAttemptedSubmit &&
+                      _confirmCtrl.text.isNotEmpty &&
+                      _confirmCtrl.text != _newCtrl.text)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(
                         'Passwords do not match',
-                        style: ctx.textTheme.bodySmall?.copyWith(
-                          color: ctx.colors.textSecondary,
+                        style: context.textTheme.bodySmall?.copyWith(
+                          color: context.colors.textSecondary,
                         ),
                       ),
                     ),
@@ -262,35 +379,20 @@ Future<void> showChangePasswordDialog(
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
+            onPressed: _isSubmitting ? null : () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
           AppButton(
             label: 'Update Password',
             expand: false,
             height: 40,
-            onPressed: () async {
-              setDialogState(() {
-                hasAttemptedSubmit = true;
-              });
-
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(ctx);
-                await onSave(
-                  currentPassword: currentCtrl.text,
-                  newPassword: newCtrl.text,
-                );
-              }
-            },
+            loading: _isSubmitting,
+            onPressed: _submit,
           ),
         ],
       ),
-    ),
-  );
-
-  currentCtrl.dispose();
-  newCtrl.dispose();
-  confirmCtrl.dispose();
+    );
+  }
 }
 
 /// Dialog for editing organization information.
@@ -379,102 +481,136 @@ Future<void> showEditOrganizationDialog(
 Future<void> showInviteMemberDialog(
   BuildContext context,
   Future<void> Function({required String email, required String role}) onInvite,
-) async {
-  final emailCtrl = TextEditingController();
-  String role = 'User';
-  final formKey = GlobalKey<FormState>();
-
-  await showDialog<void>(
+) {
+  return showDialog<void>(
     context: context,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDialogState) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        title: Text(
-          'Invite Team Member',
-          style: ctx.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        content: SizedBox(
-          width: 480,
-          child: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppTextField(
-                  label: 'Email Address',
-                  controller: emailCtrl,
-                  hint: 'Enter email address',
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) {
-                      return 'Email is required';
-                    }
-                    if (!v.contains('@')) return 'Enter a valid email';
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 16),
-                ProfileFieldLabel('Role'),
-                const SizedBox(height: 6),
-                DropdownButtonFormField<String>(
-                  initialValue: role,
-                  decoration: InputDecoration(
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                  ),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'Administrator',
-                      child: Text('Administrator'),
-                    ),
-                    DropdownMenuItem(value: 'Manager', child: Text('Manager')),
-                    DropdownMenuItem(value: 'User', child: Text('User')),
-                  ],
-                  onChanged: (v) => setDialogState(() => role = v ?? 'User'),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
-          ),
-          AppButton(
-            label: 'Send Invite',
-            expand: false,
-            height: 40,
-            onPressed: () async {
-              if (formKey.currentState?.validate() ?? false) {
-                Navigator.pop(ctx);
-                await onInvite(email: emailCtrl.text.trim(), role: role);
-              }
-            },
-          ),
-        ],
-      ),
-    ),
+    builder: (_) => _InviteMemberDialog(onInvite: onInvite),
   );
-
-  emailCtrl.dispose();
 }
 
-/// Dialog for editing a team member's role.
+/// Owns the email controller so it is disposed together with the dialog,
+/// after the closing animation has finished (not while it is still on screen).
+class _InviteMemberDialog extends StatefulWidget {
+  const _InviteMemberDialog({required this.onInvite});
+
+  final Future<void> Function({required String email, required String role})
+  onInvite;
+
+  @override
+  State<_InviteMemberDialog> createState() => _InviteMemberDialogState();
+}
+
+class _InviteMemberDialogState extends State<_InviteMemberDialog> {
+  final _emailCtrl = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+  String _role = 'User';
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      title: Text(
+        'Invite Team Member',
+        style: context.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      content: SizedBox(
+        width: 480,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              AppTextField(
+                label: 'Email Address',
+                controller: _emailCtrl,
+                hint: 'Enter email address',
+                keyboardType: TextInputType.emailAddress,
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) {
+                    return 'Email is required';
+                  }
+                  return Validators.validateEmail(context, v.trim());
+                },
+              ),
+              const SizedBox(height: 16),
+              ProfileFieldLabel('Role'),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<String>(
+                initialValue: _role,
+                decoration: InputDecoration(
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                ),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'Administrator',
+                    child: Text('Administrator'),
+                  ),
+                  DropdownMenuItem(value: 'Manager', child: Text('Manager')),
+                  DropdownMenuItem(value: 'User', child: Text('User')),
+                ],
+                onChanged: (v) => setState(() => _role = v ?? 'User'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        AppButton(
+          label: 'Send Invite',
+          expand: false,
+          height: 40,
+          onPressed: () async {
+            if (_formKey.currentState?.validate() ?? false) {
+              final email = _emailCtrl.text.trim();
+              final role = _role;
+              final onInvite = widget.onInvite;
+              Navigator.pop(context);
+              await onInvite(email: email, role: role);
+            }
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// The roles offered when the organisation's roles have not loaded.
+const List<String> _kDefaultMemberRoles = ['Administrator', 'Manager', 'User'];
+
+/// Dialog for editing a team member's role. [roles] are the organisation's
+/// role names; the member's current role is always offered, even when it is
+/// not one of them, so the dropdown never starts on a missing value.
 Future<void> showEditMemberDialog(
   BuildContext context,
   TeamMember member,
-  ValueChanged<TeamMember> onUpdate,
-) async {
+  ValueChanged<TeamMember> onUpdate, {
+  List<String> roles = const [],
+}) async {
   String role = member.role;
+  final options = <String>{
+    if (member.role.trim().isNotEmpty) member.role,
+    for (final name in roles.isEmpty ? _kDefaultMemberRoles : roles)
+      if (name.trim().isNotEmpty) name,
+  }.toList();
 
   await showDialog<void>(
     context: context,
@@ -503,7 +639,7 @@ Future<void> showEditMemberDialog(
               ProfileFieldLabel('Role'),
               const SizedBox(height: 6),
               DropdownButtonFormField<String>(
-                initialValue: role,
+                initialValue: options.contains(role) ? role : null,
                 decoration: InputDecoration(
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(6),
@@ -513,13 +649,9 @@ Future<void> showEditMemberDialog(
                     vertical: 14,
                   ),
                 ),
-                items: const [
-                  DropdownMenuItem(
-                    value: 'Administrator',
-                    child: Text('Administrator'),
-                  ),
-                  DropdownMenuItem(value: 'Manager', child: Text('Manager')),
-                  DropdownMenuItem(value: 'User', child: Text('User')),
+                items: [
+                  for (final name in options)
+                    DropdownMenuItem(value: name, child: Text(name)),
                 ],
                 onChanged: (v) => setDialogState(() => role = v ?? member.role),
               ),

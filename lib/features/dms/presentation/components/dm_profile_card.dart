@@ -4,7 +4,14 @@ import 'package:zedu/features/features.dart';
 class DmProfileCard extends StatelessWidget {
   final DmConversation conversation;
 
-  const DmProfileCard({super.key, required this.conversation});
+  /// Opens the person's profile, the same as "View profile" in the DM menu.
+  final VoidCallback onViewProfile;
+
+  const DmProfileCard({
+    super.key,
+    required this.conversation,
+    required this.onViewProfile,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -23,19 +30,20 @@ class DmProfileCard extends StatelessWidget {
           CircleAvatar(
             radius: 39,
             backgroundColor: colors.primary,
-            backgroundImage: conversation.effectiveAvatarUrl != null
+            foregroundImage: conversation.effectiveAvatarUrl != null
                 ? NetworkImage(conversation.effectiveAvatarUrl!)
                 : null,
-            child: conversation.effectiveAvatarUrl == null
-                ? Text(
-                    name.isNotEmpty ? name[0].toUpperCase() : '?',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 28,
-                    ),
-                  )
+            onForegroundImageError: conversation.effectiveAvatarUrl != null
+                ? ignoreAvatarError
                 : null,
+            child: Text(
+              avatarInitial(name),
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 28,
+              ),
+            ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -69,7 +77,7 @@ class DmProfileCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           OutlinedButton(
-            onPressed: () {},
+            onPressed: onViewProfile,
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: colors.divider),
               shape: RoundedRectangleBorder(

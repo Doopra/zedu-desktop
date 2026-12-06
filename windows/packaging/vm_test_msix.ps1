@@ -69,6 +69,16 @@ if (-not $MsixPath) {
 }
 if (-not $CerPath) { $CerPath = Join-Path (Split-Path $MsixPath -Parent) "zedu_test.cer" }
 foreach ($p in @($MsixPath, $CerPath)) { if (-not (Test-Path $p)) { throw "Not found: $p" } }
+# The package name comes from the MSIX itself, so test builds (Zedu.Desktop)
+# and Store-identity builds (Emerjent.Zedu) are both found after install.
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$zipRead = [IO.Compression.ZipFile]::OpenRead($MsixPath)
+try {
+    $reader = [IO.StreamReader]::new($zipRead.GetEntry("AppxManifest.xml").Open())
+    [xml]$pkgManifest = $reader.ReadToEnd()
+    $reader.Dispose()
+} finally { $zipRead.Dispose() }
+$PackageName = $pkgManifest.Package.Identity.Name
 
 $runDir = Join-Path $msixDir ("vm-test\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
 New-Item -ItemType Directory -Force $runDir | Out-Null
@@ -205,10 +215,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "Import-Certificate -File
     Write-Host "==> Installing (interactive session)"
     $install = Invoke-GuestScript -Name "02-install" -Body @"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "try { Add-AppxPackage -Path '$GuestDir\Zedu.msix' -ErrorAction Stop; 'INSTALL OK' } catch { 'INSTALL FAILED: ' + `$_.Exception.Message }"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "`$p = Get-AppxPackage -Name 'Zedu.Desktop*'; if (`$p) { 'PACKAGE ' + `$p.PackageFullName + ' STATUS ' + `$p.Status } else { 'PACKAGE NOT FOUND' }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "`$p = Get-AppxPackage -Name '$PackageName'; if (`$p) { 'PACKAGE ' + `$p.PackageFullName + ' STATUS ' + `$p.Status } else { 'PACKAGE NOT FOUND' }"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-StartApps | Where-Object { `$_.Name -like 'Zedu*' } | ForEach-Object { 'STARTAPP ' + `$_.Name + ' ' + `$_.AppID }"
 "@
-    $installed = $install.Text -match 'INSTALL OK' -and $install.Text -match 'PACKAGE Zedu'
+    $installed = $install.Text -match 'INSTALL OK' -and $install.Text -match "PACKAGE $([regex]::Escape($PackageName))_"
     Check "package installs" $installed (($install.Text -split "`r?`n" | Where-Object { $_ -match 'INSTALL|PACKAGE' }) -join '; ')
     Check "Start menu entry" ($install.Text -match 'STARTAPP Zedu') (($install.Text -split "`r?`n" | Where-Object { $_ -match 'STARTAPP' }) -join '; ')
 
@@ -216,7 +226,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-StartApps | Where-Ob
         # --- 3. Launch through the package identity -------------------------
         Write-Host "==> Launching from the Start menu identity, observing $ObserveSeconds s"
         Invoke-GuestScript -Name "03-launch" -NoWait -SettleSeconds $ObserveSeconds -Body @"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "`$p = Get-AppxPackage -Name 'Zedu.Desktop*'; `$id = (Get-AppxPackageManifest `$p).Package.Applications.Application.Id; Start-Process ('shell:AppsFolder\' + `$p.PackageFamilyName + '!' + `$id); 'LAUNCHED'"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "`$p = Get-AppxPackage -Name '$PackageName'; `$id = (Get-AppxPackageManifest `$p).Package.Applications.Application.Id; Start-Process ('shell:AppsFolder\' + `$p.PackageFamilyName + '!' + `$id); 'LAUNCHED'"
 "@ | Out-Null
         $running = Invoke-GuestScript -Name "03b-running" -Body @"
 tasklist /FI "IMAGENAME eq zedu.exe" /FO CSV /NH
@@ -248,7 +258,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-WinEvent -FilterHash
         Write-Host "==> Uninstalling"
         Invoke-GuestScript -Name "06a-close" -Body "taskkill /IM zedu.exe /F" | Out-Null
         $remove = Invoke-GuestScript -Name "06-uninstall" -Body @"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name 'Zedu.Desktop*' | Remove-AppxPackage; if (Get-AppxPackage -Name 'Zedu.Desktop*') { 'STILL INSTALLED' } else { 'REMOVED' }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "Get-AppxPackage -Name '$PackageName' | Remove-AppxPackage; if (Get-AppxPackage -Name '$PackageName') { 'STILL INSTALLED' } else { 'REMOVED' }"
 "@
         Check "uninstall removes the package" ($remove.Text -match 'REMOVED') ""
     }
