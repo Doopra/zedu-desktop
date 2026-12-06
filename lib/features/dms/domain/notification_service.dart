@@ -221,6 +221,14 @@ class NotificationService {
     await attempt(0);
   }
 
+  /// Plays the message sound, once a notification was really shown (so never
+  /// while paused, muted or suppressed: those return before this point), unless
+  /// the user turned the sound off in Settings > Notifications.
+  void _playMessageSound() {
+    if (!_ref.read(messageSoundEnabledProvider)) return;
+    unawaited(_ref.read(messageSoundProvider).play());
+  }
+
   /// Shows a desktop notification for a message in a channel, with the same
   /// rules as a DM: never for your own messages, Do Not Disturb, mutes, the
   /// saved preferences, the channel being open in a focused window, and one
@@ -420,16 +428,22 @@ class NotificationService {
 
   Future<void> _present(DesktopBanner banner) async {
     final present = presenter;
-    if (present != null) return present(banner);
-    final notification = LocalNotification(
-      title: banner.title,
-      body: banner.body,
-    );
-    final click = banner.onClick;
-    if (click != null) notification.onClick = () => click();
     try {
-      await notification.show();
-    } catch (_) {}
+      if (present != null) {
+        present(banner);
+      } else {
+        final notification = LocalNotification(
+          title: banner.title,
+          body: banner.body,
+        );
+        final click = banner.onClick;
+        if (click != null) notification.onClick = () => click();
+        await notification.show();
+      }
+    } catch (_) {
+      return;
+    }
+    _playMessageSound();
   }
 
   void _report(
