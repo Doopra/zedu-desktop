@@ -109,13 +109,32 @@ class FakeActiveChatNotifier extends ActiveChatNotifier {
   ActiveChatState build() => _initial;
 }
 
+// Records the channel adds; [addMembersResult] decides how they end.
+class FakeChannelRepository extends Mock implements ChannelRepository {
+  final List<(String, List<String>)> added = [];
+  Result<void> addMembersResult = const Success(null);
+
+  @override
+  Future<Result<void>> addMembersToChannel({
+    required String channelId,
+    required List<String> userIds,
+  }) async {
+    added.add((channelId, userIds));
+    return addMembersResult;
+  }
+}
+
 Widget buildModalUnderTest(
   Future<AddEveryoneResult> Function() result, {
   ActiveChatState chat = ActiveChatState.generalChannel,
   UserProfileNotifier Function()? profile,
+  bool addToChannel = false,
+  ChannelRepository? channelRepository,
 }) {
   return ProviderScope(
     overrides: [
+      if (channelRepository != null)
+        channelRepositoryProvider.overrideWithValue(channelRepository),
       userProfileNotifierProvider.overrideWith(() {
         final notifier = profile?.call() ?? FakeUserProfileNotifier();
         if (notifier is FakeUserProfileNotifier) fakeUserProfile = notifier;
@@ -138,7 +157,7 @@ Widget buildModalUnderTest(
                 data: MediaQuery.of(
                   context,
                 ).copyWith(textScaler: const TextScaler.linear(0.7)),
-                child: const InviteTeammatesModal(),
+                child: InviteTeammatesModal(addToChannel: addToChannel),
               ),
             ),
             child: const Text('Open'),
@@ -357,6 +376,122 @@ void main() {
       await tester.pump();
 
       expect(find.byType(ListTile), findsNothing);
+    });
+  });
+
+  group('picked members from a channel (Ziki #1543)', () {
+    const design = ActiveChatState(
+      type: ActiveChatType.channel,
+      id: 'design',
+      channelId: 'c-design',
+    );
+
+    setUp(() {
+      orgMembers = [
+        TeamMember(
+          id: 'u1',
+          email: 'alice@zedu.chat',
+          role: 'User',
+          dateJoined: '',
+          status: TeamMemberStatus.active,
+          name: 'Alice Ade',
+        ),
+      ];
+    });
+
+    Future<void> pickAlice(WidgetTester tester) async {
+      await tester.enterText(find.byType(TextField), 'alice');
+      await tester.pump();
+      await tester.tap(find.text('Alice Ade'));
+      await tester.pump();
+    }
+
+    testWidgets('adds the member to the channel and invites typed emails', (
+      tester,
+    ) async {
+      final repo = FakeChannelRepository();
+      await tester.pumpWidget(
+        buildModalUnderTest(
+          () async => const AddEveryoneNobodyToAdd('design'),
+          chat: design,
+          addToChannel: true,
+          channelRepository: repo,
+        ),
+      );
+      await openModal(tester);
+      await pickAlice(tester);
+      await addRecipient(tester, 'new@zedu.chat');
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      expect(repo.added.single.$1, 'c-design');
+      expect(repo.added.single.$2, ['u1']);
+      expect(fakeUserProfile.invited, ['new@zedu.chat']);
+      expect(
+        find.text(
+          'Added 1 person to #design. Successfully invited 1 teammate.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(InviteTeammatesModal), findsNothing);
+    });
+
+    testWidgets('keeps the member and shows the error when the add fails', (
+      tester,
+    ) async {
+      final repo = FakeChannelRepository()
+        ..addMembersResult = const Failure(
+          ApiFailure(
+            message: 'Cannot add to channel',
+            kind: ApiFailureKind.forbidden,
+          ),
+        );
+      await tester.pumpWidget(
+        buildModalUnderTest(
+          () async => const AddEveryoneNobodyToAdd('design'),
+          chat: design,
+          addToChannel: true,
+          channelRepository: repo,
+        ),
+      );
+      await openModal(tester);
+      await pickAlice(tester);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.text("You don't have permission to do that."),
+        findsOneWidget,
+      );
+      expect(find.byType(InviteTeammatesModal), findsOneWidget);
+      expect(find.widgetWithText(Chip, 'alice@zedu.chat'), findsOneWidget);
+      expect(find.widgetWithText(ElevatedButton, 'Add'), findsOneWidget);
+      expect(fakeUserProfile.invited, isEmpty);
+      await drainToastTimer(tester);
+    });
+
+    testWidgets('from elsewhere (People page) the member is invited', (
+      tester,
+    ) async {
+      final repo = FakeChannelRepository();
+      await tester.pumpWidget(
+        buildModalUnderTest(
+          () async => const AddEveryoneNobodyToAdd('design'),
+          chat: design,
+          channelRepository: repo,
+        ),
+      );
+      await openModal(tester);
+      await pickAlice(tester);
+
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Add'));
+      await tester.pumpAndSettle();
+
+      expect(repo.added, isEmpty);
+      expect(fakeUserProfile.invited, ['alice@zedu.chat']);
     });
   });
 

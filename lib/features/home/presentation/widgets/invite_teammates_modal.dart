@@ -2,7 +2,13 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class InviteTeammatesModal extends ConsumerStatefulWidget {
-  const InviteTeammatesModal({super.key});
+  const InviteTeammatesModal({super.key, this.addToChannel = false});
+
+  /// Whether the dialog was opened from a channel, for example its welcome
+  /// screen. Then people who are already in the organisation are added to the
+  /// open channel instead of being invited again (Ziki #1543). Entries that
+  /// are not about a channel, such as the People page, leave this false.
+  final bool addToChannel;
 
   @override
   ConsumerState<InviteTeammatesModal> createState() =>
@@ -141,8 +147,32 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
     // invalidate the loop (ConcurrentModificationError) or skip invites.
     final invites = List<Map<String, String?>>.of(_invites);
 
-    // Loop through and invite all
+    // From a channel, organisation members picked from the suggestions are
+    // added to the channel; typed addresses are still invited.
+    final chat = ref.read(activeChatProvider);
+    final channelName = openChannelName(chat);
+    final toChannel = widget.addToChannel && chat.type == ActiveChatType.channel
+        ? [
+            for (final invite in invites)
+              if ((invite['userId'] ?? '').isNotEmpty) invite,
+          ]
+        : const <Map<String, String?>>[];
+    var addedCount = 0;
+    if (toChannel.isNotEmpty) {
+      final error = await _addToChannel(chat, [
+        for (final invite in toChannel) invite['userId']!,
+      ]);
+      if (error == null) {
+        addedCount = toChannel.length;
+      } else {
+        failed.addAll(toChannel);
+        firstError ??= error;
+      }
+    }
+
+    // Loop through and invite the rest
     for (final invite in invites) {
+      if (toChannel.contains(invite)) continue;
       try {
         await notifier.inviteMember(
           email: invite['email']!,
@@ -165,11 +195,17 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
     if (!mounted) return;
 
     final successCount = invites.length - failed.length;
+    final invitedCount = successCount - addedCount;
     if (successCount > 0) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            "Successfully invited $successCount ${successCount == 1 ? 'teammate' : 'teammates'}.",
+            [
+              if (addedCount > 0)
+                'Added $addedCount ${addedCount == 1 ? 'person' : 'people'} to #$channelName.',
+              if (invitedCount > 0)
+                "Successfully invited $invitedCount ${invitedCount == 1 ? 'teammate' : 'teammates'}.",
+            ].join(' '),
           ),
           backgroundColor: context.colors.success,
         ),
@@ -195,6 +231,50 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
           ? "Couldn't invite $failedEmails: $firstError"
           : firstError!,
     );
+  }
+
+  /// Adds [userIds] to the open channel. Returns the error to show, or null.
+  Future<String?> _addToChannel(
+    ActiveChatState chat,
+    List<String> userIds,
+  ) async {
+    final channelName = openChannelName(chat);
+    final repository = ref.read(channelRepositoryProvider);
+    var channelId = chat.channelId;
+    if (channelId == null || channelId.isEmpty) {
+      // A channel picked by name only (e.g. the default #general): look it up.
+      final orgId = ref.read(workspaceProvider).selectedWorkspace?.id;
+      if (orgId == null) return 'No organisation is selected.';
+      final channels = await repository.fetchChannels(orgId);
+      channelId = switch (channels) {
+        Success(:final value) =>
+          value
+              .where(
+                (c) =>
+                    !c.archived &&
+                    c.name.toLowerCase() == channelName.toLowerCase(),
+              )
+              .firstOrNull
+              ?.id,
+        Failure() => null,
+      };
+      if (channelId == null) return 'Could not find #$channelName.';
+    }
+
+    final result = await repository.addMembersToChannel(
+      channelId: channelId,
+      userIds: userIds,
+    );
+    switch (result) {
+      case Success():
+        ref.invalidate(channelMembersProvider(channelId));
+        return null;
+      case Failure(:final error):
+        final message = error.friendlyMessage.trim();
+        return message.isNotEmpty
+            ? message
+            : "Couldn't add people to #$channelName.";
+    }
   }
 
   Future<void> _addEveryone() async {

@@ -1221,7 +1221,9 @@ class _InviteCard extends StatelessWidget {
           onPressed: () {
             showDialog<void>(
               context: context,
-              builder: (context) => const InviteTeammatesModal(),
+              // The card sits on a channel's welcome screen.
+              builder: (context) =>
+                  const InviteTeammatesModal(addToChannel: true),
             );
           },
         );
