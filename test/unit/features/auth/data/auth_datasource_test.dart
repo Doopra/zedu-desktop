@@ -1,4 +1,5 @@
 import '../../../../helpers/helpers.dart';
+import 'package:zedu/core/mock/mock.dart';
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
@@ -46,7 +47,7 @@ void main() {
           ),
         ).thenAnswer(
           (_) async => ApiResponseModel<Map<String, dynamic>>(
-            data: {'data': LoginResponseModel.mockLoginResponse},
+            data: {'data': mockLoginResponse},
             statusCode: 200,
           ),
         );
@@ -218,6 +219,95 @@ void main() {
       });
     });
 
+    group('signInWithGoogle', () {
+      test(
+        'posts grant_code, application_type desktop and redirect_uri',
+        () async {
+          when(
+            () => mockApi.post<Map<String, dynamic>>(
+              path: '/auth/google',
+              data: any(named: 'data'),
+            ),
+          ).thenAnswer(
+            (_) async => ApiResponseModel<Map<String, dynamic>>(
+              data: {'data': mockLoginResponse},
+              statusCode: 200,
+            ),
+          );
+
+          final datasource = AuthRemoteDataSourceImpl(
+            config: const AppConfig(
+              apiBaseUrl: 'https://api.example.com',
+              usesMockData: false,
+            ),
+            apiBaseService: mockApi,
+          );
+
+          await datasource.signInWithGoogle(
+            grantCode: 'code-123',
+            redirectUri: 'http://127.0.0.1:8000',
+          );
+
+          verify(
+            () => mockApi.post<Map<String, dynamic>>(
+              path: '/auth/google',
+              data: {
+                'grant_code': 'code-123',
+                'application_type': 'desktop',
+                'redirect_uri': 'http://127.0.0.1:8000',
+              },
+            ),
+          ).called(1);
+        },
+      );
+    });
+
+    group('resetPassword', () {
+      test(
+        'calls POST /auth/password-reset/verify with email, token and new password',
+        () async {
+          when(
+            () => mockApi.post<dynamic>(
+              path: '/auth/password-reset/verify',
+              data: {
+                'email': 'user@example.com',
+                'token': '123456',
+                'new_password': 'NewSecret123',
+              },
+            ),
+          ).thenAnswer(
+            (_) async =>
+                const ApiResponseModel<dynamic>(data: null, statusCode: 200),
+          );
+
+          final datasource = AuthRemoteDataSourceImpl(
+            config: const AppConfig(
+              apiBaseUrl: 'https://api.example.com',
+              usesMockData: false,
+            ),
+            apiBaseService: mockApi,
+          );
+
+          await datasource.resetPassword(
+            email: 'user@example.com',
+            token: '123456',
+            newPassword: 'NewSecret123',
+          );
+
+          verify(
+            () => mockApi.post<dynamic>(
+              path: '/auth/password-reset/verify',
+              data: {
+                'email': 'user@example.com',
+                'token': '123456',
+                'new_password': 'NewSecret123',
+              },
+            ),
+          ).called(1);
+        },
+      );
+    });
+
     group('verifyMagicLink', () {
       test('calls POST /auth/magick-link/verify with token', () async {
         when(
@@ -227,7 +317,7 @@ void main() {
           ),
         ).thenAnswer(
           (_) async => ApiResponseModel<Map<String, dynamic>>(
-            data: {'data': LoginResponseModel.mockLoginResponse},
+            data: {'data': mockLoginResponse},
             statusCode: 200,
           ),
         );

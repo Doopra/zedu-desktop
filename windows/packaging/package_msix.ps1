@@ -22,6 +22,9 @@ param(
     [switch]$SkipBuild,
     [switch]$Sign,
 
+    # Use the Partner Center identity from store_identity.psd1 (upload unsigned).
+    [switch]$Store,
+
     # Four-part MSIX version. Default: pubspec "x.y.z+n" -> "x.y.z.0".
     # Store submissions must use 0 as the last part and always increase.
     [string]$Version,
@@ -44,6 +47,26 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+if ($Store) {
+    if ($Sign) { throw "-Store packages are uploaded unsigned; drop -Sign." }
+    $storeId = Import-PowerShellDataFile (Join-Path $PSScriptRoot "store_identity.psd1")
+    $IdentityName = $storeId.IdentityName
+    $Publisher = $storeId.Publisher
+    $PublisherDisplayName = $storeId.PublisherDisplayName
+    $DisplayName = $storeId.DisplayName
+}
+# --dart-define wins over .env (AppConfig.fromEnvironment), so a developer's
+# local .env cannot point a Store build at staging. STORE_BUILD hides features
+# that fail Store certification (kStoreBuild in app_config.dart).
+$buildDefines = @()
+if ($Store) {
+    $buildDefines = @(
+        "--dart-define=STORE_BUILD=true",
+        "--dart-define=API_BASE_URL=https://api.zedu.chat/api/v1/",
+        "--dart-define=APP_FLAVOR=production",
+        "--dart-define=USE_MOCK_DATA=false"
+    )
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Set-Location $repoRoot
 $outRoot = if ([IO.Path]::IsPathRooted($OutDir)) { $OutDir } else { Join-Path $repoRoot $OutDir }
@@ -82,9 +105,6 @@ if ($Version -notmatch '^\d+\.\d+\.\d+\.\d+$') { throw "Version must have four n
 Write-Host "==> Zedu MSIX $Version  ($IdentityName, $Publisher)"
 
 # --- 2. Build --------------------------------------------------------------
-if (-not (Test-Path (Join-Path $repoRoot ".env"))) {
-    throw ".env is missing. It is bundled as an asset: copy .env.example to .env first (no secrets)."
-}
 if (-not $SkipBuild) {
     $vs = Find-VsInstance
     $cmake = if ($vs) { Join-Path $vs "Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe" }
@@ -95,7 +115,7 @@ if (-not $SkipBuild) {
         # picked (atlstr.h not found). --config-only first writes
         # windows\flutter\ephemeral\generated_config.cmake, which CMake needs.
         Write-Host "==> flutter build windows --release --config-only"
-        & flutter build windows --release --config-only
+        & flutter build windows --release --config-only @buildDefines
         if ($LASTEXITCODE -ne 0) { throw "flutter build windows --config-only failed." }
 
         $cacheDir = Join-Path $repoRoot "build\windows\x64"
@@ -115,7 +135,7 @@ if (-not $SkipBuild) {
         }
     }
     Write-Host "==> flutter build windows --release"
-    & flutter build windows --release
+    & flutter build windows --release @buildDefines
     if ($LASTEXITCODE -ne 0) { throw "flutter build windows failed." }
 }
 if (-not (Test-Path (Join-Path $releaseDir "zedu.exe"))) { throw "No release build at $releaseDir. Run without -SkipBuild." }
@@ -160,7 +180,7 @@ Copy-Item (Join-Path $repoRoot "windows\packaging\Assets") (Join-Path $staging "
 $markers = @(
     "zedu.exe", "flutter_windows.dll", "AppxManifest.xml",
     "data\icudtl.dat", "data\app.so", "data\flutter_assets\AssetManifest.bin",
-    "data\flutter_assets\.env", "vcruntime140.dll", "msvcp140.dll",
+    "data\flutter_assets\.env.example", "vcruntime140.dll", "msvcp140.dll",
     "Assets\StoreLogo.png", "Assets\Square44x44Logo.png", "Assets\Square150x150Logo.png"
 )
 $missing = @($markers | Where-Object { -not (Test-Path (Join-Path $staging $_)) })
