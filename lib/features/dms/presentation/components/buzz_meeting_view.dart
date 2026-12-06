@@ -420,14 +420,18 @@ class _BuzzMeetingViewState extends ConsumerState<BuzzMeetingView> {
           Center(
             child: CircleAvatar(
               radius: 24,
-              backgroundColor: const Color(0xFF6458F5),
+              backgroundColor: context.colors.primary,
               foregroundImage: avatarUrl != null && avatarUrl.isNotEmpty
                   ? NetworkImage(avatarUrl)
                   : null,
               onForegroundImageError: avatarUrl != null && avatarUrl.isNotEmpty
                   ? ignoreAvatarError
                   : null,
-              child: Icon(Icons.person, size: 24, color: Colors.white),
+              child: Icon(
+                Icons.person,
+                size: 24,
+                color: context.colors.onPrimary,
+              ),
             ),
           ),
           Positioned(
