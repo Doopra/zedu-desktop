@@ -112,9 +112,11 @@ void main() {
 
   group('DesktopManager tray menu', () {
     late List<List<String>> menus;
+    late List<MethodCall> windowCalls;
 
     setUp(() {
       menus = [];
+      windowCalls = [];
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(const MethodChannel('tray_manager'), (
@@ -127,7 +129,10 @@ void main() {
       });
       messenger.setMockMethodCallHandler(
         const MethodChannel('window_manager'),
-        (call) async => null,
+        (call) async {
+          windowCalls.add(call);
+          return null;
+        },
       );
       addTearDown(() {
         messenger.setMockMethodCallHandler(
@@ -240,6 +245,19 @@ void main() {
         'Pause notifications for 1 hour',
         'Exit',
       ]);
+    });
+
+    testWidgets('Exit lets the window close, then quits', (tester) async {
+      await pump(tester);
+      final listener =
+          tester.state(find.byType(DesktopManager)) as TrayListener;
+      windowCalls.clear();
+
+      listener.onTrayMenuItemClick(MenuItem(key: trayExitKey, label: 'Exit'));
+      await tester.pumpAndSettle();
+
+      expect(windowCalls.map((c) => c.method), ['setPreventClose', 'destroy']);
+      expect(windowCalls.first.arguments, {'isPreventClose': false});
     });
   });
 }

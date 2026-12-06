@@ -1,5 +1,6 @@
 import 'package:zedu/core/core.dart';
-import 'package:zedu/features/features.dart';
+import 'package:zedu/features/dms/domain/notification_service.dart';
+import 'package:zedu/features/dms/presentation/providers/notification_settings_provider.dart';
 
 /// Tray menu keys.
 const trayShowWindowKey = 'show_window';
