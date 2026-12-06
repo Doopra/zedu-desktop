@@ -8,6 +8,72 @@ class _MockStorage extends Mock implements SecureStorageService {}
 
 class _FakeWindowListener extends Fake implements WindowListener {}
 
+/// Behaves like `window_manager` on Windows: bounds are converted with the
+/// window's current scale, and the window takes the scale of the display its
+/// top-left corner lands on once [dpiChangesOnMove] lets it.
+class _WindowsWindow extends Fake implements WindowManager {
+  _WindowsWindow({
+    required this.displays,
+    required this.physical,
+    this.dpiChangesOnMove = true,
+  }) : scale = _scaleAt(displays, physical.topLeft);
+
+  final List<WindowDisplay> displays;
+  final bool dpiChangesOnMove;
+  Rect physical;
+  double scale;
+  final calls = <String>[];
+
+  static double _scaleAt(List<WindowDisplay> displays, Offset point) {
+    for (final display in displays) {
+      if (display.physicalArea.contains(point)) return display.scaleFactor;
+    }
+    return 1;
+  }
+
+  void _moved() {
+    if (!dpiChangesOnMove) return;
+    final newScale = _scaleAt(displays, physical.topLeft);
+    if (newScale == scale) return;
+    // Like WM_DPICHANGED's suggested rect: the size follows the new scale.
+    physical = physical.topLeft & physical.size * (newScale / scale);
+    scale = newScale;
+  }
+
+  @override
+  Future<void> setMinimumSize(Size size) async {}
+
+  @override
+  Future<Rect> getBounds() async => scaleRect(physical, 1 / scale);
+
+  @override
+  Future<void> setPosition(Offset position, {bool animate = false}) async {
+    calls.add('setPosition');
+    physical = position * scale & physical.size;
+    _moved();
+  }
+
+  @override
+  Future<void> setBounds(
+    Rect? bounds, {
+    Offset? position,
+    Size? size,
+    bool animate = false,
+  }) async {
+    calls.add('setBounds');
+    physical = scaleRect(bounds!, scale);
+    _moved();
+  }
+
+  @override
+  Future<void> maximize({bool vertically = false}) async {
+    calls.add('maximize');
+  }
+
+  @override
+  void addListener(WindowListener listener) {}
+}
+
 const _primary = WindowDisplay(
   id: 'display-1',
   area: Rect.fromLTWH(0, 0, 1920, 1040),
@@ -37,6 +103,7 @@ void main() {
       storage: storage,
       displays: () async => displays,
       saveDelay: Duration.zero,
+      scalesBoundsByView: () => false,
     );
   }
 
@@ -174,6 +241,152 @@ void main() {
       await controller().restore();
 
       verify(() => window.addListener(any())).called(1);
+    });
+  });
+
+  group('restore across displays with different scales', () {
+    // Physical layout: a 100% display on each side of a 200% main display.
+    const left = WindowDisplay(
+      id: 'left',
+      area: Rect.fromLTWH(-1920, 0, 1920, 1040),
+    );
+    const main = WindowDisplay(
+      id: 'main',
+      area: Rect.fromLTWH(0, 0, 1280, 1400),
+      scaleFactor: 2,
+    );
+    const right = WindowDisplay(
+      id: 'right',
+      area: Rect.fromLTWH(2560, 0, 1920, 1040),
+    );
+    const displays = [left, main, right];
+    // Where the runner creates the window: on the main display.
+    const startPhysical = Rect.fromLTWH(10, 10, 2560, 1600);
+
+    WindowBoundsController windowsController(_WindowsWindow fake) {
+      return WindowBoundsController(
+        window: fake,
+        storage: storage,
+        displays: () async => displays,
+        saveDelay: Duration.zero,
+        devicePixelRatio: () => fake.scale,
+        scalesBoundsByView: () => true,
+        scaleChangeTimeout: const Duration(milliseconds: 50),
+      );
+    }
+
+    Future<_WindowsWindow> restoreOn(
+      WindowDisplay display,
+      Rect saved, {
+      bool dpiChangesOnMove = true,
+      bool isMaximized = false,
+    }) async {
+      stubStored({
+        'window_bounds.last_display': display.id,
+        'window_bounds.${display.id}': storedBounds(
+          rect: saved,
+          displayId: display.id,
+          isMaximized: isMaximized,
+        ),
+      });
+      final fake = _WindowsWindow(
+        displays: displays,
+        physical: startPhysical,
+        dpiChangesOnMove: dpiChangesOnMove,
+      );
+      await windowsController(fake).restore();
+      return fake;
+    }
+
+    test('reopens on a 100% display to the right of a 200% one', () async {
+      const saved = Rect.fromLTWH(3000, 76, 1058, 956);
+
+      final fake = await restoreOn(right, saved);
+
+      expect(fake.physical, saved);
+      expect(fake.scale, 1);
+      expect(fake.calls, ['setPosition', 'setBounds']);
+    });
+
+    test('reopens on a 100% display to the left of a 200% one', () async {
+      const saved = Rect.fromLTWH(-1500, 50, 1058, 956);
+
+      final fake = await restoreOn(left, saved);
+
+      expect(fake.physical, saved);
+      expect(fake.scale, 1);
+    });
+
+    test('reopens on the 200% main display without a move', () async {
+      const saved = Rect.fromLTWH(100, 80, 1000, 700);
+
+      final fake = await restoreOn(main, saved);
+
+      expect(fake.physical, scaleRect(saved, 2));
+      expect(fake.calls, ['setBounds']);
+    });
+
+    test('maximizes after reaching the saved display', () async {
+      final fake = await restoreOn(
+        right,
+        const Rect.fromLTWH(3000, 76, 1058, 956),
+        isMaximized: true,
+      );
+
+      expect(fake.calls.last, 'maximize');
+    });
+
+    test('still converts right when the scale does not follow', () async {
+      const saved = Rect.fromLTWH(3000, 76, 1058, 956);
+
+      final fake = await restoreOn(right, saved, dpiChangesOnMove: false);
+
+      expect(fake.physical, saved);
+    });
+  });
+
+  group('rectForViewScale', () {
+    test('converts a 100% display rect for a 200% window', () {
+      expect(
+        rectForViewScale(
+          const Rect.fromLTWH(3000, 76, 1058, 956),
+          displayScale: 1,
+          viewScale: 2,
+        ),
+        const Rect.fromLTWH(1500, 38, 529, 478),
+      );
+    });
+
+    test('leaves a rect alone when the scales match', () {
+      expect(
+        rectForViewScale(_saved, displayScale: 1.5, viewScale: 1.5),
+        _saved,
+      );
+    });
+  });
+
+  group('isOnAnyDisplay', () {
+    const scaled = WindowDisplay(
+      id: 'scaled',
+      area: Rect.fromLTWH(0, 0, 1280, 720),
+      scaleFactor: 2,
+    );
+
+    test('finds a rect on a display in physical pixels', () {
+      expect(
+        isOnAnyDisplay(const Rect.fromLTWH(2000, 100, 400, 300), [scaled]),
+        isTrue,
+      );
+    });
+
+    test('rejects a rect past every display', () {
+      expect(
+        isOnAnyDisplay(const Rect.fromLTWH(6000, 152, 2116, 1912), [
+          scaled,
+          _secondary,
+        ]),
+        isFalse,
+      );
     });
   });
 

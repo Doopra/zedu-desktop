@@ -31,6 +31,9 @@ void main() {
     repo = _MockRepo();
     final storage = _MockStorage();
     locator.registerSingleton<SecureStorageService>(storage);
+    locator.registerSingleton<AppConfig>(
+      const AppConfig(apiBaseUrl: 'https://api.test', usesMockData: false),
+    );
     when(() => storage.readData(any())).thenAnswer((_) async => null);
     Future<Result<T>> failed<T>() async =>
         Failure<T>(const ApiFailure(message: 'unavailable'));
@@ -41,7 +44,9 @@ void main() {
     when(
       () => repo.getRolesAndPermissions(orgId: any(named: 'orgId')),
     ).thenAnswer((_) => failed());
-    when(() => repo.getBillingInfo()).thenAnswer((_) => failed());
+    when(
+      () => repo.getBillingInfo(orgId: any(named: 'orgId')),
+    ).thenAnswer((_) => failed());
     when(
       () => repo.getTeamMembers(orgId: any(named: 'orgId')),
     ).thenAnswer((_) => failed());
