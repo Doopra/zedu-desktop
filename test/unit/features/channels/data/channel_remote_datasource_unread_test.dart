@@ -109,5 +109,14 @@ void main() {
         'c2': 1,
       });
     });
+
+    test('fetchChannelUnreadCounts counts new posts (thread_count), '
+        'not replies (unread_count)', () async {
+      stubUserChannels([
+        {..._channelJson('c1', unreadCount: 7), 'thread_count': 2},
+      ]);
+
+      expect(await datasource.fetchChannelUnreadCounts('org-1'), {'c1': 2});
+    });
   });
 }

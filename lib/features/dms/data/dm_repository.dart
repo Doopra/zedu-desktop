@@ -115,32 +115,51 @@ class DmRepository {
     if (channelId.isEmpty || trimmed.isEmpty) return const [];
     final response = await _apiClient.get<Map<String, dynamic>>(
       path: '/search/channel/$channelId',
-      queryParameters: {'query': trimmed, 'sortBy': 'relevance'},
+      // The backend reads `sortby`; `sortBy` is ignored.
+      queryParameters: {'query': trimmed, 'sortby': 'relevance'},
     );
     return ConversationSearchHit.fromResponse(response.data['data']);
   }
 
+  /// Loads one page of a DM's history, newest first.
+  ///
+  /// DM history lives on the DM threads route, the same one the web app reads
+  /// and the one [sendMessage] posts to. `/channels/:id/messages` only serves
+  /// ordinary channel members, so it answers a DM channel with a 400.
   Future<List<Map<String, dynamic>>> getMessages(
     String channelId, {
     int page = 1,
   }) async {
     final response = await _apiClient.get<Map<String, dynamic>>(
-      path: '/channels/$channelId/messages',
+      path: '/dms/channels/$channelId/threads',
       queryParameters: {'page': page, 'limit': pageSize},
     );
 
-    final data = response.data;
-    final rawMessages = data['messages'] ?? data['data'];
-    final messages = rawMessages is Map<String, dynamic>
-        ? rawMessages['messages'] ?? rawMessages['data']
-        : rawMessages;
+    final threads = response.data['data'];
+    if (threads == null && response.data.containsKey('data')) return const [];
+    if (threads is! List) {
+      throw const FormatException('Invalid DM threads response.');
+    }
 
-    if (messages is! List) return const [];
+    return threads.map((thread) {
+      if (thread is! Map) {
+        throw const FormatException('Invalid DM thread in response.');
+      }
+      return threadToMessage(Map<String, dynamic>.from(thread));
+    }).toList();
+  }
 
-    return messages
-        .whereType<Map<dynamic, dynamic>>()
-        .map((message) => Map<String, dynamic>.from(message))
-        .toList();
+  /// Maps a DM thread to the message shape the chat reads: the thread's
+  /// `thread_id` becomes `id` (the id the edit and delete routes take) and its
+  /// `message` text becomes `content`. The server's own `status` is dropped,
+  /// because the chat reads a `status` as "still sending" or "failed". Every
+  /// other field (`user_id`, `username`, `created_at`, `media`, ...) is kept.
+  static Map<String, dynamic> threadToMessage(Map<String, dynamic> thread) {
+    return {
+      ...thread,
+      'id': thread['thread_id'] ?? thread['id'],
+      'content': thread['message'] ?? thread['content'] ?? '',
+    }..remove('status');
   }
 
   /// Creates a group DM with [participantIds] on the server and returns its
@@ -179,6 +198,43 @@ class DmRepository {
     return (channelId: channelId, participantId: openedParticipantId);
   }
 
+  Future<void> forwardMessage({
+    required String sourceChannelId,
+    required String destinationId,
+    required String threadId,
+    required String content,
+    required List<dynamic> media,
+    required List<dynamic> mentions,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: '/channels/$sourceChannelId/thread/forward',
+      data: {
+        'thread_id': threadId,
+        'forwarded_to_channel_id': destinationId,
+        'content': content,
+        'media': media,
+        'mentions': mentions,
+      },
+    );
+  }
+
+  Future<void> forwardAttachment({
+    required String destinationId,
+    required Map<dynamic, dynamic> attachment,
+    required bool isChannel,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: isChannel
+          ? '/threads/$destinationId'
+          : '/dms/channels/$destinationId/threads',
+      data: {
+        'content': '<p></p>',
+        'thread_id': _newUuidV7(),
+        'media': [attachment],
+      },
+    );
+  }
+
   /// Sends a message and returns the thread id it was created with, which the
   /// delete endpoint needs.
   Future<String> sendMessage(
@@ -191,7 +247,7 @@ class DmRepository {
     // Files are uploaded first (same as the web app); the message then
     // carries the file details the server returns, not a local file path.
     final uploaded = media != null && media.isNotEmpty
-        ? await _uploadFiles(media)
+        ? await uploadFiles(media)
         : const <Map<String, dynamic>>[];
 
     // The server requires a thread_id; like the web app, a new message
@@ -235,7 +291,9 @@ class DmRepository {
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  Future<List<Map<String, dynamic>>> _uploadFiles(List<XFile> files) async {
+  /// Uploads [files] and returns the file details the server gives back,
+  /// which a message's `media` carries.
+  Future<List<Map<String, dynamic>>> uploadFiles(List<XFile> files) async {
     final formData = FormData();
     for (final file in files) {
       final mime = file.mimeType;
@@ -304,18 +362,30 @@ class DmRepository {
     );
   }
 
+  /// Edits a DM message. With its [threadId] this is
+  /// `PUT /dms/thread/:threadId/channels/:channelId`, as Zedu web edits a DM.
+  /// The older `PUT /dms/messages/:channelId` needs the message row's own id
+  /// (`message_id`), which the DM history doesn't carry, so zedu-be rejects
+  /// it ("Validation failed", then "message not found"). That route is only
+  /// used without a thread id.
   Future<void> editMessage(
-    String messageId, {
+    String channelId, {
     required String content,
     String? threadId,
     List<Map<String, dynamic>>? media,
     List<Map<String, dynamic>>? mentions,
   }) async {
+    if (threadId != null && threadId.isNotEmpty) {
+      await _apiClient.put<Map<String, dynamic>>(
+        path: '/dms/thread/$threadId/channels/$channelId',
+        data: {'content': content},
+      );
+      return;
+    }
     await _apiClient.put<Map<String, dynamic>>(
-      path: '/dms/messages/$messageId',
+      path: '/dms/messages/$channelId',
       data: {
         'content': content,
-        ...?(threadId != null ? {'thread_id': threadId} : null),
         ...?(media != null ? {'media': media} : null),
         ...?(mentions != null ? {'mentions': mentions} : null),
       },

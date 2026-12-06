@@ -23,7 +23,13 @@ class _FakeSecureStorageService extends Fake implements SecureStorageService {
   Future<void> deleteValue(String key) async => _values.remove(key);
 }
 
-const _grouped = ['Attach file', 'Voice message', 'Channel tag', 'Divider'];
+const _grouped = [
+  'Attach file',
+  'Draw a doodle',
+  'Voice message',
+  'Channel tag',
+  'Divider',
+];
 
 Future<void> _pumpComposer(WidgetTester tester, {double width = 1000}) async {
   tester.view.physicalSize = Size(width, 700);
