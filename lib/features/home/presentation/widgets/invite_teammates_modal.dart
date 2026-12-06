@@ -2,7 +2,13 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class InviteTeammatesModal extends ConsumerStatefulWidget {
-  const InviteTeammatesModal({super.key});
+  const InviteTeammatesModal({super.key, this.addToChannel = false});
+
+  /// Whether the dialog was opened from a channel, for example its welcome
+  /// screen. Then people who are already in the organisation are added to the
+  /// open channel instead of being invited again (Ziki #1543). Entries that
+  /// are not about a channel, such as the People page, leave this false.
+  final bool addToChannel;
 
   @override
   ConsumerState<InviteTeammatesModal> createState() =>
@@ -17,6 +23,31 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
   bool _isLoading = false;
   bool _isAddingEveryone = false;
   String? _emailError;
+
+  /// The role picked for the invites; null until the user picks one, which
+  /// means the member role ([_defaultRole]).
+  String? _selectedRole;
+
+  static const _defaultRole = 'User';
+
+  /// Organisation roles a person can be invited with, by name. The notifier
+  /// resolves the name to the role id from `/organisations/{id}/roles`.
+  static List<String> _inviteRoles(List<RolePermission> roles) {
+    final names = <String>{
+      for (final role in roles)
+        if (role.role.trim().isNotEmpty &&
+            role.role != 'Owner' &&
+            role.role != 'Bot')
+          role.role.trim(),
+    };
+    return names.isEmpty ? const [_defaultRole] : names.toList();
+  }
+
+  String _roleFor(List<String> options) {
+    final selected = _selectedRole;
+    if (selected != null && options.contains(selected)) return selected;
+    return options.contains(_defaultRole) ? _defaultRole : options.first;
+  }
 
   @override
   void initState() {
@@ -105,134 +136,144 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
       _isLoading = true;
     });
 
-    try {
-      final activeChat = ref.read(activeChatProvider);
-      final isChannelContext = activeChat.type == ActiveChatType.channel;
-      final channelName = openChannelName(activeChat);
+    final notifier = ref.read(userProfileNotifierProvider.notifier);
+    final role = _roleFor(
+      _inviteRoles(ref.read(userProfileNotifierProvider).rolesAndPermissions),
+    );
+    final failed = <Map<String, String?>>[];
+    String? firstError;
 
-      final channelMembers = <String>[];
-      final workspaceInvites = <Map<String, String?>>[];
+    // Iterate over a snapshot so removing a chip mid-submit cannot
+    // invalidate the loop (ConcurrentModificationError) or skip invites.
+    final invites = List<Map<String, String?>>.of(_invites);
 
-      for (final invite in _invites) {
-        final userId = invite['userId'];
-        if (isChannelContext && userId != null && userId.isNotEmpty) {
-          channelMembers.add(userId);
-        } else {
-          workspaceInvites.add(invite);
-        }
+    // From a channel, organisation members picked from the suggestions are
+    // added to the channel; typed addresses are still invited.
+    final chat = ref.read(activeChatProvider);
+    final channelName = openChannelName(chat);
+    final toChannel = widget.addToChannel && chat.type == ActiveChatType.channel
+        ? [
+            for (final invite in invites)
+              if ((invite['userId'] ?? '').isNotEmpty) invite,
+          ]
+        : const <Map<String, String?>>[];
+    var addedCount = 0;
+    if (toChannel.isNotEmpty) {
+      final error = await _addToChannel(chat, [
+        for (final invite in toChannel) invite['userId']!,
+      ]);
+      if (error == null) {
+        addedCount = toChannel.length;
+      } else {
+        failed.addAll(toChannel);
+        firstError ??= error;
       }
+    }
 
-      int addedToChannelCount = 0;
-      int invitedTeammatesCount = 0;
-      String? lastError;
+    // Loop through and invite the rest
+    for (final invite in invites) {
+      if (toChannel.contains(invite)) continue;
+      try {
+        await notifier.inviteMember(
+          email: invite['email']!,
+          role: role,
+          userId: invite['userId'],
+        );
+      } catch (_) {
+        // A thrown invite must not abort the batch or leave Add loading.
+        failed.add(invite);
+        firstError ??= 'Invite failed for ${invite['email']}';
+        continue;
+      }
+      final error = ref.read(userProfileNotifierProvider).error;
+      if (error != null) {
+        failed.add(invite);
+        firstError ??= error;
+      }
+    }
 
-      // 1. If in channel context and we have existing members to add:
-      if (channelMembers.isNotEmpty) {
-        String? resolvedChannelId = activeChat.channelId;
-        if (resolvedChannelId == null || resolvedChannelId.isEmpty) {
-          final channels = ref.read(channelProvider).value ?? const <Channel>[];
-          final match = channels
+    if (!mounted) return;
+
+    final successCount = invites.length - failed.length;
+    final invitedCount = successCount - addedCount;
+    if (successCount > 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            [
+              if (addedCount > 0)
+                'Added $addedCount ${addedCount == 1 ? 'person' : 'people'} to #$channelName.',
+              if (invitedCount > 0)
+                "Successfully invited $invitedCount ${invitedCount == 1 ? 'teammate' : 'teammates'}.",
+            ].join(' '),
+          ),
+          backgroundColor: context.colors.success,
+        ),
+      );
+    }
+    if (failed.isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
+
+    // Keep only the addresses that failed, so sending again retries them.
+    setState(() {
+      _isLoading = false;
+      _invites
+        ..clear()
+        ..addAll(failed);
+    });
+    final failedEmails = failed.map((invite) => invite['email']).join(', ');
+    AppToastService.show(
+      context,
+      type: AppToastType.error,
+      message: successCount > 0
+          ? "Couldn't invite $failedEmails: $firstError"
+          : firstError!,
+    );
+  }
+
+  /// Adds [userIds] to the open channel. Returns the error to show, or null.
+  Future<String?> _addToChannel(
+    ActiveChatState chat,
+    List<String> userIds,
+  ) async {
+    final channelName = openChannelName(chat);
+    final repository = ref.read(channelRepositoryProvider);
+    var channelId = chat.channelId;
+    if (channelId == null || channelId.isEmpty) {
+      // A channel picked by name only (e.g. the default #general): look it up.
+      final orgId = ref.read(workspaceProvider).selectedWorkspace?.id;
+      if (orgId == null) return 'No organisation is selected.';
+      final channels = await repository.fetchChannels(orgId);
+      channelId = switch (channels) {
+        Success(:final value) =>
+          value
               .where(
                 (c) =>
                     !c.archived &&
                     c.name.toLowerCase() == channelName.toLowerCase(),
               )
-              .firstOrNull;
-          resolvedChannelId = match?.id;
-        }
+              .firstOrNull
+              ?.id,
+        Failure() => null,
+      };
+      if (channelId == null) return 'Could not find #$channelName.';
+    }
 
-        if (resolvedChannelId == null || resolvedChannelId.isEmpty) {
-          final orgId = ref.read(workspaceProvider).selectedWorkspace?.id;
-          if (orgId != null) {
-            final fetchRes = await ref
-                .read(channelRepositoryProvider)
-                .fetchChannels(orgId);
-            if (fetchRes is Success<List<Channel>>) {
-              final match = fetchRes.value
-                  .where(
-                    (c) =>
-                        !c.archived &&
-                        c.name.toLowerCase() == channelName.toLowerCase(),
-                  )
-                  .firstOrNull;
-              resolvedChannelId = match?.id;
-            }
-          }
-        }
-
-        if (resolvedChannelId != null && resolvedChannelId.isNotEmpty) {
-          final result = await ref
-              .read(channelRepositoryProvider)
-              .addMembersToChannel(
-                channelId: resolvedChannelId,
-                userIds: channelMembers,
-              );
-          switch (result) {
-            case Success<void>():
-              addedToChannelCount = channelMembers.length;
-              ref.invalidate(channelMembersProvider(resolvedChannelId));
-            case Failure<void>(:final error):
-              lastError = error.friendlyMessage.isNotEmpty
-                  ? error.friendlyMessage
-                  : 'Failed to add members to #$channelName.';
-          }
-        } else {
-          lastError = 'Could not find #$channelName.';
-        }
-      }
-
-      // 2. For users not yet in workspace (or non-channel context):
-      if (workspaceInvites.isNotEmpty && lastError == null) {
-        final notifier = ref.read(userProfileNotifierProvider.notifier);
-        for (final invite in workspaceInvites) {
-          await notifier.inviteMember(
-            email: invite['email']!,
-            role: 'User',
-            userId: invite['userId'],
-          );
-          final state = ref.read(userProfileNotifierProvider);
-          if (state.error != null) {
-            lastError = state.error;
-          } else {
-            invitedTeammatesCount++;
-          }
-        }
-      }
-
-      if (!mounted) return;
-
-      if (addedToChannelCount > 0 || invitedTeammatesCount > 0) {
-        final List<String> messages = [];
-        if (addedToChannelCount > 0) {
-          messages.add(
-            'Added $addedToChannelCount ${addedToChannelCount == 1 ? 'person' : 'people'} to #$channelName.',
-          );
-        }
-        if (invitedTeammatesCount > 0) {
-          messages.add(
-            "Successfully invited $invitedTeammatesCount ${invitedTeammatesCount == 1 ? 'teammate' : 'teammates'}.",
-          );
-        }
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(messages.join(' ')),
-            backgroundColor: context.colors.success,
-          ),
-        );
-        Navigator.pop(context);
-      } else if (lastError != null) {
-        AppToastService.show(
-          context,
-          type: AppToastType.error,
-          message: lastError,
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+    final result = await repository.addMembersToChannel(
+      channelId: channelId,
+      userIds: userIds,
+    );
+    switch (result) {
+      case Success():
+        ref.invalidate(channelMembersProvider(channelId));
+        return null;
+      case Failure(:final error):
+        final message = error.friendlyMessage.trim();
+        return message.isNotEmpty
+            ? message
+            : "Couldn't add people to #$channelName.";
     }
   }
 
@@ -272,257 +313,305 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final channelName = openChannelName(ref.watch(activeChatProvider));
+    final roleOptions = _inviteRoles(
+      ref.watch(
+        userProfileNotifierProvider.select(
+          (state) => state.rolesAndPermissions,
+        ),
+      ),
+    );
 
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       backgroundColor: colors.background,
-      child: Container(
+      // A smaller margin than the default 40px, so the dialog still fits a
+      // narrow window; its content scrolls when the window is short.
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      child: SizedBox(
         width: 480,
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    'Add people to #$channelName',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                IconButton(
-                  icon: Icon(Icons.close, color: colors.textHint),
-                  tooltip: 'Close invitation dialog',
-                  onPressed: () => Navigator.pop(context),
-                  splashRadius: 20,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Send to',
-              style: TextStyle(
-                fontSize: 14,
-                color: colors.textPrimary,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: colors.primary.withValues(alpha: 0.5),
-                ),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  ..._invites.map(
-                    (invite) => Chip(
-                      label: Text(invite['email']!),
-                      labelStyle: TextStyle(
-                        fontSize: 13,
+                  Expanded(
+                    child: Text(
+                      'Add people to #$channelName',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
                         color: colors.textPrimary,
                       ),
-                      backgroundColor: colors.background,
-                      deleteIcon: const Icon(Icons.close, size: 16),
-                      onDeleted: () => _removeInvite(invite['email']!),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                        side: BorderSide(color: colors.divider),
-                      ),
                     ),
                   ),
-                  IntrinsicWidth(
-                    child: TextField(
-                      controller: _emailController,
-                      decoration: InputDecoration(
-                        hintText: _invites.isEmpty ? 'Enter name or email' : '',
-                        hintStyle: TextStyle(
-                          color: colors.textHint.withValues(alpha: 0.7),
-                        ),
-                        border: InputBorder.none,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                      ),
-                      onChanged: (value) {
-                        if (_emailError != null) {
-                          setState(() => _emailError = null);
-                        }
-                        _onSearchChanged(value);
-                      },
-                      onSubmitted: (_) => _addEmailFromInput(),
-                      onEditingComplete: _addEmailFromInput,
-                    ),
+                  const SizedBox(width: 12),
+                  IconButton(
+                    icon: Icon(Icons.close, color: colors.textHint),
+                    tooltip: 'Close invitation dialog',
+                    onPressed: () => Navigator.pop(context),
+                    splashRadius: 20,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
                   ),
                 ],
               ),
-            ),
-            if (_emailError != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  _emailError!,
-                  style: TextStyle(color: colors.error, fontSize: 12),
+              const SizedBox(height: 24),
+              Text(
+                'Send to',
+                style: TextStyle(
+                  fontSize: 14,
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-            if (_filteredUsers.isNotEmpty)
+              const SizedBox(height: 8),
               Container(
-                margin: const EdgeInsets.only(top: 4),
-                constraints: const BoxConstraints(maxHeight: 150),
-                child: Material(
-                  color: colors.background,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                    side: BorderSide(color: colors.divider),
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: colors.primary.withValues(alpha: 0.5),
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: ListView.builder(
-                    shrinkWrap: true,
-                    itemCount: _filteredUsers.length,
-                    itemBuilder: (context, index) {
-                      final user = _filteredUsers[index];
-                      final email = user.email;
-                      final name = user.name ?? email.split('@').first;
-                      final userId = user.id.isEmpty ? null : user.id;
-                      return ListTile(
-                        title: Text(
-                          name,
-                          style: TextStyle(
-                            color: colors.textPrimary,
-                            fontSize: 13,
-                          ),
-                        ),
-                        subtitle: Text(
-                          email,
-                          style: TextStyle(
-                            color: colors.textHint,
-                            fontSize: 11,
-                          ),
-                        ),
-                        onTap: () {
-                          if (email.isNotEmpty) _addInvite(email, userId);
-                        },
-                      );
-                    },
-                  ),
+                  borderRadius: BorderRadius.circular(6),
                 ),
-              ),
-            const SizedBox(height: 8),
-            Text(
-              'Search for people in your organisation and add them to #$channelName.',
-              style: TextStyle(fontSize: 12, color: colors.textHint),
-            ),
-            const SizedBox(height: 24),
-            Divider(color: colors.divider.withValues(alpha: 0.5)),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    IconButton(
-                      icon: Icon(Icons.link, color: colors.textPrimary),
-                      tooltip: 'Copy Invite Link',
-                      onPressed: () async {
-                        final notifier = ref.read(
-                          userProfileNotifierProvider.notifier,
-                        );
-                        final link = await notifier.generateInviteLink();
-                        if (link != null && context.mounted) {
-                          await Clipboard.setData(ClipboardData(text: link));
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text(
-                                  'Invite link copied to clipboard!',
-                                ),
-                                backgroundColor: colors.success,
-                              ),
-                            );
-                          }
-                        } else if (context.mounted) {
-                          AppToastService.show(
-                            context,
-                            type: AppToastType.error,
-                            message: 'Failed to generate link',
-                          );
-                        }
-                      },
-                    ),
-                    TextButton(
-                      onPressed: _isLoading || _isAddingEveryone
-                          ? null
-                          : _addEveryone,
-                      style: TextButton.styleFrom(
-                        backgroundColor: colors.background,
-                        foregroundColor: colors.textPrimary,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                    ..._invites.map(
+                      (invite) => Chip(
+                        label: Text(invite['email']!),
+                        labelStyle: TextStyle(
+                          fontSize: 13,
+                          color: colors.textPrimary,
                         ),
+                        backgroundColor: colors.background,
+                        deleteIcon: const Icon(Icons.close, size: 16),
+                        onDeleted: _isLoading
+                            ? null
+                            : () => _removeInvite(invite['email']!),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(6),
+                          borderRadius: BorderRadius.circular(4),
+                          side: BorderSide(color: colors.divider),
                         ),
                       ),
-                      child: Text(
-                        _isAddingEveryone ? 'Adding…' : 'Add everyone',
-                        style: const TextStyle(fontWeight: FontWeight.w500),
+                    ),
+                    IntrinsicWidth(
+                      child: TextField(
+                        controller: _emailController,
+                        decoration: InputDecoration(
+                          hintText: _invites.isEmpty
+                              ? 'Enter name or email'
+                              : '',
+                          hintStyle: TextStyle(
+                            color: colors.textHint.withValues(alpha: 0.7),
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 8,
+                          ),
+                        ),
+                        onChanged: (value) {
+                          if (_emailError != null) {
+                            setState(() => _emailError = null);
+                          }
+                          _onSearchChanged(value);
+                        },
+                        onSubmitted: (_) => _addEmailFromInput(),
+                        onEditingComplete: _addEmailFromInput,
                       ),
                     ),
                   ],
                 ),
-                ElevatedButton(
-                  onPressed: _isLoading ? null : _submit,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: colors.primary,
-                    foregroundColor: colors.onPrimary,
-                    disabledBackgroundColor: colors.primary.withValues(
-                      alpha: 0.5,
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 12,
-                    ),
+              ),
+              if (_emailError != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    _emailError!,
+                    style: TextStyle(color: colors.error, fontSize: 12),
+                  ),
+                ),
+              if (_filteredUsers.isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 4),
+                  constraints: const BoxConstraints(maxHeight: 150),
+                  child: Material(
+                    color: colors.background,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
+                      side: BorderSide(color: colors.divider),
                     ),
-                    elevation: 0,
-                  ),
-                  child: _isLoading
-                      ? SizedBox(
-                          height: 16,
-                          width: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              colors.onPrimary,
+                    clipBehavior: Clip.antiAlias,
+                    child: ListView.builder(
+                      shrinkWrap: true,
+                      itemCount: _filteredUsers.length,
+                      itemBuilder: (context, index) {
+                        final user = _filteredUsers[index];
+                        final email = user.email;
+                        final name = user.name ?? email.split('@').first;
+                        final userId = user.id.isEmpty ? null : user.id;
+                        return ListTile(
+                          title: Text(
+                            name,
+                            style: TextStyle(
+                              color: colors.textPrimary,
+                              fontSize: 13,
                             ),
                           ),
-                        )
-                      : const Text(
-                          'Add',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
+                          subtitle: Text(
+                            email,
+                            style: TextStyle(
+                              color: colors.textHint,
+                              fontSize: 11,
+                            ),
+                          ),
+                          onTap: () {
+                            if (email.isNotEmpty) _addInvite(email, userId);
+                          },
+                        );
+                      },
+                    ),
+                  ),
                 ),
-              ],
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                'Search for people in your organisation and add them to #$channelName.',
+                style: TextStyle(fontSize: 12, color: colors.textHint),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Text(
+                    'Role',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: colors.textPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  DropdownButton<String>(
+                    key: const Key('invite_role_dropdown'),
+                    value: _roleFor(roleOptions),
+                    underline: const SizedBox(),
+                    items: [
+                      for (final role in roleOptions)
+                        DropdownMenuItem(value: role, child: Text(role)),
+                    ],
+                    onChanged: _isLoading
+                        ? null
+                        : (value) => setState(() => _selectedRole = value),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Divider(color: colors.divider.withValues(alpha: 0.5)),
+              const SizedBox(height: 16),
+              // Stacks the actions when they don't fit side by side.
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                overflowSpacing: 8,
+                overflowAlignment: OverflowBarAlignment.end,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: Icon(Icons.link, color: colors.textPrimary),
+                        tooltip: 'Copy Invite Link',
+                        onPressed: () async {
+                          final notifier = ref.read(
+                            userProfileNotifierProvider.notifier,
+                          );
+                          final link = await notifier.generateInviteLink();
+                          if (link != null && context.mounted) {
+                            await Clipboard.setData(ClipboardData(text: link));
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: const Text(
+                                    'Invite link copied to clipboard!',
+                                  ),
+                                  backgroundColor: colors.success,
+                                ),
+                              );
+                            }
+                          } else if (context.mounted) {
+                            AppToastService.show(
+                              context,
+                              type: AppToastType.error,
+                              message: 'Failed to generate link',
+                            );
+                          }
+                        },
+                      ),
+                      TextButton(
+                        onPressed: _isLoading || _isAddingEveryone
+                            ? null
+                            : _addEveryone,
+                        style: TextButton.styleFrom(
+                          backgroundColor: colors.background,
+                          foregroundColor: colors.textPrimary,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        child: Text(
+                          _isAddingEveryone ? 'Adding…' : 'Add everyone',
+                          style: const TextStyle(fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                  ElevatedButton(
+                    onPressed: _isLoading ? null : _submit,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      disabledBackgroundColor: colors.primary.withValues(
+                        alpha: 0.5,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: _isLoading
+                        ? SizedBox(
+                            height: 16,
+                            width: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                colors.onPrimary,
+                              ),
+                            ),
+                          )
+                        : const Text(
+                            'Add',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

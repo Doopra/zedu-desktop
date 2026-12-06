@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
@@ -11,6 +13,15 @@ class AuthNotifier extends Notifier<AuthState> {
   /// How long [loginWithGoogle] waits for the browser redirect before giving
   /// up and clearing the loading state.
   Duration googleSignInWait = const Duration(minutes: 5);
+
+  /// How long [logout] waits for the backend to revoke the session before
+  /// signing out locally anyway, so sign-out never hangs while offline.
+  Duration logoutRequestTimeout = const Duration(seconds: 5);
+
+  /// True while [logout] is asking the backend to revoke the session. A 401
+  /// from that request means the token was already dead; the user is signing
+  /// out on purpose, so it must not be reported as an expired session.
+  bool _loggingOut = false;
 
   /// Guards against overlapping presence-toggle requests (rapid clicks,
   /// reopening the menu while a request is pending).
@@ -168,6 +179,7 @@ class AuthNotifier extends Notifier<AuthState> {
 
     _interceptor.onUnauthorized = () {
       if (_disposed || !ref.mounted) return;
+      if (_loggingOut) return;
       AppLogger.w('Unauthorized — clearing session', tag: _tag);
       // Only a session that was signed in expired: a 401 from a login attempt
       // or a session restore is not one, and further 401s from requests that
@@ -395,6 +407,46 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  /// Storage key for the Remember-me choice made when a magic link was
+  /// requested. Not a secret: it only says whether to keep the session.
+  static const magicLinkRememberMeKey = 'magic_link_remember_me';
+
+  /// The Remember-me choice for the magic link requested in this run.
+  bool? _magicLinkRememberMe;
+
+  /// Records the login form's Remember-me choice when a magic link is
+  /// requested. The link comes back later through a deep link, possibly after
+  /// a restart, so the choice is also kept in storage until it is used.
+  Future<void> rememberMagicLinkChoice(bool rememberMe) async {
+    _magicLinkRememberMe = rememberMe;
+    try {
+      await _storage.writeData(magicLinkRememberMeKey, rememberMe.toString());
+    } catch (error) {
+      AppLogger.w(
+        'Could not store the magic link Remember-me choice - $error',
+        tag: _tag,
+      );
+    }
+  }
+
+  /// Returns the Remember-me choice for the magic link being verified and
+  /// clears it. Without a recorded choice the token is persisted, as before.
+  Future<bool> _takeMagicLinkRememberMe() async {
+    var rememberMe = _magicLinkRememberMe;
+    _magicLinkRememberMe = null;
+    try {
+      final stored = await _storage.readData(magicLinkRememberMeKey);
+      rememberMe ??= stored == null ? null : stored != 'false';
+      await _storage.deleteValue(magicLinkRememberMeKey);
+    } catch (error) {
+      AppLogger.w(
+        'Could not read the magic link Remember-me choice - $error',
+        tag: _tag,
+      );
+    }
+    return rememberMe ?? true;
+  }
+
   Future<void> verifyMagicLink({required String token}) async {
     AppLogger.d('Magic link verification attempt', tag: _tag);
     state = state.copyWith(isLoading: true, clearError: true);
@@ -406,7 +458,10 @@ class AuthNotifier extends Notifier<AuthState> {
           'Magic link verification succeeded — saving token',
           tag: _tag,
         );
-        await _saveSessionToken(result.value.accessToken);
+        await _saveSessionToken(
+          result.value.accessToken,
+          persist: await _takeMagicLinkRememberMe(),
+        );
         _bumpSession();
         _adoptSessionUser(result.value.user);
       case Failure<AuthSession>():
@@ -423,6 +478,9 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> logout() async {
     AppLogger.i('Logout — clearing session', tag: _tag);
+    // Revoke the token on the backend first: the auth interceptor needs it
+    // to authenticate the request, so it must still be stored.
+    await _revokeBackendSession();
     // Unsent DM drafts are private: don't leave them on a shared computer.
     final userId = state.user?.id;
     if (userId != null && userId.isNotEmpty) {
@@ -431,11 +489,46 @@ class AuthNotifier extends Notifier<AuthState> {
       } catch (error) {
         AppLogger.w('Could not remove drafts on logout - $error', tag: _tag);
       }
+      // So are the stored messages.
+      MessageCache.deleteForUser(userId);
     }
     await _storage.deleteAccessToken();
     _bumpSession();
     ref.read(userMenuStateProvider.notifier).reset();
     state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  /// Asks the backend to revoke the current session, so a copied token stops
+  /// working. Best effort: a failure, an error or a slow network is logged and
+  /// the local sign-out goes ahead regardless.
+  Future<void> _revokeBackendSession() async {
+    String? token;
+    try {
+      token = await _storage.getAccessToken();
+    } catch (error) {
+      AppLogger.w('Could not read the token on logout - $error', tag: _tag);
+    }
+    if (token == null || token.isEmpty) return;
+
+    _loggingOut = true;
+    try {
+      final result = await _repository.logout().timeout(logoutRequestTimeout);
+      if (result case Failure(:final error)) {
+        AppLogger.w(
+          'Backend logout failed, signing out locally - ${error.message}',
+          tag: _tag,
+        );
+      }
+    } on TimeoutException {
+      AppLogger.w('Backend logout timed out, signing out locally', tag: _tag);
+    } catch (error) {
+      AppLogger.w(
+        'Backend logout failed, signing out locally - $error',
+        tag: _tag,
+      );
+    } finally {
+      _loggingOut = false;
+    }
   }
 
   Future<void> signUp({
@@ -640,14 +733,32 @@ class AuthNotifier extends Notifier<AuthState> {
             orgId: fresh.currentOrg,
           );
         }
-        state = state.copyWith(user: adopted);
-        _syncMenuPresence(adopted);
+        // The profile response has no organisation block, so it carries no
+        // credit balance or plan and they come back as 0 and 'free'. Keep the
+        // ones already loaded for this organisation.
+        final kept = orgChanged ? adopted : adopted._withOrgPlanOf(current);
+        state = state.copyWith(user: kept);
+        _syncMenuPresence(kept);
       case Failure<User>():
         AppLogger.w(
           'Failed to refresh user — ${result.error.message}',
           tag: _tag,
         );
     }
+  }
+
+  static String _newOAuthState() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    return base64UrlEncode(bytes).replaceAll('=', '');
+  }
+
+  /// Whether [request] is Google's redirect for the attempt that sent
+  /// [expectedState]: a GET to the root path carrying the same state.
+  static bool _isGoogleCallback(HttpRequest request, String expectedState) {
+    return request.method == 'GET' &&
+        request.uri.path == '/' &&
+        request.uri.queryParameters['state'] == expectedState;
   }
 
   Future<void> loginWithGoogle({bool rememberMe = true}) async {
@@ -673,14 +784,17 @@ class AuthNotifier extends Notifier<AuthState> {
       AppLogger.d('Local loopback server listening on port $port', tag: _tag);
 
       final redirectUri = 'http://127.0.0.1:$port'; // Desktop Loopback URI
+      // A fresh, unguessable state per attempt ties the browser callback to
+      // this attempt; any other request to the loopback port is ignored.
+      final oauthState = _newOAuthState();
       final authUrl = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
         'client_id': config.googleClientId,
+        'state': oauthState,
         'response_type': 'code',
         'redirect_uri': redirectUri,
         'scope': 'openid profile email',
         'access_type': 'offline',
         'prompt': 'consent',
-        'application_type': 'desktop',
       });
 
       AppLogger.d('Launching Google Auth URL in browser', tag: _tag);
@@ -702,6 +816,11 @@ class AuthNotifier extends Notifier<AuthState> {
           sink.addError(TimeoutException('Google Sign-In redirect timed out'));
         },
       )) {
+        if (!_isGoogleCallback(request, oauthState)) {
+          request.response.statusCode = HttpStatus.notFound;
+          await request.response.close();
+          continue;
+        }
         final oauthError = request.uri.queryParameters['error'];
         grantCode = request.uri.queryParameters['code'];
         if (oauthError != null ||
@@ -712,16 +831,18 @@ class AuthNotifier extends Notifier<AuthState> {
               ? 'Google sign-in was cancelled.'
               : 'Google sign-in failed. Please try again.';
         }
+        // The backend has not checked the code yet, so the page must not
+        // claim success; the app reports the outcome.
         final title = callbackError == null
-            ? 'Authentication Successful'
+            ? 'Return to Zedu'
             : 'Authentication Unsuccessful';
         final heading = callbackError == null
-            ? 'Sign In Successful!'
+            ? 'Return to Zedu'
             : oauthError == 'access_denied'
             ? 'Sign In Cancelled'
             : 'Sign In Failed';
         final message = callbackError == null
-            ? 'You have successfully authenticated with Zedu. You can now close this tab and return to the application.'
+            ? 'You can close this tab and return to Zedu to finish signing in.'
             : '$callbackError You can close this tab and return to Zedu to try again.';
 
         // Render fixed messages rather than reflecting OAuth query values.
@@ -736,7 +857,7 @@ class AuthNotifier extends Notifier<AuthState> {
               <style>
                 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9f9f9; }
                 .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: inline-block; max-width: 400px; }
-                h1 { color: ${callbackError == null ? '#4CAF50' : 'inherit'}; margin-top: 0; }
+                h1 { margin-top: 0; }
                 p { color: #666; font-size: 16px; }
               </style>
             </head>
@@ -1289,6 +1410,26 @@ extension _UserStatusSwap on User {
     subscriptionPlanId: subscriptionPlanId,
     aiCreditsPurchasable: aiCreditsPurchasable,
     status: newStatus,
+  );
+
+  User _withOrgPlanOf(User other) => User(
+    id: id,
+    firstName: firstName,
+    lastName: lastName,
+    email: email,
+    phone: phone,
+    username: username,
+    isVerified: isVerified,
+    isOnboarded: isOnboarded,
+    createdAt: createdAt,
+    currentOrg: currentOrg,
+    currentOrganisationSlug: currentOrganisationSlug,
+    avatarUrl: avatarUrl,
+    defaultAvatarUrl: defaultAvatarUrl,
+    creditBalance: other.creditBalance,
+    subscriptionPlanId: other.subscriptionPlanId,
+    aiCreditsPurchasable: other.aiCreditsPurchasable,
+    status: status,
   );
 }
 
