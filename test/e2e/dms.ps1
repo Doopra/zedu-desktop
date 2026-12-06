@@ -72,6 +72,16 @@ Assert-Exit 'history of an unknown DM fails' $bad 1
 $badPage = Invoke-ZeduCli @('--dm-messages', 'x', '--page', '0')
 Assert-Exit 'page 0 is a usage error' $badPage 2
 
+# Group DMs (#2953) load their history from /group-dms/channels/{id}/threads.
+$groups = @($list | Where-Object { $_.started -and $_.channel_type -match 'group' })
+if ($groups.Count -gt 0) {
+    $groupHistory = Invoke-ZeduCli @('--group-dm-messages', $groups[0].channel_id)
+    Assert-Exit 'history of a group DM' $groupHistory 0
+    Assert-That 'the group history is a list' ($null -ne $groupHistory.Json.messages) $groupHistory.Raw
+} else {
+    Skip-Test 'history of a group DM' 'no group DM in the list'
+}
+
 # Note to self: send, then read it back.
 $self = Invoke-ZeduCli @('--dm-open', $me.id)
 Assert-Exit 'open the note-to-self DM' $self 0

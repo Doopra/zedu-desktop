@@ -81,6 +81,7 @@ class _EmptyDmRepository extends Mock implements DmRepository {
   Future<List<Map<String, dynamic>>> getMessages(
     String channelId, {
     int page = 1,
+    bool isGroup = false,
   }) async => [];
 }
 
