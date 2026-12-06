@@ -58,6 +58,19 @@ void main() {
     }, 1);
     expect(page.hasMore, isTrue);
   });
+  test('a user with no threads gets an empty page, not an error', () {
+    // What zedu-be sends then: a nil Go slice.
+    final page = ThreadsPage.fromJson({
+      'data': {'unseen_thread_count': 0, 'threads': null},
+      'pagination': {
+        'current_page': 1,
+        'page_count': 0,
+        'total_pages_count': 0,
+      },
+    }, 1);
+    expect(page.threads, isEmpty);
+    expect(page.hasMore, isFalse);
+  });
   test('negative unread counts cannot reach the UI', () {
     final page = ThreadsPage.fromJson({
       'data': {'threads': <dynamic>[], 'unseen_thread_count': -8},

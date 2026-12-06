@@ -10,14 +10,16 @@ Future<void> _pump(WidgetTester tester, ProfileAccount account) async {
   addTearDown(tester.view.resetDevicePixelRatio);
 
   await tester.pumpWidget(
-    buildTestMaterialApp(
-      Scaffold(
-        body: SingleChildScrollView(
-          child: AccountSection(
-            account: account,
-            isSaving: false,
-            onSave: (_) {},
-            onDelete: () async {},
+    ProviderScope(
+      child: buildTestMaterialApp(
+        Scaffold(
+          body: SingleChildScrollView(
+            child: AccountSection(
+              account: account,
+              isSaving: false,
+              onSave: (_) {},
+              onDelete: () async {},
+            ),
           ),
         ),
       ),
@@ -104,26 +106,50 @@ void main() {
     expect(find.text('@adalovelace'), findsOneWidget);
   });
 
+  testWidgets('the Reduce motion switch turns it on', (tester) async {
+    await _pump(tester, account);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(AccountSection)),
+    );
+    expect(container.read(reduceMotionProvider), isFalse);
+
+    final reduceMotion = find.descendant(
+      of: find.ancestor(
+        of: find.text('Reduce motion'),
+        matching: find.byType(MergeSemantics),
+      ),
+      matching: find.byType(Switch),
+    );
+    await tester.ensureVisible(reduceMotion);
+    await tester.tap(reduceMotion);
+    await tester.pump();
+
+    expect(container.read(reduceMotionProvider), isTrue);
+    expect(tester.widget<Switch>(reduceMotion).value, isTrue);
+  });
+
   testWidgets('binds handle text color to context.colors.textSecondary', (
     tester,
   ) async {
     BuildContext? sectionContext;
     await tester.pumpWidget(
-      buildTestMaterialApp(
-        Builder(
-          builder: (context) {
-            sectionContext = context;
-            return Scaffold(
-              body: SingleChildScrollView(
-                child: AccountSection(
-                  account: account.copyWith(username: 'CountessAda'),
-                  isSaving: false,
-                  onSave: (_) {},
-                  onDelete: () async {},
+      ProviderScope(
+        child: buildTestMaterialApp(
+          Builder(
+            builder: (context) {
+              sectionContext = context;
+              return Scaffold(
+                body: SingleChildScrollView(
+                  child: AccountSection(
+                    account: account.copyWith(username: 'CountessAda'),
+                    isSaving: false,
+                    onSave: (_) {},
+                    onDelete: () async {},
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -152,5 +178,42 @@ void main() {
       (box.decoration! as BoxDecoration).color,
       AppPalette.light.primaryBg,
     );
+  });
+
+  testWidgets('keeps a long email on one line with a full-address tooltip', (
+    tester,
+  ) async {
+    const email = 'henryuks129.with.a.very.long.address@gmail.com';
+    tester.view.physicalSize = const Size(700, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: AccountSection(
+                account: account.copyWith(email: email),
+                isSaving: false,
+                onSave: (_) {},
+                onDelete: () async {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final text = tester.widget<Text>(find.text(email));
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+
+    final tooltip = tester.widget<Tooltip>(
+      find.ancestor(of: find.text(email), matching: find.byType(Tooltip)),
+    );
+    expect(tooltip.message, email);
+    expect(tester.takeException(), isNull);
   });
 }

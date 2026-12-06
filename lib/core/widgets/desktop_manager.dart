@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
@@ -52,6 +50,23 @@ bool applyTrayNotificationAction(
   return false;
 }
 
+/// Whether the app runs as a desktop app, where [DesktopManager] is mounted.
+bool get isDesktopApp =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.linux);
+
+/// The tray icon, as a bundled asset: the tray plugin looks icons up in the
+/// app's assets. Windows needs an .ico; macOS and Linux take a PNG.
+String trayIconAsset(TargetPlatform platform) =>
+    platform == TargetPlatform.windows
+    ? 'assets/pngs/tray_icon.ico'
+    : 'assets/pngs/zedu_logo.png';
+
+/// Keeps the desktop app running in the tray: closing the window hides it,
+/// the tray icon and menu bring it back or quit, and desktop notifications are
+/// set up.
 class DesktopManager extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -93,9 +108,7 @@ class _DesktopManagerState extends ConsumerState<DesktopManager>
     }
 
     try {
-      if (Platform.isWindows) {
-        await trayManager.setIcon('app_icon.ico');
-      }
+      await trayManager.setIcon(trayIconAsset(defaultTargetPlatform));
 
       await trayManager.setContextMenu(
         buildTrayMenu(
@@ -136,12 +149,21 @@ class _DesktopManagerState extends ConsumerState<DesktopManager>
     await windowManager.focus();
   }
 
+  // Windows and Linux don't open the tray menu on their own; without this the
+  // menu (and its Exit item) is unreachable once X hides the window.
+  @override
+  void onTrayIconRightMouseDown() {
+    trayManager.popUpContextMenu();
+  }
+
   @override
   void onTrayMenuItemClick(MenuItem menuItem) async {
     if (menuItem.key == trayShowWindowKey) {
       await windowManager.show();
       await windowManager.focus();
     } else if (menuItem.key == trayExitKey) {
+      // Closing is prevented so X can hide to the tray; Exit must really quit.
+      await windowManager.setPreventClose(false);
       await windowManager.destroy();
     } else {
       applyTrayNotificationAction(
