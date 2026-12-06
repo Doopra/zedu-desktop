@@ -156,13 +156,13 @@ void main() {
       final repository = _FakeBuzzRepository(const Success('abc-defg-hij'));
       final launcher = await _pump(tester, repository);
 
-      expect(find.text('Start Buzz'), findsOneWidget);
+      expect(find.byTooltip('Start Buzz'), findsOneWidget);
       await tester.tap(_startBuzz);
       await tester.pumpAndSettle();
 
       expect(repository.calls, 1);
       expect(launcher.launched, [_directJoinLink('abc-defg-hij')]);
-      expect(find.text('Start Buzz'), findsOneWidget);
+      expect(find.byTooltip('Start Buzz'), findsOneWidget);
     });
 
     testWidgets('a failed meeting shows the error and opens nothing', (
@@ -212,8 +212,8 @@ void main() {
       await tester.tap(_startBuzz);
       await tester.pump();
 
-      expect(find.text('Starting…'), findsOneWidget);
-      expect(find.text('Start Buzz'), findsNothing);
+      expect(find.byTooltip('Starting…'), findsOneWidget);
+      expect(find.byTooltip('Start Buzz'), findsNothing);
 
       await tester.tap(_startBuzz);
       await tester.pump();
@@ -224,7 +224,7 @@ void main() {
 
       expect(repository.calls, 1);
       expect(launcher.launched, [_directJoinLink('abc-defg-hij')]);
-      expect(find.text('Start Buzz'), findsOneWidget);
+      expect(find.byTooltip('Start Buzz'), findsOneWidget);
     });
   });
 }
