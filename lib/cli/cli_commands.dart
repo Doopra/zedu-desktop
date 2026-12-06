@@ -201,6 +201,10 @@ final Map<String, CliCommandSpec> cliCommands = {
     'Messages from the local message store only, newest first.',
     _cachedMessages,
   ),
+  ...channelCliCommands,
+  ...conversationCliCommands,
+  ...filesCliCommands,
+  ...accountCliCommands,
 };
 
 Future<Object?> _help(CliContext context) async => {
@@ -317,7 +321,7 @@ Future<Object?> _dms(CliContext context) async {
 Future<Object?> _dmOpen(CliContext context) async {
   final participantId = context.required(0, 'a participant id');
   final orgId = await context.orgId();
-  final opened = await _api(
+  final opened = await cliApi(
     () => context.container
         .read(dmRepositoryProvider)
         .openConversation(orgId: orgId, participantId: participantId),
@@ -332,7 +336,7 @@ Future<Object?> _dmMessages(CliContext context) async {
   final channelId = context.required(0, 'a DM channel id');
   final page = context.args.intOption('page', 1);
   await context.orgId();
-  final messages = await _api(
+  final messages = await cliApi(
     () => context.container
         .read(dmRepositoryProvider)
         .getMessages(channelId, page: page),
@@ -353,7 +357,7 @@ Future<Object?> _send(CliContext context, {required bool isChannel}) async {
   final channelId = context.required(0, 'a channel id');
   final text = context.required(1, 'the message text');
   await context.orgId();
-  final threadId = await _api(
+  final threadId = await cliApi(
     () => context.container
         .read(dmRepositoryProvider)
         .sendMessage(channelId, text, isChannel: isChannel),
@@ -365,7 +369,7 @@ Future<Object?> _deleteDm(CliContext context) async {
   final channelId = context.required(0, 'a DM channel id');
   final messageId = context.required(1, 'a message id');
   await context.orgId();
-  await _api(
+  await cliApi(
     () => context.container
         .read(dmRepositoryProvider)
         .deleteMessage(threadId: messageId, channelId: channelId),
@@ -424,7 +428,7 @@ Future<Object?> _sync(CliContext context, {required bool isChannel}) async {
   await _cache(context);
   await context.orgId();
   final sync = context.container.read(messageSyncServiceProvider)!;
-  final result = await _api(
+  final result = await cliApi(
     () => isChannel
         ? sync.syncChannel(channelId, pages: pages)
         : sync.syncDm(channelId, pages: pages),
@@ -463,7 +467,7 @@ Future<Object?> _cachedMessages(CliContext context) async {
 
 /// Runs a repository call that throws on failure, turning the error into a
 /// [CliError] with the message the app would show.
-Future<T> _api<T>(Future<T> Function() call) async {
+Future<T> cliApi<T>(Future<T> Function() call) async {
   try {
     return await call();
   } on CliError {
@@ -471,6 +475,16 @@ Future<T> _api<T>(Future<T> Function() call) async {
   } catch (error) {
     throw CliError(_describe(error));
   }
+}
+
+/// The value of a repository [Result], or a [CliError] with the message the
+/// app would show for its failure.
+Future<T> cliResult<T>(Future<Result<T>> call) async {
+  final result = await cliApi(() => call);
+  return switch (result) {
+    Success(:final value) => value,
+    Failure(:final error) => throw CliError(error.friendlyMessage),
+  };
 }
 
 String _describe(Object error) {

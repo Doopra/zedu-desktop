@@ -344,8 +344,12 @@ class DmRepository {
     );
   }
 
-  /// `PUT /dms/messages/:channelId`: zedu-be takes the conversation in the
-  /// path and the edited message as `thread_id` in the body.
+  /// Edits a DM message. With its [threadId] this is
+  /// `PUT /dms/thread/:threadId/channels/:channelId`, as Zedu web edits a DM.
+  /// The older `PUT /dms/messages/:channelId` needs the message row's own id
+  /// (`message_id`), which the DM history doesn't carry, so zedu-be rejects
+  /// it ("Validation failed", then "message not found"). That route is only
+  /// used without a thread id.
   Future<void> editMessage(
     String channelId, {
     required String content,
@@ -353,11 +357,17 @@ class DmRepository {
     List<Map<String, dynamic>>? media,
     List<Map<String, dynamic>>? mentions,
   }) async {
+    if (threadId != null && threadId.isNotEmpty) {
+      await _apiClient.put<Map<String, dynamic>>(
+        path: '/dms/thread/$threadId/channels/$channelId',
+        data: {'content': content},
+      );
+      return;
+    }
     await _apiClient.put<Map<String, dynamic>>(
       path: '/dms/messages/$channelId',
       data: {
         'content': content,
-        ...?(threadId != null ? {'thread_id': threadId} : null),
         ...?(media != null ? {'media': media} : null),
         ...?(mentions != null ? {'mentions': mentions} : null),
       },

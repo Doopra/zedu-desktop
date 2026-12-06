@@ -9,6 +9,8 @@ $script:ProjectRoot = Resolve-Path "$PSScriptRoot\..\.."
 $script:Passed = 0
 $script:Failed = 0
 $script:Skipped = 0
+# Added to every command, e.g. @('--org', $id) to run in one workspace.
+$script:ExtraCliArgs = @()
 
 function Get-ZeduExe {
     param([string]$Override)
@@ -37,7 +39,7 @@ function Invoke-ZeduCli {
     $stdout = Join-Path $env:TEMP "zedu-cli-$PID.out.txt"
     $stderr = Join-Path $env:TEMP "zedu-cli-$PID.err.txt"
     Remove-Item $outFile -ErrorAction SilentlyContinue
-    $all = @('--cli') + $CliArgs + @('--out', $outFile)
+    $all = @('--cli') + $CliArgs + $script:ExtraCliArgs + @('--out', $outFile)
     # Start-Process joins arguments with spaces, so quote any that hold one.
     $quoted = $all | ForEach-Object { if ($_ -match '\s') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }
     $watch = [Diagnostics.Stopwatch]::StartNew()

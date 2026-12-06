@@ -24,7 +24,11 @@ class _SaveLaterButtonState extends ConsumerState<SaveLaterButton> {
     try {
       final repo = ref.read(laterRepositoryProvider);
       if (saved) {
-        await repo.remove(org, widget.threadId);
+        final bookmark = ref
+            .read(savedMessagesProvider)
+            .value
+            ?.firstWhere((item) => item.id == widget.threadId);
+        await repo.remove(org, bookmark?.savedId ?? widget.threadId);
       } else {
         await repo.save(org, widget.channelId, widget.threadId);
       }

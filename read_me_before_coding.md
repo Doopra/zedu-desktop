@@ -38,11 +38,21 @@ Run `--cli --help` for the full list. The main commands:
 | `--sync-dm <id> [--pages n]` / `--sync-channel <id> [--pages n]` | Fetches the newest pages into the store, through the same code the chat screens use to save what they load. |
 | `--cached-messages <id> [--limit n]` | Reads a history from the store only. |
 
+The rest of the app has commands too, grouped by feature in `lib/cli/commands/`. `--cli --help` lists each one with its values:
+
+| File | Covers |
+|---|---|
+| `channel_commands.dart` | `--channel-*`: create, info, update, archive/unarchive, join/leave, members, export, message edit/delete, thread replies, reactions, unread. |
+| `conversation_commands.dart` | `--dm-conversations`, `--dm-message`, `--dm-search`, `--dm-edit`, `--dm-pin`, `--dm-forward`, `--search-messages`, `--threads`, `--inbox`, `--later-*` (list, save, locate, remove by message id or `saved_id`). |
+| `files_commands.dart` | `--files`, `--folders`, `--file-*` (upload, details, info, preview, download, rename, move, share, pin/unpin, delete `[--permanent]`), `--folder-*`. |
+| `account_commands.dart` | `--profile[-update]`, `--notification-prefs[-set]`, `--security-sessions`, `--login-audit`, `--org-profile`, `--team-members`, `--roles`, `--billing`, `--credit-*`, `--people`, status and presence, `--buzz-meeting-create`. |
+
+A command body calls the repository through `cliApi` (for calls that throw) or `cliResult` (for calls that return a `Result`), so a server failure becomes exit code 1 with the app's own message.
+
 Running one by hand (PowerShell):
 
 ```powershell
 $p = Start-Process build\windows\x64\runner\Debug\zedu.exe -ArgumentList '--cli','--dms','--out',"$env:TEMP\dms.json" `
-unner\Debug\zedu.exe -ArgumentList '--cli','--dms','--out',"$env:TEMP\dms.json" `
     -NoNewWindow -Wait -PassThru -RedirectStandardOutput "$env:TEMP\o.txt" -RedirectStandardError "$env:TEMP\e.txt"
 "Exit: $($p.ExitCode)"; Get-Content "$env:TEMP\dms.json"
 ```
@@ -57,6 +67,13 @@ unner\Debug\zedu.exe -ArgumentList '--cli','--dms','--out',"$env:TEMP\dms.json" 
 ```
 
 They sign in with the staging test account (see Signing in below; override with `-CredentialsFile` or `$env:ZEDU_TEST_CREDENTIALS`). Without the file, signed-in checks are skipped, not failed. `auth.ps1` signs out and back in, and leaves the account signed in. `dms.ps1` sends one message, to the test account's own note-to-self DM. `channels.ps1` posts only when given `-SendTo <channel id>`, because channels are shared.
+
+- `account.ps1`: profile, notification preferences, sessions, roles, billing, credits, people, status. Round trips put every value back.
+- `conversations.ps1`: DM edit/pin/forward/search, threads, inbox and Later, all in the note-to-self DM.
+- `files.ps1`: uploads a small file, then renames, moves, shares, pins and deletes it, plus a folder.
+- `channel_admin.ps1`: runs in the test account's **own** workspace (the one named after the user), since it may not create channels in the shared one. It switches there with `--org` and switches back at the end.
+
+Some checks are `[SKIP]` with a reason, because zedu-be doesn't do what the app asks yet. They are backend gaps, not app bugs: `PATCH /profile` can't clear a field, a presence change isn't kept, `GET /organisations/<unknown id>` and its `/roles` answer with the caller's own org, `PATCH /channels/<id>` doesn't save the topic, and archiving is refused even for the channel's owner. Turn a skip back into a check once the backend is fixed.
 
 When you add a command: put it in `cliCommands` (`lib/cli/cli_commands.dart`), give it a stable JSON shape in `cli_json.dart`, cover the parsing in `test/unit/cli/`, and add checks to the feature's script.
 
@@ -102,7 +119,7 @@ Always read the whole output, not just the exit code. Look at every screenshot a
 
 A debug `zedu.exe` that is already running (for example one hidden in the tray) locks the exe, and `flutter build windows` then fails. Close it before building. Ask the user first if you didn't start it.
 
-Scripts live in `test/guitest/<feature>/`. Their logs and `output/` folders are gitignored.
+Scripts live in `test/guitest/<feature>/`. Their logs and `output/` folders are gitignored. `threads/threads_and_later.yaml` opens Threads and Later from the rail and checks both load without an error.
 
 ### Script format
 

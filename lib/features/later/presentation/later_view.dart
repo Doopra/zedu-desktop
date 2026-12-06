@@ -15,7 +15,7 @@ class _LaterBodyState extends ConsumerState<LaterBody> {
     if (org == null || !_pending.add(item.id)) return;
     setState(() {});
     try {
-      await ref.read(laterRepositoryProvider).remove(org, item.id);
+      await ref.read(laterRepositoryProvider).remove(org, item.savedId);
       if (mounted && ref.read(workspaceProvider).selectedWorkspace?.id == org) {
         ref.invalidate(savedMessagesProvider);
       }
