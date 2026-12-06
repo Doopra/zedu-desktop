@@ -35,6 +35,16 @@ void main() {
     expect(keysFor(tester, 'Reset zoom'), ['Ctrl', '0']);
     expect(keysFor(tester, 'Previous conversation'), ['Alt', 'Up']);
     expect(keysFor(tester, 'Next conversation'), ['Alt', 'Down']);
+    expect(keysFor(tester, 'Previous unread conversation'), [
+      'Alt',
+      'Shift',
+      'Up',
+    ]);
+    expect(keysFor(tester, 'Next unread conversation'), [
+      'Alt',
+      'Shift',
+      'Down',
+    ]);
     // Once for direct messages and once for channels and group chats, which
     // share the same message box.
     expect(find.text('Emoji picker'), findsNWidgets(2));
