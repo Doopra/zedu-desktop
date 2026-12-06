@@ -1,0 +1,48 @@
+# Signs in if needed, opens Files > Deleted files and checks the list loads
+# (Ziki #2662). Each deleted file's actions menu now has Restore; the runner
+# can't rely on the test account having a deleted file, so check the
+# screenshot, and the Restore flow itself in files_view_test.dart and
+# test/e2e/files.ps1 (--file-restore).
+# Run: build\windows\x64\runner\Debug\zedu.exe --guitest test/guitest/files/deleted_files_restore.yaml
+steps:
+  # Sign in, unless a session is already stored.
+  - type: wait_for
+    text: Login
+    timeout_ms: 8000
+    when: logged_out
+  - type: enter_text
+    field_index: 0
+    secret: EMAIL
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: enter_text
+    field_index: 1
+    secret: PASSWORD
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: tap
+    text: Remember me
+    when: logged_out
+  - type: tap
+    text: Login
+    when: logged_out
+  - type: wait_for
+    target: logged_in
+    timeout_ms: 30000
+
+  # Files, from the rail, then Deleted files.
+  - type: tap
+    text: Files
+    index: 0
+  - type: wait_for
+    text: Deleted files
+    timeout_ms: 15000
+  - type: tap
+    text: Deleted files
+  - type: wait
+    duration_ms: 4000
+  - type: log_texts
+  - type: screenshot
+    path: output/deleted_files.png
+  - type: expect_no_text
+    text: Could not load files
