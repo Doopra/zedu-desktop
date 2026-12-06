@@ -31,7 +31,8 @@ class NotificationCenterView extends ConsumerWidget {
 class NotificationCenterBody extends ConsumerStatefulWidget {
   const NotificationCenterBody({super.key});
 
-  static const double listWidth = 340;
+  /// The sidebar's default width (style guide 6.3).
+  static const double listWidth = 320;
   static const double twoPaneMinWidth = 720;
 
   @override
@@ -66,13 +67,18 @@ class _NotificationCenterBodyState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.s8,
+                  AppSpacing.s8,
+                  AppSpacing.s8,
+                  0,
+                ),
                 child: TextButton.icon(
                   key: const ValueKey('notifications_back'),
                   onPressed: () => ref
                       .read(notificationCenterProvider.notifier)
                       .clearSelection(),
-                  icon: const Icon(Icons.arrow_back, size: 18),
+                  icon: const Icon(Icons.arrow_back, size: AppSizes.icon16),
                   label: const Text('All notifications'),
                 ),
               ),
@@ -134,16 +140,16 @@ class _NotificationListState extends ConsumerState<_NotificationList> {
     } else if (state.error != null && state.items.isEmpty) {
       body = Center(
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.s24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 state.error!,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: colors.onPrimary),
+                style: AppTextStyles.body.copyWith(color: colors.onPrimary),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: AppSpacing.s12),
               OutlinedButton(
                 onPressed: notifier.refresh,
                 style: OutlinedButton.styleFrom(
@@ -162,11 +168,12 @@ class _NotificationListState extends ConsumerState<_NotificationList> {
       body = Center(
         child: Text(
           'No recent notifications',
-          style: TextStyle(color: colors.onPrimary),
+          style: AppTextStyles.body.copyWith(color: colors.onPrimary),
         ),
       );
     } else {
       body = ListView.separated(
+        key: const ValueKey('notifications_list'),
         controller: _controller,
         // One extra row at the end: the spinner while the next page loads,
         // or the error and Retry when it failed.
@@ -187,11 +194,11 @@ class _NotificationListState extends ConsumerState<_NotificationList> {
           }
           if (index >= state.items.length) {
             return Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(AppSpacing.s16),
               child: Center(
                 child: SizedBox(
-                  width: 20,
-                  height: 20,
+                  width: AppSizes.icon20,
+                  height: AppSizes.icon20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
                     color: colors.onPrimary,
@@ -216,23 +223,36 @@ class _NotificationListState extends ConsumerState<_NotificationList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 8, 12),
+          // Laid out like the sidebar header (style guide 6.3).
+          Container(
+            height: AppSizes.conversationHeader,
+            padding: const EdgeInsets.only(
+              left: AppSpacing.s16,
+              right: AppSpacing.s12,
+            ),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     'Notifications',
-                    style: context.textTheme.titleMedium?.copyWith(
+                    style: AppTextStyles.titleView.copyWith(
                       color: colors.onPrimary,
-                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
                 IconButton(
                   tooltip: 'Refresh notifications',
                   onPressed: notifier.refresh,
-                  icon: Icon(Icons.refresh, color: colors.onPrimary),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: AppSizes.hit28,
+                    height: AppSizes.hit28,
+                  ),
+                  icon: Icon(
+                    Icons.refresh,
+                    size: AppSizes.icon20,
+                    color: colors.onPrimary,
+                  ),
                 ),
               ],
             ),
@@ -275,19 +295,22 @@ class _NotificationRow extends StatelessWidget {
         onTap: onTap,
         hoverColor: colors.onPrimary.withValues(alpha: 0.08),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.s16,
+            vertical: AppSpacing.s12,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 32,
-                height: 32,
+                width: AppSizes.avatar36,
+                height: AppSizes.avatar36,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
                     _NotificationAvatar(
                       url: notification.avatarUrl,
-                      size: 32,
+                      size: AppSizes.avatar36,
                       onAccent: true,
                     ),
                     if (unread)
@@ -296,8 +319,9 @@ class _NotificationRow extends StatelessWidget {
                         right: -3,
                         child: Container(
                           key: ValueKey('unread_${notification.id}'),
-                          width: 9,
-                          height: 9,
+                          // 8 px dot inside a 2 px ring, as the presence dot.
+                          width: 12,
+                          height: 12,
                           decoration: BoxDecoration(
                             color: colors.error,
                             shape: BoxShape.circle,
@@ -308,7 +332,7 @@ class _NotificationRow extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: AppSpacing.s8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,30 +347,29 @@ class _NotificationRow extends StatelessWidget {
                                 : notification.title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: context.textTheme.titleSmall?.copyWith(
+                            style: AppTextStyles.bodyStrong.copyWith(
                               color: colors.onPrimary,
-                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
                         if (time != null) ...[
-                          const SizedBox(width: 8),
+                          const SizedBox(width: AppSpacing.s8),
                           Text(
                             formatNotificationTime(context, time),
-                            style: context.textTheme.bodySmall?.copyWith(
+                            style: AppTextStyles.secondary.copyWith(
                               color: colors.onPrimary.withValues(alpha: 0.7),
                             ),
                           ),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: AppSpacing.s2),
                     Text(
                       notification.message,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: context.textTheme.bodyMedium?.copyWith(
-                        color: colors.onPrimary.withValues(alpha: 0.85),
+                      style: AppTextStyles.body.copyWith(
+                        color: colors.onPrimary.withValues(alpha: 0.7),
                       ),
                     ),
                   ],
@@ -372,15 +395,18 @@ class _LoadMoreError extends StatelessWidget {
     final colors = context.colors;
     return Padding(
       key: const ValueKey('notifications_load_more_error'),
-      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.s16,
+        AppSpacing.s12,
+        AppSpacing.s8,
+        AppSpacing.s12,
+      ),
       child: Row(
         children: [
           Expanded(
             child: Text(
               message,
-              style: context.textTheme.bodySmall?.copyWith(
-                color: colors.onPrimary,
-              ),
+              style: AppTextStyles.secondary.copyWith(color: colors.onPrimary),
             ),
           ),
           TextButton(
@@ -418,7 +444,7 @@ class _NotificationAvatar extends StatelessWidget {
       ),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(7),
+      borderRadius: BorderRadius.circular(AppRadii.avatar(size)),
       child: SizedBox(
         width: size,
         height: size,
@@ -447,24 +473,24 @@ class _NothingSelected extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Empty-state illustrations are at most 80 px (style guide 6.11).
             Container(
-              width: 96,
-              height: 96,
+              width: 80,
+              height: 80,
               decoration: BoxDecoration(
                 color: colors.primaryBg,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.chat_bubble_outline,
-                size: 44,
+                size: 40,
                 color: colors.primary,
               ),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: AppSpacing.s16),
             Text(
               'Select a notification',
-              style: context.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
+              style: AppTextStyles.titleDialog.copyWith(
                 color: colors.textPrimary,
               ),
             ),
@@ -491,21 +517,23 @@ class _NotificationDetail extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.s20,
+              vertical: AppSpacing.s12,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Notification',
-                  style: context.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  style: AppTextStyles.titleView.copyWith(
                     color: colors.textPrimary,
                   ),
                 ),
                 if (sentAt != null)
                   Text(
                     formatNotificationDate(context, sentAt),
-                    style: context.textTheme.bodySmall?.copyWith(
+                    style: AppTextStyles.secondary.copyWith(
                       color: colors.textSecondary,
                     ),
                   ),
@@ -515,7 +543,7 @@ class _NotificationDetail extends ConsumerWidget {
           Divider(height: 1, thickness: 1, color: colors.divider),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(AppSpacing.s20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -523,24 +551,28 @@ class _NotificationDetail extends ConsumerWidget {
                     children: [
                       Icon(
                         notification.isDirect ? Icons.lock_outline : Icons.tag,
-                        size: 14,
+                        size: AppSizes.icon16,
                         color: colors.textSecondary,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: AppSpacing.s4),
                       Text(
                         notification.typeLabel,
-                        style: context.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.secondaryStrong.copyWith(
                           color: colors.textSecondary,
                         ),
                       ),
                       if (channelName.isNotEmpty) ...[
-                        Text('  ·  ', style: TextStyle(color: colors.textHint)),
+                        Text(
+                          '  ·  ',
+                          style: AppTextStyles.secondary.copyWith(
+                            color: colors.textHint,
+                          ),
+                        ),
                         Flexible(
                           child: Text(
                             channelName,
                             overflow: TextOverflow.ellipsis,
-                            style: context.textTheme.bodySmall?.copyWith(
+                            style: AppTextStyles.secondary.copyWith(
                               color: colors.textSecondary,
                             ),
                           ),
@@ -548,15 +580,15 @@ class _NotificationDetail extends ConsumerWidget {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppSpacing.s16),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _NotificationAvatar(
                         url: notification.avatarUrl,
-                        size: 36,
+                        size: AppSizes.avatar36,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: AppSpacing.s8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -567,27 +599,28 @@ class _NotificationDetail extends ConsumerWidget {
                                   child: Text(
                                     notification.displaySender,
                                     overflow: TextOverflow.ellipsis,
-                                    style: context.textTheme.bodyMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w700,
-                                          color: colors.textPrimary,
-                                        ),
+                                    style: AppTextStyles.bodyStrong.copyWith(
+                                      color: colors.textPrimary,
+                                    ),
                                   ),
                                 ),
                                 if (sentAt != null) ...[
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: AppSpacing.s8),
                                   Text(
                                     formatNotificationTime(context, sentAt),
-                                    style: context.textTheme.bodySmall
-                                        ?.copyWith(color: colors.textHint),
+                                    style: AppTextStyles.meta.copyWith(
+                                      color: colors.textSecondary.withValues(
+                                        alpha: 0.7,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: AppSpacing.s2),
                             SelectableText(
                               notification.message,
-                              style: context.textTheme.bodyMedium?.copyWith(
+                              style: AppTextStyles.body.copyWith(
                                 color: colors.textPrimary,
                               ),
                             ),
@@ -602,23 +635,23 @@ class _NotificationDetail extends ConsumerWidget {
           ),
           Divider(height: 1, thickness: 1, color: colors.divider),
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(AppSpacing.s20),
             child: Row(
               children: [
                 Container(
-                  width: 36,
-                  height: 36,
+                  width: AppSizes.avatar36,
+                  height: AppSizes.avatar36,
                   decoration: BoxDecoration(
                     color: colors.primaryBg,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(AppRadii.r8),
                   ),
                   child: Icon(
                     Icons.chat_bubble_outline,
-                    size: 18,
+                    size: AppSizes.icon20,
                     color: colors.primary,
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.s12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,8 +661,7 @@ class _NotificationDetail extends ConsumerWidget {
                             ? channelName
                             : notification.displaySender,
                         overflow: TextOverflow.ellipsis,
-                        style: context.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
+                        style: AppTextStyles.bodyStrong.copyWith(
                           color: colors.textPrimary,
                         ),
                       ),
@@ -637,14 +669,14 @@ class _NotificationDetail extends ConsumerWidget {
                         notification.isDirect
                             ? 'Reply in your direct message conversation.'
                             : 'View this message in its channel.',
-                        style: context.textTheme.bodySmall?.copyWith(
+                        style: AppTextStyles.secondary.copyWith(
                           color: colors.textSecondary,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: AppSpacing.s12),
                 if (notification.canOpen)
                   FilledButton.icon(
                     key: const ValueKey('notification_open_conversation'),
@@ -656,10 +688,17 @@ class _NotificationDetail extends ConsumerWidget {
                     style: FilledButton.styleFrom(
                       backgroundColor: colors.primary,
                       foregroundColor: colors.onPrimary,
-                      fixedSize: const Size.fromHeight(40),
+                      fixedSize: const Size.fromHeight(AppSizes.hit36),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.s16,
+                      ),
+                      textStyle: AppTextStyles.bodyStrong,
                     ),
                     iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.arrow_forward, size: 16),
+                    icon: const Icon(
+                      Icons.arrow_forward,
+                      size: AppSizes.icon16,
+                    ),
                     label: const Text('Open conversation'),
                   )
                 else
@@ -667,7 +706,7 @@ class _NotificationDetail extends ConsumerWidget {
                     notification.status.isEmpty
                         ? 'No action available'
                         : notification.status,
-                    style: context.textTheme.bodySmall?.copyWith(
+                    style: AppTextStyles.secondary.copyWith(
                       color: colors.textSecondary,
                     ),
                   ),

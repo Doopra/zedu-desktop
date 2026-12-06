@@ -21,7 +21,8 @@ foreach ($case in @(
         @{ Name = 'set-presence without a value'; Args = @('--set-presence') },
         @{ Name = 'set-presence with a bad value'; Args = @('--set-presence', 'sideways') },
         @{ Name = 'login-audit page 0'; Args = @('--login-audit', '--page', '0') },
-        @{ Name = 'people page 0'; Args = @('--people', '--page', '0') }
+        @{ Name = 'people page 0'; Args = @('--people', '--page', '0') },
+        @{ Name = 'notification-feed-read without an id'; Args = @('--notification-feed-read') }
     )) {
     $r = Invoke-ZeduCli $case.Args
     Assert-Exit "$($case.Name) is a usage error" $r 2
@@ -51,6 +52,24 @@ Assert-Exit 'notification preferences' $prefs 0
 Assert-That 'the preferences are for the selected workspace' ($prefs.Json.org_id -eq $orgId) $prefs.Raw
 Assert-That 'the notification mode is known' (@('all', 'mentions', 'none') -contains $prefs.Json.mode) $prefs.Raw
 Assert-That 'email notifications is true or false' ($prefs.Json.email_notifications -is [bool]) $prefs.Raw
+
+# The in-app notifications feed the Notifications page shows (#33700).
+$feed = Invoke-ZeduCli @('--notification-feed')
+Assert-Exit 'notifications feed' $feed 0
+Assert-That 'the feed is for the selected workspace' ($feed.Json.org_id -eq $orgId) $feed.Raw
+Assert-That 'the feed is a list' ($null -ne $feed.Json.notifications) $feed.Raw
+Assert-That 'has_more is true or false' ($feed.Json.has_more -is [bool]) $feed.Raw
+$unreadNotes = @($feed.Json.notifications | Where-Object { -not $_.read })
+if ($unreadNotes.Count -gt 0) {
+    # Marking read is what opening it on the page does; there is no unread call to undo it.
+    $markRead = Invoke-ZeduCli @('--notification-feed-read', $unreadNotes[0].id)
+    Assert-Exit 'mark a notification read' $markRead 0
+    $again = Invoke-ZeduCli @('--notification-feed')
+    $sameNote = @($again.Json.notifications | Where-Object { $_.id -eq $unreadNotes[0].id })[0]
+    Assert-That 'the feed shows it read' ($null -eq $sameNote -or $sameNote.read) $again.Raw
+} else {
+    Skip-Test 'mark a notification read' 'no unread notification in the feed'
+}
 
 $sessions = Invoke-ZeduCli @('--security-sessions')
 Assert-Exit 'security sessions' $sessions 0

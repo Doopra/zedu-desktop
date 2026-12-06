@@ -147,36 +147,36 @@ class NotificationCenterNotifier extends Notifier<NotificationCenterState> {
     if (state.items.isEmpty) {
       state = state.copyWith(isLoading: true, clearError: true);
     }
-    try {
-      final repository = ref.read(notificationCenterRepositoryProvider);
-      final readIds = await repository.readIds(userId, orgId);
-      var seenAt = await repository.seenAt(userId, orgId);
-      // First load on this device: what's already there counts as seen.
-      seenAt ??= await repository.markSeenNow(userId, orgId);
-      final page = await repository.load(orgId);
-      if (!ref.mounted || generation != _generation) return;
-      final merged = mergeFirstPage(page.items, state.items);
-      final keepsLaterPages = state.page > 1;
-      state = state.copyWith(
-        items: merged,
-        hasMore: keepsLaterPages ? state.hasMore : page.hasMore,
-        page: keepsLaterPages ? state.page : 1,
-        // Union, so an item marked read while this refresh was loading stays
-        // read even if its save hadn't landed yet.
-        readIds: {...readIds, ...state.readIds},
-        seenAt: seenAt,
-        isLoading: false,
-        clearError: true,
-        clearSelection: !merged.any((i) => i.id == state.selectedId),
-      );
-    } on Object catch (error) {
-      if (!ref.mounted || generation != _generation) return;
-      state = state.copyWith(
-        isLoading: false,
-        error: error is ApiFailure
-            ? error.friendlyMessage
-            : 'Could not load notifications. Please try again.',
-      );
+    final repository = ref.read(notificationCenterRepositoryProvider);
+    final readIds = await repository.readIds(userId, orgId);
+    var seenAt = await repository.seenAt(userId, orgId);
+    // First load on this device: what's already there counts as seen.
+    seenAt ??= await repository.markSeenNow(userId, orgId);
+    final result = await repository.load(orgId);
+    if (!ref.mounted || generation != _generation) return;
+    switch (result) {
+      case Success(value: final page):
+        final merged = mergeFirstPage(page.items, state.items);
+        final keepsLaterPages = state.page > 1;
+        state = state.copyWith(
+          items: merged,
+          hasMore: keepsLaterPages ? state.hasMore : page.hasMore,
+          page: keepsLaterPages ? state.page : 1,
+          // Union, so an item marked read while this refresh was loading
+          // stays read even if its save hadn't landed yet.
+          readIds: {...readIds, ...state.readIds},
+          seenAt: seenAt,
+          isLoading: false,
+          clearError: true,
+          clearSelection: !merged.any((i) => i.id == state.selectedId),
+        );
+      case Failure(:final error):
+        state = state.copyWith(
+          isLoading: false,
+          error: error.kind == ApiFailureKind.unknown
+              ? 'Could not load notifications. Please try again.'
+              : error.friendlyMessage,
+        );
     }
   }
 
@@ -191,30 +191,30 @@ class NotificationCenterNotifier extends Notifier<NotificationCenterState> {
     }
     final generation = _generation;
     state = state.copyWith(isLoadingMore: true, clearLoadMoreError: true);
-    try {
-      final page = await ref
-          .read(notificationCenterRepositoryProvider)
-          .load(orgId, page: state.page + 1);
-      if (!ref.mounted || generation != _generation) return;
-      final known = state.items.map((i) => i.id).toSet();
-      state = state.copyWith(
-        items: [
-          ...state.items,
-          ...page.items.where((i) => !known.contains(i.id)),
-        ],
-        hasMore: page.hasMore,
-        page: state.page + 1,
-        isLoadingMore: false,
-      );
-    } on Object catch (error) {
-      if (!ref.mounted || generation != _generation) return;
-      // Not the end of the list: keep hasMore so Retry can load it again.
-      state = state.copyWith(
-        isLoadingMore: false,
-        loadMoreError: error is ApiFailure
-            ? error.friendlyMessage
-            : 'Could not load more notifications.',
-      );
+    final result = await ref
+        .read(notificationCenterRepositoryProvider)
+        .load(orgId, page: state.page + 1);
+    if (!ref.mounted || generation != _generation) return;
+    switch (result) {
+      case Success(value: final page):
+        final known = state.items.map((i) => i.id).toSet();
+        state = state.copyWith(
+          items: [
+            ...state.items,
+            ...page.items.where((i) => !known.contains(i.id)),
+          ],
+          hasMore: page.hasMore,
+          page: state.page + 1,
+          isLoadingMore: false,
+        );
+      case Failure(:final error):
+        // Not the end of the list: keep hasMore so Retry can load it again.
+        state = state.copyWith(
+          isLoadingMore: false,
+          loadMoreError: error.kind == ApiFailureKind.unknown
+              ? 'Could not load more notifications.'
+              : error.friendlyMessage,
+        );
     }
   }
 
@@ -231,17 +231,8 @@ class NotificationCenterNotifier extends Notifier<NotificationCenterState> {
     final orgId = _orgId;
     if (userId == null || orgId == null) return;
     final repository = ref.read(notificationCenterRepositoryProvider);
-    try {
-      await repository.saveReadIds(userId, orgId, readIds);
-    } on Object catch (error) {
-      AppLogger.w(
-        'Could not save read notifications: $error',
-        tag: 'NotificationCenter',
-      );
-    }
-    try {
-      await repository.markRead(item.id);
-    } on Object catch (error) {
+    await repository.saveReadIds(userId, orgId, readIds);
+    if (await repository.markRead(item.id) case Failure(:final error)) {
       AppLogger.w(
         'Could not mark notification ${item.id} read on the server: $error',
         tag: 'NotificationCenter',

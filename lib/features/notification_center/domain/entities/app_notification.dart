@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+/// One page of the notifications feed.
+typedef NotificationPage = ({List<AppNotification> items, bool hasMore});
+
 /// What kind of conversation a notification came from.
 enum AppNotificationKind { directMessage, groupDirectMessage, channel, other }
 

@@ -69,12 +69,14 @@ void main() {
           data: <String, dynamic>{},
         ),
       );
-      final repository = NotificationCenterRepository(
-        api: api,
-        storage: _MockStorage(),
+      final repository = NotificationCenterRepositoryImpl(
+        remote: NotificationCenterRemoteDataSourceImpl(api),
+        local: NotificationCenterLocalDataSource(_MockStorage()),
       );
 
-      await repository.markRead('n7');
+      final result = await repository.markRead('n7');
+
+      expect(result, isA<Success<void>>());
 
       verify(
         () => api.put<Map<String, dynamic>>(
@@ -99,10 +101,12 @@ void main() {
       when(
         () => repo.saveReadIds(any(), any(), any()),
       ).thenAnswer((_) async {});
-      when(() => repo.markRead(any())).thenAnswer((_) async {});
       when(
-        () => repo.load('org-1'),
-      ).thenAnswer((_) async => (items: [_n('2'), _n('1')], hasMore: true));
+        () => repo.markRead(any()),
+      ).thenAnswer((_) async => const Success<void>(null));
+      when(() => repo.load('org-1')).thenAnswer(
+        (_) async => Success((items: [_n('2'), _n('1')], hasMore: true)),
+      );
       container = ProviderContainer(
         overrides: [
           authNotifierProvider.overrideWith(_FakeAuth.new),
@@ -140,7 +144,7 @@ void main() {
     test('a failed server call still marks it read here', () async {
       when(
         () => repo.markRead(any()),
-      ).thenThrow(const ApiFailure(message: 'x'));
+      ).thenAnswer((_) async => const Failure<void>(ApiFailure(message: 'x')));
       final notifier = await loaded();
 
       await notifier.select(_n('2'));
@@ -152,9 +156,11 @@ void main() {
     });
 
     test('a failed page shows an error and can be retried', () async {
-      when(
-        () => repo.load('org-1', page: 2),
-      ).thenThrow(const ApiFailure(message: 'Server unavailable'));
+      when(() => repo.load('org-1', page: 2)).thenAnswer(
+        (_) async => const Failure<NotificationPage>(
+          ApiFailure(message: 'Server unavailable'),
+        ),
+      );
       final notifier = await loaded();
 
       await notifier.loadMore();
@@ -164,7 +170,7 @@ void main() {
 
       when(
         () => repo.load('org-1', page: 2),
-      ).thenAnswer((_) async => (items: [_n('0')], hasMore: false));
+      ).thenAnswer((_) async => Success((items: [_n('0')], hasMore: false)));
       await notifier.loadMore();
       state = container.read(notificationCenterProvider);
       expect(state.loadMoreError, isNull);
@@ -174,12 +180,13 @@ void main() {
     test('refresh keeps later pages and the selection', () async {
       when(
         () => repo.load('org-1', page: 2),
-      ).thenAnswer((_) async => (items: [_n('0')], hasMore: true));
+      ).thenAnswer((_) async => Success((items: [_n('0')], hasMore: true)));
       final notifier = await loaded();
       await notifier.loadMore();
       await notifier.select(_n('0'));
       when(() => repo.load('org-1')).thenAnswer(
-        (_) async => (items: [_n('3'), _n('2'), _n('1')], hasMore: true),
+        (_) async =>
+            Success((items: [_n('3'), _n('2'), _n('1')], hasMore: true)),
       );
 
       await notifier.refresh();

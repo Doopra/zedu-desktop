@@ -24,7 +24,10 @@ void main() {
       stored[i.positionalArguments[0] as String] =
           i.positionalArguments[1] as String;
     });
-    repository = NotificationCenterRepository(api: api, storage: storage);
+    repository = NotificationCenterRepositoryImpl(
+      remote: NotificationCenterRemoteDataSourceImpl(api),
+      local: NotificationCenterLocalDataSource(storage),
+    );
   });
 
   group('NotificationCenterRepository (Ziki #33700)', () {
@@ -49,7 +52,8 @@ void main() {
         ),
       );
 
-      final page = await repository.load('org-1', page: 1);
+      final result = await repository.load('org-1', page: 1);
+      final page = (result as Success<NotificationPage>).value;
 
       verify(
         () => api.get<Map<String, dynamic>>(
@@ -59,6 +63,26 @@ void main() {
       ).called(1);
       expect(page.items.map((i) => i.id), ['a']);
       expect(page.hasMore, isTrue);
+    });
+
+    test('a failed load is a Failure, not a throw', () async {
+      when(
+        () => api.get<Map<String, dynamic>>(
+          path: any(named: 'path'),
+          queryParameters: any(named: 'queryParameters'),
+        ),
+      ).thenThrow(const ApiFailure(message: 'down'));
+
+      final result = await repository.load('org-1');
+
+      expect(result, isA<Failure<NotificationPage>>());
+    });
+
+    test('unreadable local storage counts as nothing stored', () async {
+      when(() => storage.readData(any())).thenThrow(Exception('locked'));
+
+      expect(await repository.readIds('u1', 'org-1'), isEmpty);
+      expect(await repository.seenAt('u1', 'org-1'), isNull);
     });
 
     test(

@@ -161,6 +161,7 @@ class _NotificationBellButtonState
           child: CompositedTransformTarget(
             link: _layerLink,
             child: InkWell(
+              key: const ValueKey('rail_notification_bell'),
               onTap: _openPanel,
               customBorder: const CircleBorder(),
               child: Padding(
