@@ -19,6 +19,9 @@ class UserManagementSection extends StatefulWidget {
     required this.onUpdate,
     required this.onRemove,
     this.invites,
+    this.roles = const [],
+    this.membersError,
+    this.onRetry,
   });
 
   final List<TeamMember> members;
@@ -28,6 +31,14 @@ class UserManagementSection extends StatefulWidget {
   final ValueChanged<TeamMember> onUpdate;
   final ValueChanged<String> onRemove;
   final List<TeamMember>? invites;
+
+  /// The organisation's role names, offered when editing a member.
+  final List<String> roles;
+
+  /// Set when the members couldn't be loaded; shown with [onRetry] in place
+  /// of the empty state.
+  final String? membersError;
+  final VoidCallback? onRetry;
 
   @override
   State<UserManagementSection> createState() => _UserManagementSectionState();
@@ -232,7 +243,9 @@ class _UserManagementSectionState extends State<UserManagementSection> {
                     },
                   ),
                 ),
-                if (filtered.isEmpty)
+                if (widget.membersError case final error?)
+                  _MembersLoadError(message: error, onRetry: widget.onRetry)
+                else if (filtered.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: 48,
@@ -625,7 +638,7 @@ class _UserManagementSectionState extends State<UserManagementSection> {
     BuildContext context,
     TeamMember member,
     ValueChanged<TeamMember> onUpdate,
-  ) => showEditMemberDialog(context, member, onUpdate);
+  ) => showEditMemberDialog(context, member, onUpdate, roles: widget.roles);
 
   Future<void> _confirmRemove(
     BuildContext context,
@@ -661,45 +674,58 @@ class _TabLabel extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(4),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Text(
-                label,
-                style: context.textTheme.bodyMedium?.copyWith(
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-                  color: active
-                      ? context.colors.primary
-                      : context.colors.textSecondary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: active
-                      ? context.colors.primaryBg
-                      : context.colors.divider,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  count.toString(),
-                  style: context.textTheme.labelSmall?.copyWith(
+      // Both tabs reserve the underline's space, so the active and inactive
+      // tabs are the same height and their labels and badges line up. The
+      // underline spans the tab's own width instead of a fixed 80px.
+      child: IntrinsicWidth(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: context.textTheme.bodyMedium?.copyWith(
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                     color: active
                         ? context.colors.primary
                         : context.colors.textSecondary,
-                    fontSize: 10,
                   ),
                 ),
-              ),
-            ],
-          ),
-          if (active) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? context.colors.primaryBg
+                        : context.colors.divider,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    count.toString(),
+                    style: context.textTheme.labelSmall?.copyWith(
+                      color: active
+                          ? context.colors.primary
+                          : context.colors.textSecondary,
+                      fontSize: 10,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
-            Container(height: 2, width: 80, color: context.colors.primary),
+            Container(
+              key: ValueKey('user_management_tab_underline_$label'),
+              height: 2,
+              color: active ? context.colors.primary : Colors.transparent,
+            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -734,6 +760,59 @@ class _MemberIdentity extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Shown in place of the member table when the members couldn't be loaded,
+/// so a failed request never looks like an empty team (Ziki #2918).
+class _MembersLoadError extends StatelessWidget {
+  const _MembersLoadError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              size: 32,
+              color: context.colors.error,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              "We couldn't load your team members.",
+              style: context.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: context.colors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: context.textTheme.bodySmall?.copyWith(
+                color: context.colors.textSecondary,
+              ),
+            ),
+            if (onRetry != null) ...[
+              const SizedBox(height: 16),
+              AppButton.outlined(
+                label: 'Retry',
+                expand: false,
+                height: 40,
+                onPressed: onRetry,
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

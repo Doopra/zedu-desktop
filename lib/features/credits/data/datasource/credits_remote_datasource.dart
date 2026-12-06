@@ -73,8 +73,9 @@ class CreditsRemoteDataSourceImpl implements CreditsRemoteDataSource {
     final response = await _api.get<Map<String, dynamic>>(
       path: '/credits/usage-report/$orgId',
     );
+    final data = response.data['data'];
     return CreditUsageReportModel.fromJson(
-      response.data['data'] as Map<String, dynamic>,
+      data is Map<String, dynamic> ? data : const {},
     );
   }
 

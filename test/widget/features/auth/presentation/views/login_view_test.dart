@@ -212,16 +212,23 @@ void main() {
       expect(find.widgetWithText(ElevatedButton, 'Login'), findsOneWidget);
     });
 
-    testWidgets('shows sign in wording on the Google and Apple buttons', (
+    testWidgets('shows sign in wording on the Google button', (tester) async {
+      await tester.pumpWidget(buildLoginViewUnderTest());
+      await tester.pump();
+
+      expect(find.text('Sign in with Google'), findsOneWidget);
+      expect(find.text('Sign up with Google'), findsNothing);
+    });
+
+    testWidgets('offers no Apple sign-in, since there is no Apple flow', (
       tester,
     ) async {
       await tester.pumpWidget(buildLoginViewUnderTest());
       await tester.pump();
 
-      expect(find.text('Sign in with Google'), findsOneWidget);
-      expect(find.text('Sign in with Apple'), findsOneWidget);
-      expect(find.text('Sign up with Google'), findsNothing);
+      expect(find.text('Sign in with Apple'), findsNothing);
       expect(find.text('Sign up with Apple'), findsNothing);
+      expect(find.text('Apple sign in is not available yet.'), findsNothing);
     });
 
     testWidgets('header prompts users without an account to sign up', (
@@ -427,12 +434,6 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(
-        tester
-            .widget<OutlinedButton>(socialButton('Sign in with Apple'))
-            .onPressed,
-        isNotNull,
-      );
     });
 
     testWidgets('loading google button keeps its label for screen readers', (
@@ -536,6 +537,56 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(notifier.lastGoogleRememberMe, ticked);
+      });
+    }
+
+    for (final ticked in [false, true]) {
+      testWidgets('passes Remember me = $ticked to the magic link page', (
+        tester,
+      ) async {
+        await tester.binding.setSurfaceSize(const Size(1440, 1024));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+
+        Object? magicLinkExtra;
+        final router = GoRouter(
+          initialLocation: AppRouter.login,
+          routes: [
+            GoRoute(
+              path: AppRouter.login,
+              builder: (context, state) => const LoginView(),
+            ),
+            GoRoute(
+              path: AppRouter.magicLinkRequest,
+              builder: (context, state) {
+                magicLinkExtra = state.extra;
+                return const Scaffold(body: Text('Magic link page'));
+              },
+            ),
+          ],
+        );
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              authNotifierProvider.overrideWith(FakeAuthNotifier.new),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pump();
+
+        if (ticked) {
+          await tester.ensureVisible(find.byType(Checkbox));
+          await tester.tap(find.byType(Checkbox));
+          await tester.pump();
+        }
+
+        final link = find.text('Login with magic link');
+        await tester.ensureVisible(link);
+        await tester.tap(link);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Magic link page'), findsOneWidget);
+        expect(magicLinkExtra, ticked);
       });
     }
 

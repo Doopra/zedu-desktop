@@ -4,7 +4,23 @@ import 'package:zedu/features/features.dart';
 /// Opens the [QuickSwitcherDialog] on Cmd+K (macOS) or Ctrl+K (Windows,
 /// Linux), and the [KeyboardShortcutsDialog] on Cmd+/ or Ctrl+/, from any
 /// screen once the user is signed in. Alt+Up and Alt+Down move to the
-/// previous or next conversation in the Home sidebar.
+/// previous or next conversation in the Home sidebar, and Ctrl+1 to Ctrl+4
+/// (Cmd+1 to Cmd+4) open the rail's Home, DMs, People and Files.
+/// What Ctrl+1 to Ctrl+4 open, in the order the app rail lists them.
+const _railDestinations = <HomeSidebarType>[
+  HomeSidebarType.home,
+  HomeSidebarType.dms,
+  HomeSidebarType.people,
+  HomeSidebarType.files,
+];
+
+const _railDigitKeys = <LogicalKeyboardKey>[
+  LogicalKeyboardKey.digit1,
+  LogicalKeyboardKey.digit2,
+  LogicalKeyboardKey.digit3,
+  LogicalKeyboardKey.digit4,
+];
+
 class QuickSwitcherShortcut extends ConsumerStatefulWidget {
   final Widget child;
 
@@ -14,6 +30,12 @@ class QuickSwitcherShortcut extends ConsumerStatefulWidget {
 
   const QuickSwitcherShortcut({super.key, required this.child, this.router});
 
+  /// Opens the switcher from a click, as Ctrl+K does, with the same checks:
+  /// signed in, and not already open.
+  static void open(BuildContext context) => context
+      .findAncestorStateOfType<_QuickSwitcherShortcutState>()
+      ?._showSwitcher();
+
   @override
   ConsumerState<QuickSwitcherShortcut> createState() =>
       _QuickSwitcherShortcutState();
@@ -21,6 +43,11 @@ class QuickSwitcherShortcut extends ConsumerStatefulWidget {
 
 class _QuickSwitcherShortcutState extends ConsumerState<QuickSwitcherShortcut> {
   bool _open = false;
+
+  /// An action picked in the switcher. It runs once the switcher has closed,
+  /// because opening another dialog while `_open` is still set would be
+  /// ignored.
+  QuickSwitcherAction? _pendingAction;
 
   GoRouter get _router => widget.router ?? AppRouter.router;
 
@@ -37,12 +64,30 @@ class _QuickSwitcherShortcutState extends ConsumerState<QuickSwitcherShortcut> {
         builder: (dialogContext) => _QuickSwitcherLoader(
           onSelected: (entry) {
             Navigator.of(dialogContext).pop();
-            _openEntry(entry);
+            final action = entry.action;
+            if (action != null) {
+              _pendingAction = action;
+            } else {
+              _openEntry(entry);
+            }
           },
         ),
       );
     } finally {
       _open = false;
+    }
+
+    final action = _pendingAction;
+    _pendingAction = null;
+    if (action != null && mounted) _runAction(action);
+  }
+
+  void _runAction(QuickSwitcherAction action) {
+    switch (action) {
+      case QuickSwitcherAction.openSettings:
+        _router.go(AppRouter.profile);
+      case QuickSwitcherAction.showShortcuts:
+        _showShortcuts();
     }
   }
 
@@ -87,6 +132,21 @@ class _QuickSwitcherShortcutState extends ConsumerState<QuickSwitcherShortcut> {
     if (next != null) _openEntry(next);
   }
 
+  /// Opens [destination] on the rail. From a screen that is not Home it goes
+  /// to Home first, as clicking the rail icon does.
+  void _openDestination(HomeSidebarType destination) {
+    final signedIn =
+        ref.read(authNotifierProvider).status == AuthStatus.authenticated;
+    if (_open || !signedIn) return;
+
+    ref.read(homeSidebarProvider.notifier).setType(destination);
+
+    final location = _router.routerDelegate.currentConfiguration.uri;
+    if (location.path != AppRouter.home) {
+      _router.go(AppRouter.home);
+    }
+  }
+
   void _openEntry(QuickSwitcherEntry entry) {
     final conversation = entry.conversation;
     if (conversation == null) {
@@ -121,6 +181,12 @@ class _QuickSwitcherShortcutState extends ConsumerState<QuickSwitcherShortcut> {
             _moveConversation(-1),
         const SingleActivator(LogicalKeyboardKey.arrowDown, alt: true): () =>
             _moveConversation(1),
+        for (var i = 0; i < _railDestinations.length; i++) ...{
+          SingleActivator(_railDigitKeys[i], control: true): () =>
+              _openDestination(_railDestinations[i]),
+          SingleActivator(_railDigitKeys[i], meta: true): () =>
+              _openDestination(_railDestinations[i]),
+        },
       },
       child: widget.child,
     );
@@ -170,6 +236,7 @@ class _QuickSwitcherLoaderState extends ConsumerState<_QuickSwitcherLoader> {
             ?.where((c) => !c.archived && c.hasAccess)
             .map((c) => QuickSwitcherEntry.channel(c.name, channelId: c.id)),
         ...?dms.value?.map(QuickSwitcherEntry.dm),
+        ...quickSwitcherActions,
       ],
       loading: channels.isLoading || dms.isLoading,
       onSelected: widget.onSelected,

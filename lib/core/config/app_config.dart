@@ -12,6 +12,13 @@ import 'package:zedu/core/core.dart';
 const String kDefaultDesktopGoogleClientId =
     '764182056638-08g88e196e643mhpa2tuv5dpr7iumd1j.apps.googleusercontent.com';
 
+/// Whether [value] can be sent to Google as an OAuth client id: set, and not
+/// the `your-…` placeholder from an env template.
+bool isUsableGoogleClientId(String? value) {
+  final id = value?.trim() ?? '';
+  return id.isNotEmpty && !id.startsWith('your-');
+}
+
 /// Zedu's staging API host. Debug and profile builds fall back to it, so local
 /// development never writes to production by accident.
 const String kStagingApiBaseUrl = 'https://api.staging.zedu.chat/api/v1/';
@@ -28,18 +35,63 @@ const String kProductionApiBaseUrl = 'https://api.zedu.chat/api/v1/';
 String defaultApiBaseUrl({required bool isRelease}) =>
     isRelease ? kProductionApiBaseUrl : kStagingApiBaseUrl;
 
+/// Where Office, the 3D office web app, is served. Desktop opens its
+/// `/auth/desktop` page, which signs in with this app's zedu session, so it
+/// must run against the same zedu-be as `API_BASE_URL`.
+///
+/// TODO: migrate to an `OFFICE_URL` env value read in
+/// [AppConfig.fromEnvironment] once desktop env values can be changed.
+const String kOfficeUrl = 'https://office.groups.zedu.chat';
+
 /// The website's Contact Sales page, opened from the Enterprise plan.
 const String kDefaultContactSalesUrl = 'https://zedu.chat/contact-sales';
+
+/// Microsoft Store builds pass `--dart-define=STORE_BUILD=true`. Store
+/// certification fails a product for any control that does nothing or only
+/// says "not available yet", so these builds hide unfinished features.
+const bool kStoreBuild = bool.fromEnvironment('STORE_BUILD');
+
+/// Whether login and sign-up show the Sign in with Google button. On in every
+/// build, the Store's included; `--dart-define=SOCIAL_SIGN_IN=false` hides it.
+const bool kSocialSignInEnabled = bool.fromEnvironment(
+  'SOCIAL_SIGN_IN',
+  defaultValue: true,
+);
+
+/// Whether features that are not wired to the backend yet show up: local-only
+/// group chats (fed by a mock socket), Block User and screen sharing.
+const bool kUnfinishedFeaturesEnabled = !kStoreBuild;
 
 /// Where in-app reports of messages and people go, until the backend has a
 /// report endpoint.
 const String kReportEmail = 'support@emerj.net';
 
-/// The live Centrifugo websocket, used when `CONNECT_URL` comes from neither
-/// `--dart-define` nor `.env`. It carries realtime events such as incoming
-/// Buzz calls; the web app reads the same URL from `NEXT_PUBLIC_CONNECT_URL`.
+/// Terms of service and privacy policy, linked from sign-up and Settings.
+const String kTermsUrl = 'https://zedu.chat/terms-of-service';
+const String kPrivacyUrl = 'https://zedu.chat/policy';
+
+/// The live Centrifugo websocket. It carries realtime events such as new
+/// messages and incoming Buzz calls; the web app reads the same URL from
+/// `NEXT_PUBLIC_CONNECT_URL`.
 const String kDefaultConnectUrl =
     'wss://api.zedu.chat/centrifugo/connection/websocket';
+
+/// The Centrifugo websocket served next to [apiBaseUrl], so a staging build
+/// talks to staging's realtime server: `https://host/api/v1/` becomes
+/// `wss://host/centrifugo/connection/websocket`. Falls back to
+/// [kDefaultConnectUrl] when [apiBaseUrl] has no host.
+String connectUrlForApi(String apiBaseUrl) {
+  final uri = Uri.tryParse(apiBaseUrl.trim());
+  if (uri == null || uri.host.isEmpty) return kDefaultConnectUrl;
+  return uri
+      .replace(
+        scheme: uri.scheme == 'http' ? 'ws' : 'wss',
+        path: '/centrifugo/connection/websocket',
+        query: null,
+        fragment: null,
+      )
+      .toString();
+}
 
 /// Default repository URL for the Zedu Desktop app.
 const String kDefaultRepoUrl = 'https://github.com/zeduchat/zedu-desktop';
@@ -49,7 +101,6 @@ class AppConfig {
     required this.apiBaseUrl,
     required this.usesMockData,
     this.googleClientId = kDefaultDesktopGoogleClientId,
-    this.googleClientSecret = '',
     this.contactSalesUrl = kDefaultContactSalesUrl,
     this.webAppUrl = '',
     this.repoUrl = kDefaultRepoUrl,
@@ -84,7 +135,6 @@ class AppConfig {
     const defineApiBaseUrl = String.fromEnvironment('API_BASE_URL');
     const defineUsesMock = String.fromEnvironment('USE_MOCK_DATA');
     const defineClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
-    const defineClientSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
     const defineWebAppUrl = String.fromEnvironment('WEB_APP_URL');
     const defineRepoUrl = String.fromEnvironment('REPO_URL');
     const defineRepoUrls = String.fromEnvironment('REPO_URLS');
@@ -93,7 +143,6 @@ class AppConfig {
     final envApiBaseUrl = dotenv.maybeGet('API_BASE_URL')?.trim();
     final envUsesMock = dotenv.maybeGet('USE_MOCK_DATA')?.trim();
     final envClientId = dotenv.maybeGet('GOOGLE_CLIENT_ID')?.trim();
-    final envClientSecret = dotenv.maybeGet('GOOGLE_CLIENT_SECRET')?.trim();
     final envWebAppUrl = dotenv.maybeGet('WEB_APP_URL')?.trim();
     final envRepoUrl = dotenv.maybeGet('REPO_URL')?.trim();
     final envRepoUrls = dotenv.maybeGet('REPO_URLS')?.trim();
@@ -120,17 +169,13 @@ class AppConfig {
         ? _parseBool(envUsesMock, defaultValue: false)
         : false; // Changed to false so real backend is used by default
 
-    final googleClientId = defineClientId.isNotEmpty
+    // A template placeholder ("your-google-client-id-here…") is not a client:
+    // Google rejects it with "OAuth client was not found".
+    final googleClientId = isUsableGoogleClientId(defineClientId)
         ? defineClientId
-        : (envClientId?.isNotEmpty ?? false)
+        : isUsableGoogleClientId(envClientId)
         ? envClientId!
         : kDefaultDesktopGoogleClientId;
-
-    final googleClientSecret = defineClientSecret.isNotEmpty
-        ? defineClientSecret
-        : (envClientSecret?.isNotEmpty ?? false)
-        ? envClientSecret!
-        : '';
 
     // Build the list of accepted repository URLs: the explicit repo URL plus
     // any additional comma-separated URLs from REPO_URLS.
@@ -159,13 +204,12 @@ class AppConfig {
         ? defineConnectUrl
         : (envConnectUrl?.isNotEmpty ?? false)
         ? envConnectUrl!
-        : kDefaultConnectUrl;
+        : connectUrlForApi(apiBaseUrl);
 
     return AppConfig(
       apiBaseUrl: apiBaseUrl,
       usesMockData: usesMockData,
       googleClientId: googleClientId,
-      googleClientSecret: googleClientSecret,
       webAppUrl: defineWebAppUrl.isNotEmpty
           ? defineWebAppUrl
           : envWebAppUrl ?? '',
@@ -178,7 +222,6 @@ class AppConfig {
   final String apiBaseUrl;
   final bool usesMockData;
   final String googleClientId;
-  final String googleClientSecret;
   final String contactSalesUrl;
 
   /// The web app's address, from `WEB_APP_URL`. Empty means [webBaseUrl]

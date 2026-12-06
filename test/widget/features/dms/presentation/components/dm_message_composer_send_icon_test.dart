@@ -70,7 +70,8 @@ void main() {
     final colors = tester.element(find.byType(DmMessageComposer)).colors;
     expect(
       tester.widget<Icon>(find.byIcon(Icons.send_rounded)).color,
-      active ? colors.primary : colors.textHint.withValues(alpha: 0.55),
+      // Enabled: a white glyph on the primary-filled send button.
+      active ? colors.onPrimary : colors.textHint.withValues(alpha: 0.55),
     );
   }
 
@@ -203,14 +204,16 @@ void main() {
   });
 
   GestureDetector sendControl(WidgetTester tester) {
-    // The send affordance is the GestureDetector directly wrapping the icon.
-    // (The surrounding Tooltip adds its own internal detector further up.)
-    final match = find.byWidgetPredicate(
-      (widget) =>
-          widget is GestureDetector &&
-          widget.child is Icon &&
-          (widget.child as Icon).icon == Icons.send_rounded,
-    );
+    // The send affordance is the GestureDetector wrapping the button box
+    // around the icon. (The surrounding Tooltip adds its own internal
+    // detector further up.)
+    final match = find.byWidgetPredicate((widget) {
+      if (widget is! GestureDetector) return false;
+      final box = widget.child;
+      if (box is! Container) return false;
+      final icon = box.child;
+      return icon is Icon && icon.icon == Icons.send_rounded;
+    });
     expect(match, findsOneWidget);
     return tester.widget<GestureDetector>(match);
   }

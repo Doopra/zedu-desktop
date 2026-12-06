@@ -1,6 +1,10 @@
 export 'inline_markdown.dart';
 export 'rich_text_controller.dart';
 export 'mention_suggestion_list.dart';
+export 'channel_suggestion_list.dart';
+export 'composer_mentions.dart';
 export 'attachment_preview_bar.dart';
 export 'toolbar_button.dart';
+export 'doodle_stroke.dart';
+export 'doodle_dialog.dart';
 export '../../../../home/presentation/components/formatting_help_dialog.dart';

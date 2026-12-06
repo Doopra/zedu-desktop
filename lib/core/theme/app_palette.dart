@@ -18,11 +18,24 @@ class AppPalette {
   final Color errorBg;
   final Color primaryBg;
 
+  /// Hover/focus background for profile-menu rows.
+  final Color menuHighlight;
+
   /// Green dot — user is active/online.
   final Color presenceActive;
 
   /// Dark semi-transparent dot — user is away/offline.
   final Color presenceAway;
+
+  /// An @mention of someone in a message, as on web.
+  final Color mention;
+  final Color mentionBg;
+
+  /// An @channel mention's text, shown on [mentionHighlightBg].
+  final Color channelMention;
+
+  /// The yellow behind @channel and @mentions of the signed-in user.
+  final Color mentionHighlightBg;
 
   const AppPalette({
     required this.brightness,
@@ -41,8 +54,13 @@ class AppPalette {
     required this.error,
     required this.errorBg,
     required this.primaryBg,
+    required this.menuHighlight,
     required this.presenceActive,
     required this.presenceAway,
+    required this.mention,
+    required this.mentionBg,
+    required this.channelMention,
+    required this.mentionHighlightBg,
   });
 
   static const light = AppPalette(
@@ -62,8 +80,13 @@ class AppPalette {
     error: Color(0xFFEF4444),
     errorBg: Color(0xFFFFF1F1),
     primaryBg: Color(0xFFF3EFFF),
+    menuHighlight: Color(0xFF371C4B),
     presenceActive: Color(0xFF22C55E),
     presenceAway: Color(0x661E1E1E),
+    mention: Color(0xFF1264A3),
+    mentionBg: Color(0xFFE8F0FE),
+    channelMention: Color(0xFF9A6700),
+    mentionHighlightBg: Color(0xFFFFF3B0),
   );
 
   static const dark = AppPalette(
@@ -83,7 +106,12 @@ class AppPalette {
     error: Color(0xFFF87171),
     errorBg: Color(0xFF3B1A1A),
     primaryBg: Color(0xFF2A2650),
+    menuHighlight: Color(0xFF371C4B),
     presenceActive: Color(0xFF22C55E),
     presenceAway: Color(0x99FFFFFF),
+    mention: Color(0xFF6CB6FF),
+    mentionBg: Color(0xFF1A3F66),
+    channelMention: Color(0xFFF5D90A),
+    mentionHighlightBg: Color(0xFF4A3F00),
   );
 }
