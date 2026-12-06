@@ -335,7 +335,7 @@ try {
 
     # ---- 6. things that never notify ------------------------------------------------
 
-    $edit = (Invoke-ShellOk $bob "send-channel $channelId `"[S28] will be edited`"").thread_id; Wait-Settle
+    $edit = (Invoke-ShellOk $bob "send-channel $channelId `"[S28-setup] a message to edit; with All new messages this one notifies`"").thread_id; Wait-Settle
     Invoke-Shell $bob "channel-message-edit $channelId $edit `"[S28] edited to mention $a`"" | Out-Null; Wait-Settle
     Test-Scenario '[S28]' 'an edit that adds a mention' $alice $false -Kind 'channel'
 
