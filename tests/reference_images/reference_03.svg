@@ -1,0 +1,272 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1298" height="838" viewBox="0 0 1298 838" font-family="Segoe UI, system-ui, sans-serif">
+  <defs>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3d7fc4" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#3d7fc4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bubbleTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef5fd"/>
+      <stop offset="1" stop-color="#dce9f8"/>
+    </linearGradient>
+    <linearGradient id="bubbleSide" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4f8fd0"/>
+      <stop offset="1" stop-color="#2b65a6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- window background -->
+  <rect id="bg" x="0" y="0" width="1298" height="838" fill="#1f7a57"/>
+
+  <g id="title-bar">
+    <g stroke="#cfe6da" stroke-width="1.4" stroke-linecap="round">
+      <line x1="22" y1="8" x2="36" y2="8"/><line x1="22" y1="12" x2="36" y2="12"/><line x1="22" y1="16" x2="36" y2="16"/>
+    </g>
+    <rect x="73" y="5" width="16" height="14" rx="3" fill="none" stroke="#e6f2ec" stroke-width="1.5"/>
+    <rect x="74" y="6" width="6" height="12" fill="#e6f2ec"/>
+    <path d="M325 12 H311 M317 6 L311 12 L317 18" fill="none" stroke="#e6f2ec" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M343 12 H357 M351 6 L357 12 L351 18" fill="none" stroke="#7fb39b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="382" cy="12" r="8" fill="none" stroke="#e6f2ec" stroke-width="1.6"/>
+    <path d="M382 7 V12 L386 14" fill="none" stroke="#e6f2ec" stroke-width="1.6" stroke-linecap="round"/>
+    <rect x="403" y="0" width="454" height="25" rx="5" fill="#3f9070"/>
+    <circle cx="422" cy="11" r="5" fill="none" stroke="#d6eadf" stroke-width="1.4"/>
+    <line x1="426" y1="15" x2="430" y2="19" stroke="#d6eadf" stroke-width="1.4" stroke-linecap="round"/>
+    <text x="438" y="17" font-size="14" fill="#e3f1ea">Search Northwind Labs</text>
+    <rect x="868" y="1" width="24" height="23" rx="5" fill="#2f8a66"/>
+    <circle cx="880" cy="12.5" r="8" fill="#f2b84b"/>
+    <text x="880" y="16.5" font-size="9" font-weight="700" fill="#5a3a00" text-anchor="middle">J</text>
+    <circle cx="1143" cy="12" r="8.5" fill="none" stroke="#e6f2ec" stroke-width="1.5"/>
+    <text x="1143" y="16.5" font-size="12" fill="#e6f2ec" text-anchor="middle">?</text>
+    <line x1="1182" y1="12" x2="1193" y2="12" stroke="#e6f2ec" stroke-width="1.3"/>
+    <rect x="1228" y="6.5" width="10" height="10" fill="none" stroke="#e6f2ec" stroke-width="1.3"/>
+    <path d="M1273 6 L1284 17 M1284 6 L1273 17" stroke="#e6f2ec" stroke-width="1.3"/>
+  </g>
+
+  <g id="workspace-rail">
+    <!-- NL current -->
+    <rect x="1" y="41" width="40" height="40" rx="10" fill="none" stroke="#e9f5ef" stroke-width="2.5"/>
+    <rect x="5" y="45" width="32" height="32" rx="7" fill="#2a8fbf"/>
+    <text x="21" y="66" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">NL</text>
+    <g font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">
+      <rect x="24" y="38" width="20" height="15" rx="7.5" fill="#2f9a6e" stroke="#1f7a57" stroke-width="2"/><text x="34" y="49">12</text>
+    </g>
+    <rect x="5" y="97" width="32" height="32" rx="7" fill="#7b3fc4"/>
+    <text x="21" y="118" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">PX</text>
+    <rect x="29" y="90" width="16" height="15" rx="7.5" fill="#2f9a6e" stroke="#1f7a57" stroke-width="2"/>
+    <text x="37" y="101" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+    <rect x="5" y="149" width="32" height="32" rx="7" fill="#d98b2b"/>
+    <text x="21" y="170" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">OR</text>
+    <rect x="29" y="142" width="16" height="15" rx="7.5" fill="#2f9a6e" stroke="#1f7a57" stroke-width="2"/>
+    <text x="37" y="153" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+    <rect x="5" y="201" width="32" height="32" rx="7" fill="#c94f6d"/>
+    <text x="21" y="222" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">KT</text>
+    <rect x="29" y="194" width="16" height="15" rx="7.5" fill="#2f9a6e" stroke="#1f7a57" stroke-width="2"/>
+    <text x="37" y="205" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">6</text>
+    <rect x="5" y="253" width="32" height="32" rx="7" fill="#1aa3c9"/>
+    <text x="21" y="274" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">BL</text>
+    <rect x="29" y="246" width="16" height="15" rx="7.5" fill="#2f9a6e" stroke="#1f7a57" stroke-width="2"/>
+    <text x="37" y="257" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">3</text>
+    <rect x="5" y="305" width="32" height="32" rx="7" fill="#8f9a95"/>
+    <text x="21" y="327" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">M</text>
+    <circle cx="38" cy="303" r="3.5" fill="#7fc9a5"/>
+    <rect x="5" y="357" width="32" height="32" rx="7" fill="#3c8f7a" stroke="#cfe6da" stroke-width="1.5"/>
+    <text x="21" y="378" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">AQ</text>
+    <rect x="25" y="350" width="20" height="15" rx="7.5" fill="#2f9a6e" stroke="#1f7a57" stroke-width="2"/>
+    <text x="35" y="361" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">21</text>
+    <path d="M20 419 V433 M13 426 H27" stroke="#a9d3bf" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+
+  <!-- main surface with rounded top corners -->
+  <path id="surface" d="M59 32 H1290 Q1298 32 1298 40 V838 H51 V40 Q51 32 59 32 Z" fill="#ffffff"/>
+
+  <g id="nav-rail">
+    <path d="M59 32 H121 V838 H51 V40 Q51 32 59 32 Z" fill="#dfece5"/>
+    <line x1="120.5" y1="32" x2="120.5" y2="838" stroke="#cfe0d6"/>
+    <g fill="none" stroke="#1d1c1d" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <!-- Assistant -->
+      <rect x="76" y="53" width="20" height="18" rx="5"/>
+      <circle cx="82" cy="61" r="1" fill="#1d1c1d"/><circle cx="90" cy="61" r="1" fill="#1d1c1d"/>
+      <path d="M82 65 Q86 68 90 65"/>
+      <!-- Home -->
+      <path d="M78 130 L86 123 L94 130 V139 H78 Z"/>
+      <path d="M84 139 V134 H88 V139"/>
+      <!-- Activity -->
+      <path d="M79 274 V266 A7 7 0 0 1 93 266 V274 L95 276 H77 Z"/>
+      <path d="M84 279 A2.2 2.2 0 0 0 88 279"/>
+      <!-- Files -->
+      <rect x="78" y="327" width="13" height="15" rx="3"/>
+      <path d="M82 327 V325 Q82 323 84 323 H92 Q94 323 94 325 V336 Q94 338 92 338 H91"/>
+      <!-- To-dos -->
+      <circle cx="86" cy="402" r="8.5"/>
+      <path d="M82 402 L85 405 L90 399"/>
+      <!-- Agents & tools -->
+      <circle cx="80.5" cy="465" r="3"/><circle cx="91.5" cy="465" r="3"/><circle cx="80.5" cy="476" r="3"/>
+      <path d="M91.5 472 V480 M87.5 476 H95.5"/>
+      <!-- Admin -->
+      <circle cx="86" cy="572" r="3"/>
+      <path d="M86 563 L88 563 L89 566 L92 564.5 L93.5 566 L92 569 L95 570 V574 L92 575 L93.5 578 L92 579.5 L89 578 L88 581 H84 L83 578 L80 579.5 L78.5 578 L80 575 L77 574 V570 L80 569 L78.5 566 L80 564.5 L83 566 L84 563 Z"/>
+    </g>
+    <circle cx="97" cy="119" r="3" fill="#b5c9bf"/>
+    <!-- DMs active -->
+    <rect x="68" y="181" width="36" height="36" rx="8" fill="#c3d8cd"/>
+    <path d="M80 193 a7 7 0 1 1 3 11 l-4 2 l1 -4 a7 7 0 0 1 0 -9 z" fill="#1d1c1d"/>
+    <path d="M89 197 a6 6 0 1 1 -2 9" fill="none" stroke="#1d1c1d" stroke-width="1.6"/>
+    <g font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">
+      <rect x="93" y="177" width="18" height="16" rx="8" fill="#0f6b4a" stroke="#dfece5" stroke-width="2"/><text x="102" y="189">2</text>
+      <rect x="88" y="245" width="22" height="16" rx="8" fill="#0f6b4a" stroke="#dfece5" stroke-width="2"/><text x="99" y="257">9</text>
+    </g>
+    <rect x="93" y="381" width="18" height="16" rx="8" fill="#e6efe9" stroke="#b9cfc3" stroke-width="1"/>
+    <text x="102" y="393" font-size="10" font-weight="700" fill="#1d1c1d" text-anchor="middle">1</text>
+    <g font-size="11" fill="#1d1c1d" text-anchor="middle">
+      <text x="86" y="95">Assistant</text>
+      <text x="86" y="163">Home</text>
+      <text x="86" y="231" font-weight="600">DMs</text>
+      <text x="86" y="299">Activity</text>
+      <text x="86" y="367">Files</text>
+      <text x="86" y="435">To-dos</text>
+      <text x="86" y="503">Agents</text>
+      <text x="86" y="515">&amp; tools</text>
+      <text x="86" y="604">Admin</text>
+    </g>
+    <circle cx="86" cy="695" r="18" fill="#c9dbd1"/>
+    <path d="M86 687 V703 M78 695 H94" stroke="#3a4a43" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="86" cy="747" r="18" fill="#c9dbd1"/>
+    <path d="M90 739 A8 8 0 1 0 94 751 A6.5 6.5 0 0 1 90 739 Z" fill="none" stroke="#3a4a43" stroke-width="1.5"/>
+    <rect x="68" y="782" width="36" height="36" rx="8" fill="#e08a3c"/>
+    <text x="86" y="805" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">JO</text>
+    <circle cx="100" cy="814" r="5" fill="#2bac76" stroke="#dfece5" stroke-width="2"/>
+  </g>
+
+  <g id="dm-list">
+    <rect x="121" y="32" width="447" height="806" fill="#eaf3ee"/>
+    <text x="137" y="63" font-size="18" font-weight="700" fill="#1d1c1d">Direct messages</text>
+    <path d="M279 54 L283 58 L287 54" fill="none" stroke="#1d1c1d" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="393" y="62" font-size="13" fill="#1d1c1d">Unread messages</text>
+    <rect x="494" y="48" width="28" height="17" rx="8.5" fill="#eaf3ee" stroke="#1d1c1d" stroke-width="1.4"/>
+    <circle cx="502.5" cy="56.5" r="5" fill="#1d1c1d"/>
+    <g fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M552 57 V62 Q552 64 550 64 H540 Q538 64 538 62 V52 Q538 50 540 50 H545"/>
+      <path d="M552 49 L545 56 L544 59 L547 58 L554 51 Z"/>
+    </g>
+    <rect x="129.5" y="82.5" width="429" height="25" rx="6" fill="#ffffff" stroke="#c8d8cf"/>
+    <g stroke="#4a4a4a" stroke-width="1.2" stroke-linecap="round" fill="none">
+      <path d="M139 90 H147 M139 94 H144 M139 98 H144"/>
+      <circle cx="149" cy="96" r="3"/><path d="M151 98 L153 100"/>
+    </g>
+    <text x="162" y="100" font-size="13" fill="#616061">Find a DM…</text>
+
+    <g id="row-separators" stroke="#d3e2d9">
+      <line x1="121" y1="187.5" x2="568" y2="187.5"/>
+      <line x1="121" y1="261.5" x2="568" y2="261.5"/>
+      <line x1="121" y1="335.5" x2="568" y2="335.5"/>
+      <line x1="121" y1="409.5" x2="568" y2="409.5"/>
+      <line x1="121" y1="506.5" x2="568" y2="506.5"/>
+      <line x1="121" y1="580.5" x2="568" y2="580.5"/>
+      <line x1="121" y1="676.5" x2="568" y2="676.5"/>
+      <line x1="121" y1="750.5" x2="568" y2="750.5"/>
+      <line x1="121" y1="824.5" x2="568" y2="824.5"/>
+    </g>
+
+    <g id="row-priya">
+      <rect x="137" y="131" width="36" height="36" rx="8" fill="#c2577a"/>
+      <text x="155" y="154" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PN</text>
+      <circle cx="169" cy="161" r="5" fill="#2bac76" stroke="#eaf3ee" stroke-width="2"/>
+      <text x="181" y="143" font-size="15" font-weight="700" fill="#1d1c1d">priya</text>
+      <text x="181" y="166" font-size="15" fill="#1d1c1d">Morning</text>
+      <text x="521" y="141" font-size="13" font-weight="700" fill="#1d1c1d" text-anchor="end">19 November</text>
+      <rect x="527" y="128" width="25" height="18" rx="9" fill="#0f6b4a"/>
+      <text x="539.5" y="141.5" font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle">4</text>
+    </g>
+    <g id="row-tomas">
+      <rect x="137" y="205" width="36" height="36" rx="8" fill="#4a78c2"/>
+      <text x="155" y="228" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">TB</text>
+      <circle cx="169" cy="235" r="5" fill="#2bac76" stroke="#eaf3ee" stroke-width="2"/>
+      <text x="181" y="217" font-size="15" font-weight="700" fill="#1d1c1d">tomas</text>
+      <rect x="214" y="225" width="56" height="20" rx="3" fill="#d6e7f4"/>
+      <text x="181" y="240" font-size="15" fill="#1d1c1d">You: <tspan fill="#1264a3">@tomas</tspan> please review the build</text>
+      <text x="521" y="215" font-size="13" font-weight="700" fill="#1d1c1d" text-anchor="end">8 October</text>
+      <rect x="527" y="202" width="25" height="18" rx="9" fill="#0f6b4a"/>
+      <text x="539.5" y="215.5" font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle">1</text>
+    </g>
+    <g id="row-diego">
+      <rect x="137" y="279" width="36" height="36" rx="8" fill="#5b9e4d"/>
+      <text x="155" y="302" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">DR</text>
+      <circle cx="169" cy="309" r="4.5" fill="#eaf3ee" stroke="#3a4a43" stroke-width="1.4"/>
+      <text x="181" y="291" font-size="15" font-weight="700" fill="#1d1c1d">diego</text>
+      <text x="181" y="314" font-size="15" fill="#1d1c1d">You: sprint-plan-q4-7c2e91ab04.csv</text>
+      <text x="552" y="289" font-size="13" fill="#616061" text-anchor="end">3 October</text>
+    </g>
+    <g id="row-amara">
+      <rect x="137" y="353" width="36" height="36" rx="8" fill="#d0743a"/>
+      <text x="155" y="376" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">AO</text>
+      <circle cx="169" cy="383" r="4.5" fill="#eaf3ee" stroke="#3a4a43" stroke-width="1.4"/>
+      <text x="181" y="365" font-size="15" font-weight="700" fill="#1d1c1d">amara</text>
+      <rect x="180" y="371" width="83" height="21" rx="3" fill="#d6e7f4"/>
+      <path d="M186 386 L190 378 L194 386 Z M190 378 L195 378 L199 386 L194 386" fill="none" stroke="#1264a3" stroke-width="1.4" stroke-linejoin="round"/>
+      <text x="203" y="388" font-size="15" fill="#1264a3">ROADMAP</text>
+      <text x="552" y="363" font-size="13" fill="#616061" text-anchor="end">1 October</text>
+    </g>
+    <g id="row-mei">
+      <rect x="137" y="427" width="36" height="36" rx="8" fill="#8a5cc7"/>
+      <text x="155" y="450" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">MC</text>
+      <circle cx="169" cy="457" r="5" fill="#2bac76" stroke="#eaf3ee" stroke-width="2"/>
+      <text x="181" y="439" font-size="15" font-weight="700" fill="#1d1c1d">mei</text>
+      <rect x="198" y="447" width="56" height="20" rx="3" fill="#f6ecc9"/>
+      <text x="181" y="462" font-size="15" fill="#1d1c1d">Hi <tspan fill="#7a5a00">@jordan</tspan> Everyone is ready for the demo, here are</text>
+      <text x="181" y="485" font-size="15" fill="#1d1c1d">the notes in case you missed them earlier…</text>
+      <text x="552" y="437" font-size="13" fill="#616061" text-anchor="end">30 September</text>
+    </g>
+    <g id="row-lena">
+      <rect x="137" y="524" width="36" height="36" rx="8" fill="#2f9a8f"/>
+      <text x="155" y="547" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">LF</text>
+      <circle cx="169" cy="554" r="5" fill="#2bac76" stroke="#eaf3ee" stroke-width="2"/>
+      <text x="181" y="536" font-size="15" font-weight="700" fill="#1d1c1d">lena</text>
+      <text x="181" y="559" font-size="15" fill="#1d1c1d">Thanks!</text>
+      <text x="521" y="534" font-size="13" font-weight="700" fill="#1d1c1d" text-anchor="end">29 September</text>
+      <rect x="527" y="521" width="25" height="18" rx="9" fill="#0f6b4a"/>
+      <text x="539.5" y="534.5" font-size="11.5" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+    </g>
+    <g id="row-group-lena-kofi-rafael">
+      <rect x="137" y="597" width="24" height="24" rx="5" fill="#2f9a8f"/>
+      <text x="149" y="613" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">LF</text>
+      <rect x="148.5" y="607.5" width="25" height="25" rx="5" fill="#b0603a" stroke="#eaf3ee" stroke-width="1.5"/>
+      <text x="161" y="624" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">KM</text>
+      <text x="181" y="610" font-size="15" font-weight="700" fill="#1d1c1d">lena, kofi, rafael</text>
+      <text x="181" y="633" font-size="15" fill="#1d1c1d">Room A is booked for Tuesday and Room C for Friday.</text>
+      <text x="181" y="656" font-size="15" fill="#1d1c1d">Both have the projector and a spare whiteboard</text>
+      <text x="552" y="608" font-size="13" fill="#616061" text-anchor="end">27 September</text>
+    </g>
+    <g id="row-group-diego-amara">
+      <rect x="137" y="693" width="24" height="24" rx="5" fill="#5b9e4d"/>
+      <text x="149" y="709" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">DR</text>
+      <rect x="148.5" y="703.5" width="25" height="25" rx="5" fill="#d0743a" stroke="#eaf3ee" stroke-width="1.5"/>
+      <text x="161" y="720" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">AO</text>
+      <text x="181" y="706" font-size="15" font-weight="700" fill="#1d1c1d">diego, amara</text>
+      <text x="181" y="729" font-size="15" fill="#1d1c1d">You: Sounds good</text>
+      <text x="552" y="704" font-size="13" fill="#616061" text-anchor="end">23 September</text>
+    </g>
+    <g id="row-rafael">
+      <rect x="137" y="768" width="36" height="36" rx="8" fill="#3f6fa0"/>
+      <text x="155" y="791" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">RC</text>
+      <circle cx="169" cy="798" r="5" fill="#2bac76" stroke="#eaf3ee" stroke-width="2"/>
+      <text x="181" y="780" font-size="15" font-weight="700" fill="#1d1c1d">rafael</text>
+      <text x="181" y="803" font-size="15" fill="#1d1c1d">shall I ping Priya?</text>
+      <text x="552" y="778" font-size="13" fill="#616061" text-anchor="end">23 September</text>
+    </g>
+  </g>
+
+  <g id="empty-state">
+    <line x1="568.5" y1="32" x2="568.5" y2="838" stroke="#e3e8e5"/>
+    <ellipse cx="935" cy="440" rx="130" ry="110" fill="url(#glow)"/>
+    <!-- side/depth -->
+    <path d="M845 418 V448 Q845 490 935 500 Q1022 495 1022 448 V418 Z" fill="url(#bubbleSide)"/>
+    <path d="M853 463 L852 500 Q852 506 860 504 L905 490 L905 466 Z" fill="#6aa3dc"/>
+    <!-- top face -->
+    <path d="M933 366 C986 366 1023 389 1023 418 C1023 449 984 470 933 470 C921 470 910 469 900 467 L860 472 Q852 473 854 465 L860 445 C849 437 843 428 843 418 C843 389 880 366 933 366 Z" fill="url(#bubbleTop)"/>
+    <g fill="#2b65a6">
+      <ellipse cx="898" cy="417" rx="9.5" ry="5.5"/>
+      <ellipse cx="933" cy="417" rx="9.5" ry="5.5"/>
+      <ellipse cx="968" cy="417" rx="9.5" ry="5.5"/>
+    </g>
+  </g>
+</svg>
