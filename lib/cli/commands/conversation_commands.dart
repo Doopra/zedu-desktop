@@ -41,6 +41,11 @@ final Map<String, CliCommandSpec> conversationCliCommands = {
     'Search every channel and conversation in the workspace, newest first.',
     _searchMessages,
   ),
+  'group-dm-messages': CliCommandSpec(
+    '--group-dm-messages <channel id> [--page <n>]',
+    "A page of a group DM's messages, newest first (the /group-dms route).",
+    _groupDmMessages,
+  ),
   'threads': CliCommandSpec(
     '--threads [--page <n>]',
     "One page of the workspace's Threads view.",
@@ -402,3 +407,19 @@ Map<String, Object?> _inboxItem(InboxItem item) => {
   'preview': item.preview,
   'last_activity_at': item.lastActivityAt.toUtc().toIso8601String(),
 };
+
+Future<Object?> _groupDmMessages(CliContext context) async {
+  final channelId = context.required(0, 'a group DM channel id');
+  final page = context.args.intOption('page', 1);
+  await context.orgId();
+  final messages = await cliApi(
+    () => context.container
+        .read(dmRepositoryProvider)
+        .getMessages(channelId, page: page, isGroup: true),
+  );
+  return {
+    'channel_id': channelId,
+    'page': page,
+    'messages': [for (final m in messages) CliJson.dmMessage(m)],
+  };
+}
