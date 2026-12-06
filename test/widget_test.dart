@@ -13,12 +13,31 @@ class FakeSmokeCreditsNotifier extends CreditsNotifier {
   CreditsState build() => const CreditsState();
 }
 
+/// The App starts these background pollers on boot; they talk to the server,
+/// so the smoke test swaps them for ones that do nothing.
+class FakeSmokeDmPoller extends DmNotificationPollerNotifier {
+  @override
+  void build() {}
+}
+
+class FakeSmokeRealtimeNotifications extends RealtimeNotificationsNotifier {
+  @override
+  void build() {}
+}
+
 void main() {
   group('App Startup Smoke Test', () {
     testWidgets('mounts root App and renders initial login route', (
       WidgetTester tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      // Providers read the app config from the locator; mock data keeps the
+      // boot off the network.
+      locator.registerSingleton<AppConfig>(
+        const AppConfig(apiBaseUrl: 'http://localhost', usesMockData: true),
+      );
+      addTearDown(locator.reset);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -26,6 +45,13 @@ void main() {
             authNotifierProvider.overrideWith(() => FakeSmokeAuthNotifier()),
             creditsNotifierProvider.overrideWith(
               () => FakeSmokeCreditsNotifier(),
+            ),
+            dmNotificationPollerProvider.overrideWith(
+              () => FakeSmokeDmPoller(),
+            ),
+            channelUnreadPollerProvider.overrideWith((ref) {}),
+            realtimeNotificationsProvider.overrideWith(
+              () => FakeSmokeRealtimeNotifications(),
             ),
           ],
           child: const App(),
