@@ -11,4 +11,5 @@ export 'conversation_links_dialog.dart';
 export 'message_links.dart';
 export 'offline_status_indicator.dart';
 export 'report_content.dart';
+export 'tray_close_notice.dart';
 export 'app_avatar.dart';
