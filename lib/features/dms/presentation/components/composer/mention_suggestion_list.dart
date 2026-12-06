@@ -156,20 +156,22 @@ class _MentionSuggestionListState extends State<MentionSuggestionList> {
                             CircleAvatar(
                               radius: 14,
                               backgroundColor: colors.primary,
-                              backgroundImage:
+                              foregroundImage:
                                   p.avatarUrl != null && p.avatarUrl!.isNotEmpty
                                   ? NetworkImage(p.avatarUrl!)
                                   : null,
-                              child: p.avatarUrl == null || p.avatarUrl!.isEmpty
-                                  ? Text(
-                                      initial,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    )
+                              onForegroundImageError:
+                                  p.avatarUrl != null && p.avatarUrl!.isNotEmpty
+                                  ? ignoreAvatarError
                                   : null,
+                              child: Text(
+                                initial,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                           const SizedBox(width: 10),
                           // Long usernames and emails are ellipsized instead

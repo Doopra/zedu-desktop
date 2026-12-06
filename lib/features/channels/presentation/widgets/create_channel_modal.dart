@@ -48,7 +48,12 @@ class _CreateChannelModalState extends ConsumerState<CreateChannelModal> {
         );
     if (!mounted) return;
     switch (result) {
-      case Success<Channel>():
+      case Success<Channel>(value: final channel):
+        // Open the new channel rather than leaving the old chat on screen
+        // (Ziki #3048).
+        ref
+            .read(activeChatProvider.notifier)
+            .selectChannel(channel.name, channelId: channel.id);
         final overlay = Overlay.of(context, rootOverlay: true);
         Navigator.of(context).pop();
         AppToastService.showWith(
@@ -57,12 +62,14 @@ class _CreateChannelModalState extends ConsumerState<CreateChannelModal> {
           message: 'Channel created',
         );
       case Failure<Channel>(:final error):
+        const fallback = 'Could not create the channel. Please try again.';
+        // An empty server message would leave the dialog silent.
+        final message = error.friendlyMessage.trim();
         setState(() {
           _isCreating = false;
           _errorMessage = switch (error.kind) {
-            ApiFailureKind.unknown || ApiFailureKind.parsing =>
-              'Could not create the channel. Please try again.',
-            _ => error.friendlyMessage,
+            ApiFailureKind.unknown || ApiFailureKind.parsing => fallback,
+            _ => message.isEmpty ? fallback : message,
           };
         });
     }
@@ -78,6 +85,9 @@ class _CreateChannelModalState extends ConsumerState<CreateChannelModal> {
     return Dialog(
       backgroundColor: colors.background,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      // A smaller margin than the default 40px, so the dialog still fits a
+      // narrow window; its content scrolls when the window is short.
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       child: SizedBox(
         width: 400,
         child: ListView(
@@ -110,6 +120,7 @@ class _CreateChannelModalState extends ConsumerState<CreateChannelModal> {
             const SizedBox(height: 8),
             TextField(
               controller: _nameController,
+              // Ready to type on open, and Enter creates the channel.
               autofocus: true,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) {
@@ -144,6 +155,7 @@ class _CreateChannelModalState extends ConsumerState<CreateChannelModal> {
             TextField(
               controller: _descController,
               decoration: InputDecoration(
+                hintText: 'Describe what this channel is for',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -166,6 +178,7 @@ class _CreateChannelModalState extends ConsumerState<CreateChannelModal> {
             TextField(
               controller: _topicController,
               decoration: InputDecoration(
+                hintText: 'e.g. Weekly project updates',
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -214,8 +227,11 @@ class _CreateChannelModalState extends ConsumerState<CreateChannelModal> {
               ),
             ],
             const SizedBox(height: 32),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              spacing: 16,
+              overflowSpacing: 8,
+              overflowAlignment: OverflowBarAlignment.end,
               children: [
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -226,7 +242,6 @@ class _CreateChannelModalState extends ConsumerState<CreateChannelModal> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
                 ElevatedButton(
                   onPressed: isLoading ? null : _createChannel,
                   style: ElevatedButton.styleFrom(
