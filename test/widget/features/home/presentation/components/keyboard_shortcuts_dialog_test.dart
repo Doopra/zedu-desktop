@@ -42,4 +42,19 @@ void main() {
 
     debugDefaultTargetPlatformOverride = null;
   });
+
+  testWidgets('lists Ctrl+, for Settings (#3436)', (tester) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+
+    await tester.pumpWidget(
+      buildTestMaterialApp(const KeyboardShortcutsDialog()),
+    );
+
+    expect(keysFor(tester, 'Open Settings'), ['Ctrl', ',']);
+
+    debugDefaultTargetPlatformOverride = null;
+  });
 }
