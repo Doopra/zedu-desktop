@@ -38,7 +38,9 @@ class _ChannelSystemNoticeState extends State<ChannelSystemNotice> {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final time = widget.message.createdAt;
-    final textStyle = TextStyle(fontSize: 13, color: colors.textHint);
+    final textStyle = AppTextStyles.secondary.copyWith(
+      color: colors.textSecondary.withValues(alpha: 0.7),
+    );
     final nameStyle = textStyle.copyWith(
       fontWeight: FontWeight.w600,
       color: colors.textSecondary,
@@ -54,20 +56,20 @@ class _ChannelSystemNoticeState extends State<ChannelSystemNotice> {
     ];
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           // Lines up with the avatars of normal messages.
           SizedBox(
-            width: 32,
+            width: AppSizes.avatar36,
             child: Icon(
               Icons.person_add_alt_1_outlined,
               size: 14,
               color: colors.textHint,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppSpacing.s8),
           Expanded(
             child: Text.rich(TextSpan(style: textStyle, children: spans)),
           ),

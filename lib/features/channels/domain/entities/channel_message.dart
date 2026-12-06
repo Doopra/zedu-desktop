@@ -34,6 +34,7 @@ class ChannelMessage {
   final DateTime? createdAt;
   final String? status;
   final List<dynamic> media;
+  final List<dynamic> mentions;
 
   /// The message's thread id, which the edit and delete routes take.
   final String? threadId;
@@ -49,6 +50,20 @@ class ChannelMessage {
   /// Whether the message was changed after it was sent.
   final bool edited;
 
+  /// How many replies the message's thread has (`message_count`).
+  final int replyCount;
+
+  /// The people who replied most recently, one entry each, newest first
+  /// (`messages`), for the avatars beside "N replies".
+  final List<ChannelReplier> repliers;
+
+  /// When the latest reply was sent (`last_reply`).
+  final DateTime? lastReplyAt;
+
+  /// For a reply inside a thread: the parent message's id. Null for a
+  /// message in the channel itself.
+  final String? parentId;
+
   const ChannelMessage({
     this.id,
     required this.senderName,
@@ -59,12 +74,20 @@ class ChannelMessage {
     this.status,
 
     this.media = const [],
+    this.mentions = const [],
     this.threadId,
     this.userId,
     this.reactions = const [],
     this.type,
     this.edited = false,
+    this.replyCount = 0,
+    this.repliers = const [],
+    this.lastReplyAt,
+    this.parentId,
   }) : rawContent = rawContent ?? text;
+
+  /// Whether the message is a reply inside a thread.
+  bool get isReply => parentId != null;
 
   static List<dynamic> mediaFrom(dynamic raw) {
     if (raw is List) {
@@ -157,8 +180,10 @@ class ChannelMessage {
       createdAt: DateTime.tryParse(
         json['created_at']?.toString() ?? '',
       )?.toLocal(),
-      status: json['status']?.toString(),
+      // The server's `status` (always "success") is not the local send state,
+      // which only pending messages carry; a loaded message has been sent.
       media: mediaFrom(json['media'] ?? json['files'] ?? json['attachments']),
+      mentions: mediaFrom(json['mentions']),
       threadId: nonEmpty(json['thread_id']) ?? nonEmpty(json['id']),
       userId: nonEmpty(json['user_id']),
       reactions: [
@@ -167,6 +192,36 @@ class ChannelMessage {
       ],
       type: nonEmpty(json['type']),
       edited: messageWasEdited(json),
+      replyCount: (json['message_count'] as num?)?.toInt() ?? 0,
+      repliers: ChannelReplier.listFrom(json['messages']),
+      lastReplyAt: DateTime.tryParse(
+        json['last_reply']?.toString() ?? '',
+      )?.toLocal(),
+    );
+  }
+
+  /// A reply inside a thread, as returned by
+  /// `GET /threads/{thread_id}/channels/{channel_id}`. Its own id is `id`;
+  /// `thread_id` names the parent message.
+  factory ChannelMessage.replyFromJson(Map<String, dynamic> json) {
+    final message = ChannelMessage.fromJson(json);
+    final id = json['id']?.toString().trim() ?? '';
+    final parent = json['thread_id']?.toString().trim() ?? '';
+    return ChannelMessage(
+      id: id.isEmpty ? null : id,
+      senderName: message.senderName,
+      text: message.text,
+      rawContent: message.rawContent,
+      avatarUrl: message.avatarUrl,
+      createdAt: message.createdAt,
+      media: message.media,
+      mentions: message.mentions,
+      threadId: parent.isEmpty ? null : parent,
+      userId: message.userId,
+      reactions: message.reactions,
+      type: message.type,
+      edited: message.edited,
+      parentId: parent.isEmpty ? null : parent,
     );
   }
 
@@ -229,6 +284,41 @@ class ChannelMessage {
 }
 
 /// A piece of a system notice: plain text, or a person the notice names.
+/// Someone who replied in a thread, for the avatars under its parent.
+class ChannelReplier {
+  const ChannelReplier({required this.name, this.userId, this.avatarUrl});
+
+  final String name;
+  final String? userId;
+  final String? avatarUrl;
+
+  /// One entry per person, in the order given.
+  static List<ChannelReplier> listFrom(Object? raw) {
+    if (raw is! List) return const [];
+    final seen = <String>{};
+    final repliers = <ChannelReplier>[];
+    for (final row in raw.whereType<Map<dynamic, dynamic>>()) {
+      String? field(String key) {
+        final value = row[key]?.toString().trim() ?? '';
+        return value.isEmpty ? null : value;
+      }
+
+      final name =
+          field('full_name') ?? field('username') ?? field('email') ?? '';
+      final userId = field('user_id');
+      if (!seen.add(userId ?? name)) continue;
+      repliers.add(
+        ChannelReplier(
+          name: name,
+          userId: userId,
+          avatarUrl: field('avatar_url') ?? field('default_avatar_url'),
+        ),
+      );
+    }
+    return List.unmodifiable(repliers);
+  }
+}
+
 class ChannelNoticePart {
   final String text;
 

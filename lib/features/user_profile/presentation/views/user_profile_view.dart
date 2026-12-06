@@ -162,7 +162,7 @@ class _ProfileContent extends StatelessWidget {
               ),
               isSaving: state.isSaving,
               onSave: onSaveAccount,
-              // The photo is saved by staging's Edit profile photo flow.
+              // Saves a photo chosen or removed in the Edit profile dialog.
               onSaveAvatar: notifier.updateAvatar,
               onDelete: notifier.deleteAccount,
               status: authenticatedUser?.status,

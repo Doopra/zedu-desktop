@@ -34,6 +34,27 @@ void main() {
     expect(preference.muted, isTrue);
   });
 
+  test('lists the channels muted on this device in a workspace', () async {
+    when(
+      () => api.get<Map<String, dynamic>>(
+        path: '/organisations/org-1/channels/notification-preference',
+        queryParameters: {'device_type': 'desktop'},
+      ),
+    ).thenAnswer(
+      (_) async => const ApiResponseModel(
+        statusCode: 200,
+        data: {
+          'data': [
+            {'channels_id': 'ch-1', 'channel_name': 'general', 'muted': true},
+            {'channels_id': 'ch-2', 'channel_name': 'random', 'muted': false},
+          ],
+        },
+      ),
+    );
+
+    expect(await service.loadMutedChannelIds('org-1'), {'ch-1'});
+  });
+
   test('reads both flags on as all new messages', () {
     final preference = ChannelNotificationPreference.fromJson(const {
       'at_channel': true,

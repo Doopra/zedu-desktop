@@ -75,9 +75,9 @@ class AccountSection extends StatelessWidget {
           title: 'Account',
           subtitle: 'Manage how you appear to others and your sign-in details.',
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: AppSpacing.s24),
         _AccountCard(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.s24),
           child: _ProfileHeader(
             displayName: _displayName,
             username: _handle,
@@ -87,17 +87,19 @@ class AccountSection extends StatelessWidget {
             onEditProfile: () => _openEditor(context),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.s16),
         _AccountCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.s24,
+                  vertical: AppSpacing.s16,
+                ),
                 child: Text(
                   'Personal details',
-                  style: context.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+                  style: AppTextStyles.titleSection.copyWith(
                     color: colors.textPrimary,
                   ),
                 ),
@@ -160,15 +162,15 @@ class AccountSection extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.s16),
         // Kept from the previous Account page (Reduce motion, #ziki-2557).
         const _AccessibilityCard(),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.s16),
         const LaunchAtLoginTile(),
-        const SizedBox(height: 16),
+        const SizedBox(height: AppSpacing.s16),
         _AccountCard(
           borderColor: colors.error.withValues(alpha: 0.35),
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(AppSpacing.s24),
           child: _DeleteAccountRow(
             isSaving: isSaving,
             onDelete: () => _confirmDelete(context, onDelete),
@@ -220,7 +222,7 @@ class _AccountCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: context.colors.background,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadii.r12),
         border: Border.all(color: borderColor ?? context.colors.divider),
       ),
       child: child,
@@ -254,15 +256,12 @@ class _ProfileHeader extends StatelessWidget {
       children: [
         Text(
           displayName.isEmpty ? 'Not set' : displayName,
-          style: context.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: colors.textPrimary,
-          ),
+          style: AppTextStyles.titleView.copyWith(color: colors.textPrimary),
         ),
         if (username.isNotEmpty)
           Text(
             '@$username',
-            style: context.textTheme.bodySmall?.copyWith(
+            style: AppTextStyles.secondary.copyWith(
               color: colors.textSecondary,
             ),
           ),
@@ -275,14 +274,16 @@ class _ProfileHeader extends StatelessWidget {
         OutlinedButton(
           key: const ValueKey('account_change_photo'),
           onPressed: onChangePhoto,
+          // Secondary button (STYLE_GUIDE 6.9).
           style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            fixedSize: const Size.fromHeight(44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            minimumSize: const Size(0, AppSizes.hit36),
+            fixedSize: const Size.fromHeight(AppSizes.hit36),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s12),
             foregroundColor: colors.textPrimary,
+            textStyle: AppTextStyles.bodyStrong,
             side: BorderSide(color: colors.borderOutline),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadii.r8),
             ),
           ),
           child: const Text('Change photo'),
@@ -290,17 +291,19 @@ class _ProfileHeader extends StatelessWidget {
         FilledButton.icon(
           key: const ValueKey('account_edit_profile'),
           onPressed: onEditProfile,
+          // Primary button (STYLE_GUIDE 6.9).
           style: FilledButton.styleFrom(
-            minimumSize: const Size(0, 44),
-            fixedSize: const Size.fromHeight(44),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            minimumSize: const Size(0, AppSizes.hit36),
+            fixedSize: const Size.fromHeight(AppSizes.hit36),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s16),
             backgroundColor: colors.primary,
             foregroundColor: colors.onPrimary,
+            textStyle: AppTextStyles.bodyStrong,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadii.r8),
             ),
           ),
-          icon: const Icon(Icons.edit_outlined, size: 16),
+          icon: const Icon(Icons.edit_outlined, size: AppSizes.icon16),
           label: const Text('Edit profile'),
         ),
       ],
@@ -353,21 +356,20 @@ class _Avatar extends StatelessWidget {
     final fallback = Center(
       child: Text(
         initials,
-        style: TextStyle(
-          fontSize: 32,
-          fontWeight: FontWeight.w600,
+        style: AppTextStyles.titleDialog.copyWith(
           color: context.colors.primary,
         ),
       ),
     );
     return Container(
       key: const ValueKey('account_avatar'),
+      // One-off: the profile photo is the page's largest element, as on web.
       width: 88,
       height: 88,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: context.colors.primaryBg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadii.r12),
         border: Border.all(color: context.colors.divider),
       ),
       child: url.isEmpty
@@ -410,14 +412,11 @@ class _DetailRow extends StatelessWidget {
     final trimmed = value.trim();
     final labelText = Text(
       label,
-      style: context.textTheme.bodySmall?.copyWith(
-        fontWeight: FontWeight.w500,
-        color: colors.textSecondary,
-      ),
+      style: AppTextStyles.secondary.copyWith(color: colors.textSecondary),
     );
     final valueText = Text(
       trimmed.isEmpty ? emptyText : trimmed,
-      style: context.textTheme.bodyMedium?.copyWith(
+      style: AppTextStyles.body.copyWith(
         color: trimmed.isEmpty ? colors.textHint : colors.textPrimary,
       ),
     );
@@ -431,25 +430,28 @@ class _DetailRow extends StatelessWidget {
               onPressed: onTap,
               style: TextButton.styleFrom(
                 foregroundColor: colors.primary,
-                minimumSize: const Size(0, 40),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size(0, AppSizes.hit36),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
+                // Rows with and without an action keep the same height.
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: AppTextStyles.secondaryStrong,
               ),
-              child: Text(
-                actionText,
-                style: const TextStyle(fontWeight: FontWeight.w500),
-              ),
+              child: Text(actionText),
             ),
           )
         : null;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.s24,
+        vertical: AppSpacing.s8,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           // On narrow windows the label sits above the value, as on web.
           final narrow = constraints.maxWidth < 440;
           return ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 40),
+            constraints: const BoxConstraints(minHeight: AppSizes.hit36),
             child: Row(
               children: [
                 if (narrow)
@@ -492,18 +494,13 @@ class _DeleteAccountRow extends StatelessWidget {
       children: [
         Text(
           'Delete account',
-          style: context.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: colors.error,
-          ),
+          style: AppTextStyles.titleSection.copyWith(color: colors.error),
         ),
         const SizedBox(height: 4),
         Text(
           'Your account information will be removed and you will be signed '
           'out. This cannot be undone.',
-          style: context.textTheme.bodySmall?.copyWith(
-            color: colors.textSecondary,
-          ),
+          style: AppTextStyles.secondary.copyWith(color: colors.textSecondary),
         ),
       ],
     );
@@ -558,7 +555,7 @@ class _AccessibilityCard extends ConsumerWidget {
     final colors = context.colors;
 
     return _AccountCard(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(AppSpacing.s24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

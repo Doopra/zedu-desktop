@@ -32,6 +32,40 @@ class _FakeSearchService implements MessageSearchService {
   }
 }
 
+class _SearchChannels extends ChannelNotifier {
+  @override
+  Future<List<Channel>> build() async => [
+    Channel(
+      id: 'c1',
+      name: 'general',
+      description: '',
+      organisationId: 'org-1',
+      ownerId: 'user-1',
+      membersCount: 1,
+    ),
+  ];
+}
+
+class _SearchWorkspace extends WorkspaceNotifier {
+  @override
+  WorkspaceState build() => const WorkspaceState();
+}
+
+class _SearchDms extends DmListNotifier {
+  @override
+  Future<List<DmConversation>> build() async => [
+    for (final type in ['dm', 'group_dm'])
+      DmConversation(
+        channelId: type,
+        username: type,
+        participantId: 'user-1',
+        previewMessage: '',
+        unreadCount: 0,
+        channelType: type,
+      ),
+  ];
+}
+
 void main() {
   late _FakeSearchService service;
   SearchResultModel? opened;
@@ -91,7 +125,104 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final source in ['c1', 'dm', 'group_dm']) {
+    testWidgets(
+      'workspace search routes $source and carries the exact message ID',
+      (tester) async {
+        service.results = [
+          SearchResultModel(
+            id: 'exact-id',
+            content: 'exact result',
+            channelId: source,
+            channelName: source == 'c1' ? 'general' : '',
+            senderName: 'Ada',
+          ),
+        ];
+        final container = ProviderContainer(
+          overrides: [
+            currentOrgIdProvider.overrideWithValue('org-1'),
+            workspaceProvider.overrideWith(_SearchWorkspace.new),
+            creditsOrgIdProvider.overrideWithValue('org-1'),
+            messageSearchServiceProvider.overrideWithValue(service),
+            channelProvider.overrideWith(_SearchChannels.new),
+            dmListProvider.overrideWith(_SearchDms.new),
+          ],
+        );
+        addTearDown(container.dispose);
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: buildTestMaterialApp(
+              Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showMessageSearch(context),
+                    child: const Text('open search'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open search'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('message-search-field')),
+          'exact',
+        );
+        await tester.pump(const Duration(milliseconds: 350));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('exact result'));
+        await tester.pumpAndSettle();
+
+        final target = container.read(messageSearchTargetProvider);
+        expect(target?.channelId, source);
+        expect(target?.messageId, 'exact-id');
+        if (source == 'c1') {
+          expect(container.read(activeChatProvider).channelId, 'c1');
+          expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+        } else {
+          expect(container.read(selectedDmProvider)?.channelId, source);
+          expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
+        }
+      },
+    );
+  }
+
   group('MessageSearchDialog (#2825)', () {
+    testWidgets('shows group and direct message sources with distinct icons', (
+      tester,
+    ) async {
+      service.results = const [
+        SearchResultModel(
+          id: 'm2',
+          content: 'group match',
+          channelId: 'g1',
+          channelName: 'Planning',
+          channelType: 'group_dm',
+          senderName: 'Ada',
+        ),
+        SearchResultModel(
+          id: 'm3',
+          content: 'direct match',
+          channelId: 'd1',
+          channelName: '',
+          channelType: 'dm',
+          senderName: 'Ada',
+        ),
+      ];
+      await openDialog(tester);
+      await tester.enterText(
+        find.byKey(const Key('message-search-field')),
+        'match',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Group DM · Planning'), findsOneWidget);
+      expect(find.text('Direct message'), findsOneWidget);
+      expect(find.byIcon(Icons.group_outlined), findsOneWidget);
+      expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+    });
+
     testWidgets('asks for words or a filter before searching', (tester) async {
       await openDialog(tester);
       expect(

@@ -1,31 +1,17 @@
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
-/// The signed-in user the rail button shows. The session is always set up
-/// before the rail appears; when it can't be (isolated widget tests, where
-/// the app's services aren't registered) the button falls back to no user
-/// instead of failing to build.
-final _railUserProvider = Provider.autoDispose<User?>((ref) {
-  try {
-    return ref.watch(authNotifierProvider).user;
-  } on Object {
-    return null;
-  }
-});
-
 class UserMenuButton extends ConsumerWidget {
   const UserMenuButton({super.key});
-
-  static const double _size = 40;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
+    final user = ref.watch(authNotifierProvider).user;
     final menuState = ref.watch<UserMenuState>(userMenuStateProvider);
     final notificationsPaused = ref.watch(
       notificationSettingsProvider.select((settings) => settings.isDndActive),
     );
-    final user = ref.watch(_railUserProvider);
 
     return GestureDetector(
       onTap: () {
@@ -41,18 +27,7 @@ class UserMenuButton extends ConsumerWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: Container(
-              key: const ValueKey('user_menu_button_avatar'),
-              // Fits inside the 50 px rail (less its 1 px border) with room
-              // to spare, so the button never overflows the rail.
-              width: _size,
-              height: _size,
-              color: colors.sidebar,
-              child: _RailAvatar(
-                avatarUrl: user?.avatarUrl ?? '',
-                name: user?.fullname ?? '',
-              ),
-            ),
+            child: _ProfileAvatar(user: user, colors: colors),
           ),
           Positioned(
             right: 0,
@@ -96,41 +71,62 @@ class UserMenuButton extends ConsumerWidget {
   }
 }
 
-/// The signed-in user's photo, their initials when there is none, or a
-/// person icon when the name is unknown too.
-class _RailAvatar extends StatelessWidget {
-  const _RailAvatar({required this.avatarUrl, required this.name});
+/// The signed-in user's avatar for the profile button: their photo, or their
+/// initials while the photo loads and when it is missing or fails to load.
+class _ProfileAvatar extends StatelessWidget {
+  const _ProfileAvatar({required this.user, required this.colors});
 
-  final String avatarUrl;
-  final String name;
+  final User? user;
+  final AppPalette colors;
+
+  /// Slack's measurements: a 36 px avatar at the foot of the rail.
+  static const double _size = AppSizes.hit36;
+
+  String get _avatarUrl {
+    final avatarUrl = user?.avatarUrl.trim() ?? '';
+    if (avatarUrl.isNotEmpty) return avatarUrl;
+    return user?.defaultAvatarUrl.trim() ?? '';
+  }
+
+  String get _displayName {
+    final fullName = user?.fullname.trim() ?? '';
+    return fullName.isNotEmpty ? fullName : (user?.username ?? '');
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final parts = name
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .take(2);
-    final fallback = parts.isEmpty
-        ? Icon(Icons.person, color: colors.onPrimary, size: 28)
-        : Center(
-            child: Text(
-              parts.map((part) => part.characters.first.toUpperCase()).join(),
-              style: TextStyle(
-                color: colors.onPrimary,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-              ),
+    final url = _avatarUrl;
+    final initials = Text(
+      avatarInitials(_displayName),
+      key: const ValueKey('user_menu_avatar_initials'),
+      style: const TextStyle(
+        color: Colors.white,
+        fontWeight: FontWeight.w600,
+        fontSize: 14,
+      ),
+    );
+
+    return Container(
+      width: _size,
+      height: _size,
+      decoration: BoxDecoration(
+        color: colors.primary,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: initials),
+          if (url.isNotEmpty)
+            Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+                  const SizedBox.shrink(),
             ),
-          );
-    final url = avatarUrl.trim();
-    if (url.isEmpty) return fallback;
-    return Image.network(
-      url,
-      fit: BoxFit.cover,
-      alignment: Alignment.topCenter,
-      errorBuilder: (_, _, _) => fallback,
+        ],
+      ),
     );
   }
 }

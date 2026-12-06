@@ -47,8 +47,15 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
       if (isStale()) return;
 
       // Keep the current selection if it's still in the list (e.g. an org
-      // created while this request was in flight).
-      final previousId = state.selectedWorkspace?.id;
+      // created while this request was in flight). On the first load, start
+      // on the workspace the session is in (the user's current org): the
+      // access token and every org-scoped call the server reads from it are
+      // for that one, whatever comes first in the list.
+      final previousId =
+          state.selectedWorkspace?.id ??
+          (ref.exists(authNotifierProvider)
+              ? ref.read(authNotifierProvider).user?.currentOrg
+              : null);
       final selected = workspaces.isEmpty
           ? null
           : workspaces.firstWhere(

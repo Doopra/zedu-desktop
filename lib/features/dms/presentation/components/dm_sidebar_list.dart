@@ -4,7 +4,9 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class DmSidebarList extends ConsumerStatefulWidget {
-  const DmSidebarList({super.key});
+  const DmSidebarList({super.key, this.channels});
+
+  final Widget? channels;
 
   @override
   ConsumerState<DmSidebarList> createState() => _DmSidebarListState();
@@ -183,116 +185,127 @@ class _DmSidebarListState extends ConsumerState<DmSidebarList> {
             ),
           ),
           Expanded(
-            child:
-                (_debouncedQuery.isEmpty
-                        ? ref.watch(dmListProvider)
-                        : ref.watch(dmSearchResultsProvider(_debouncedQuery)))
-                    .when(
-                      loading: () => const Center(
-                        child: CircularProgressIndicator(color: Colors.white),
-                      ),
-                      error: (err, stack) => Center(
-                        child: Text(
-                          'Failed to load DMs',
-                          style: TextStyle(color: colors.error),
-                        ),
-                      ),
-                      data: (conversations) {
-                        final actions = ref.watch(
-                          dmConversationActionsProvider,
-                        );
-                        // Only the conversation list pages; search has its own.
-                        final loadMoreFailed =
-                            _debouncedQuery.isEmpty &&
-                            ref.read(dmListProvider.notifier).loadMoreFailed;
-                        // Search results keep today's ordering; the chosen
-                        // sort and the unread filter apply to the conversation
-                        // list itself.
-                        final filteringList = _debouncedQuery.isEmpty;
-                        final activeSort = filteringList
-                            ? sort
-                            : DmSort.recentActivity;
-                        final listed = conversations
-                            .where(
-                              (conversation) => !actions.deletedIds.contains(
-                                conversation.channelId,
+            child: NotificationListener<ScrollEndNotification>(
+              onNotification: (notification) {
+                final metrics = notification.metrics;
+                if (notification.depth != 0 ||
+                    metrics.maxScrollExtent <= 0 ||
+                    metrics.pixels < metrics.maxScrollExtent * 0.85) {
+                  return false;
+                }
+                if (_debouncedQuery.isEmpty) {
+                  final notifier = ref.read(dmListProvider.notifier);
+                  if (notifier.hasMore) unawaited(notifier.loadMore());
+                } else {
+                  final notifier = ref.read(
+                    dmSearchResultsProvider(_debouncedQuery).notifier,
+                  );
+                  if (notifier.hasMore) unawaited(notifier.loadMore());
+                }
+                return false;
+              },
+              child: Material(
+                type: MaterialType.transparency,
+                child: CustomScrollView(
+                  key: const ValueKey('dm-sidebar-scroll'),
+                  slivers: [
+                    if (widget.channels != null)
+                      SliverToBoxAdapter(child: widget.channels),
+                    (_debouncedQuery.isEmpty
+                            ? ref.watch(dmListProvider)
+                            : ref.watch(
+                                dmSearchResultsProvider(_debouncedQuery),
+                              ))
+                        .when<Widget>(
+                          loading: () => const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
                               ),
-                            )
-                            .toList();
-                        final visibleConversations =
-                            (filteringList && unreadOnly
-                                  ? unreadConversations(listed)
-                                  : listed)
-                              ..sort(
-                                (a, b) => activeSort.compare(
-                                  a,
-                                  b,
-                                  aPinned: actions.pinnedIds.contains(
-                                    a.channelId,
-                                  ),
-                                  bPinned: actions.pinnedIds.contains(
-                                    b.channelId,
+                            ),
+                          ),
+                          error: (err, stack) => SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Center(
+                              child: Text(
+                                'Failed to load DMs',
+                                style: TextStyle(color: colors.error),
+                              ),
+                            ),
+                          ),
+                          data: (conversations) {
+                            final actions = ref.watch(
+                              dmConversationActionsProvider,
+                            );
+                            // Only the conversation list pages; search has its own.
+                            final loadMoreFailed =
+                                _debouncedQuery.isEmpty &&
+                                ref
+                                    .read(dmListProvider.notifier)
+                                    .loadMoreFailed;
+                            // Search results keep today's ordering; the chosen
+                            // sort and the unread filter apply to the conversation
+                            // list itself.
+                            final filteringList = _debouncedQuery.isEmpty;
+                            final activeSort = filteringList
+                                ? sort
+                                : DmSort.recentActivity;
+                            final listed = conversations
+                                .where(
+                                  (conversation) => !actions.deletedIds
+                                      .contains(conversation.channelId),
+                                )
+                                .toList();
+                            final visibleConversations =
+                                (filteringList && unreadOnly
+                                      ? unreadConversations(listed)
+                                      : listed)
+                                  ..sort(
+                                    (a, b) => activeSort.compare(
+                                      a,
+                                      b,
+                                      aPinned: actions.pinnedIds.contains(
+                                        a.channelId,
+                                      ),
+                                      bPinned: actions.pinnedIds.contains(
+                                        b.channelId,
+                                      ),
+                                    ),
+                                  );
+                            // The user's own space stays at the top, as on web
+                            // and mobile (Ziki #2870).
+                            if (filteringList) {
+                              final own = visibleConversations.indexWhere(
+                                (c) => c.isOwnSpaceFor(userId),
+                              );
+                              if (own > 0) {
+                                visibleConversations.insert(
+                                  0,
+                                  visibleConversations.removeAt(own),
+                                );
+                              }
+                            }
+                            if (visibleConversations.isEmpty) {
+                              return SliverFillRemaining(
+                                hasScrollBody: false,
+                                child: Center(
+                                  child: Text(
+                                    _debouncedQuery.isNotEmpty
+                                        ? 'No conversations match'
+                                        : unreadOnly
+                                        ? 'No unread conversations'
+                                        : 'No recent chats',
+                                    style: TextStyle(
+                                      color: colors.onPrimary.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               );
-                        // The user's own space stays at the top, as on web
-                        // and mobile (Ziki #2870).
-                        if (filteringList) {
-                          final own = visibleConversations.indexWhere(
-                            (c) => c.isOwnSpaceFor(userId),
-                          );
-                          if (own > 0) {
-                            visibleConversations.insert(
-                              0,
-                              visibleConversations.removeAt(own),
-                            );
-                          }
-                        }
-                        if (visibleConversations.isEmpty) {
-                          return Center(
-                            child: Text(
-                              _debouncedQuery.isNotEmpty
-                                  ? 'No conversations match'
-                                  : unreadOnly
-                                  ? 'No unread conversations'
-                                  : 'No recent chats',
-                              style: TextStyle(
-                                color: colors.onPrimary.withValues(alpha: 0.5),
-                              ),
-                            ),
-                          );
-                        }
-                        return NotificationListener<ScrollNotification>(
-                          onNotification: (scrollInfo) {
-                            if (scrollInfo is ScrollEndNotification &&
-                                scrollInfo.metrics.pixels >=
-                                    scrollInfo.metrics.maxScrollExtent * 0.85) {
-                              if (_debouncedQuery.isEmpty) {
-                                final notifier = ref.read(
-                                  dmListProvider.notifier,
-                                );
-                                if (notifier.hasMore) {
-                                  notifier.loadMore();
-                                }
-                              } else {
-                                final notifier = ref.read(
-                                  dmSearchResultsProvider(
-                                    _debouncedQuery,
-                                  ).notifier,
-                                );
-                                if (notifier.hasMore) {
-                                  notifier.loadMore();
-                                }
-                              }
                             }
-                            return false;
-                          },
-                          // Transparent Material so each row's hover and
-                          // selected ink paints above the sidebar colour.
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: ListView.builder(
-                              padding: EdgeInsets.zero,
+                            return SliverList.builder(
                               itemCount:
                                   visibleConversations.length +
                                   (loadMoreFailed ? 1 : 0),
@@ -313,11 +326,13 @@ class _DmSidebarListState extends ConsumerState<DmSidebarList> {
                                   ),
                                 );
                               },
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+                            );
+                          },
+                        ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ],
       ),

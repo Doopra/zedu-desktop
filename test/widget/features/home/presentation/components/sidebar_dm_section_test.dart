@@ -26,6 +26,10 @@ class _FakeAuthNotifier extends AuthNotifier {
   AuthState build() => AuthState(status: AuthStatus.authenticated, user: _me);
 }
 
+class _MockUnreadDmRepository extends Mock implements DmRepository {}
+
+class _MockUnreadNotifications extends Mock implements NotificationService {}
+
 class _FakeDmListNotifier extends DmListNotifier {
   _FakeDmListNotifier(this._conversations);
 
@@ -81,6 +85,8 @@ Future<ProviderContainer> _pump(
   WidgetTester tester, {
   DmListNotifier Function()? dms,
   DmConversationActions actions = const DmConversationActions(),
+  DmRepository? repository,
+  NotificationService? notifications,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -89,7 +95,14 @@ Future<ProviderContainer> _pump(
         activeChatProvider.overrideWith(_FakeActiveChatNotifier.new),
         // The selected DM follows the workspace, which loads from the API.
         currentOrgIdProvider.overrideWithValue('org-1'),
-        dmListProvider.overrideWith(dms ?? () => _FakeDmListNotifier(const [])),
+        if (repository == null)
+          dmListProvider.overrideWith(
+            dms ?? () => _FakeDmListNotifier(const []),
+          )
+        else
+          dmRepositoryProvider.overrideWithValue(repository),
+        if (notifications != null)
+          notificationServiceProvider.overrideWithValue(notifications),
         dmConversationActionsProvider.overrideWith(
           () => _FakeActionsNotifier(actions),
         ),
@@ -123,6 +136,80 @@ void main() {
 
   final older = DateTime(2026, 11, 1);
   final newer = DateTime(2026, 11, 3);
+
+  testWidgets(
+    'new group messages show a badge and opening the group clears it',
+    (tester) async {
+      final repository = _MockUnreadDmRepository();
+      final notifications = _MockUnreadNotifications();
+      final group = DmConversation(
+        channelId: 'group-1',
+        username: 'Planning',
+        participantId: '',
+        channelType: 'group_dm',
+        previewMessage: '',
+        unreadCount: 0,
+      );
+      when(() => repository.getConversations(orgId: 'org-1')).thenAnswer(
+        (_) async => DmConversationsPage(
+          conversations: [group],
+          currentPage: 1,
+          totalPages: 1,
+          totalItems: 1,
+        ),
+      );
+      var messages = <Map<String, dynamic>>[];
+      when(
+        () => repository.getMessages('group-1', page: 1),
+      ).thenAnswer((_) async => messages);
+      when(
+        () => notifications.handleIncomingMessage(any(), any(), any()),
+      ).thenAnswer((_) async {});
+      final container = await _pump(
+        tester,
+        repository: repository,
+        notifications: notifications,
+      );
+      container.read(dmNotificationPollerProvider);
+      try {
+        await tester.pump();
+        expect(find.text('2'), findsNothing);
+
+        messages = [
+          {
+            'id': 'b',
+            'content': 'Second',
+            'user_id': 'other',
+            'created_at': '2026-12-03T10:00:01Z',
+          },
+          {
+            'id': 'a',
+            'content': 'First',
+            'user_id': 'other',
+            'created_at': '2026-12-03T10:00:00Z',
+          },
+        ];
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pump();
+        expect(find.text('2'), findsOneWidget);
+        expect(
+          container.read(dmListProvider).requireValue.single.unreadCount,
+          2,
+        );
+
+        await tester.tap(find.text('Planning'));
+        await tester.pumpAndSettle();
+        expect(find.text('2'), findsNothing);
+        expect(
+          container.read(dmListProvider).requireValue.single.unreadCount,
+          0,
+        );
+      } finally {
+        container.invalidate(dmNotificationPollerProvider);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
 
   testWidgets('shows the Direct messages heading', (tester) async {
     await _pump(tester);
@@ -170,7 +257,9 @@ void main() {
     expect(chidiTop, lessThan(adaTop));
   });
 
-  testWidgets('selecting a DM opens it in the DMs tab', (tester) async {
+  testWidgets('selecting a DM opens it beside the Home sidebar', (
+    tester,
+  ) async {
     final ada = _dm('c-1', 'Ada Okafor', lastReadAt: newer);
     final container = await _pump(
       tester,
@@ -181,7 +270,12 @@ void main() {
     await tester.pump();
 
     expect(container.read(selectedDmProvider)?.channelId, 'c-1');
-    expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
+    // As in Slack, the sidebar stays on Home and the DM opens on the right.
+    expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+    expect(
+      container.read(activeChatProvider).type,
+      ActiveChatType.directMessage,
+    );
   });
 
   testWidgets('shows an empty message when there are no DMs', (tester) async {
@@ -264,7 +358,11 @@ void main() {
       await tester.pump();
 
       expect(container.read(selectedDmProvider)?.channelId, 'c-1');
-      expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
+      expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+      expect(
+        container.read(activeChatProvider).type,
+        ActiveChatType.directMessage,
+      );
     });
   });
 
@@ -295,5 +393,14 @@ void main() {
       tester.getTopLeft(find.text('Bola Ige')).dy,
       lessThan(tester.getTopLeft(find.text('Ada Okafor')).dy),
     );
+  });
+
+  testWidgets('View all DMs opens the DMs tab', (tester) async {
+    final container = await _pump(tester);
+
+    await tester.tap(find.text('View all DMs'));
+    await tester.pump();
+
+    expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
   });
 }

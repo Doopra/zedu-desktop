@@ -32,6 +32,46 @@ void main() {
     );
   });
 
+  group('AppConfig googleClientId placeholder', () {
+    setUpAll(() {
+      // The template value that used to ship in the bundled .env.example.
+      dotenv.loadFromString(
+        envString:
+            'GOOGLE_CLIENT_ID=your-google-client-id-here.apps.googleusercontent.com',
+      );
+    });
+
+    test('fromEnvironment falls back to the desktop id', () {
+      expect(
+        AppConfig.fromEnvironment().googleClientId,
+        kDefaultDesktopGoogleClientId,
+      );
+    });
+
+    test('isUsableGoogleClientId rejects unset and placeholder ids', () {
+      expect(isUsableGoogleClientId(null), isFalse);
+      expect(isUsableGoogleClientId('  '), isFalse);
+      expect(
+        isUsableGoogleClientId('your-id.apps.googleusercontent.com'),
+        isFalse,
+      );
+      expect(isUsableGoogleClientId(kDefaultDesktopGoogleClientId), isTrue);
+    });
+
+    test('the bundled .env.example sets no Google client id', () {
+      final lines = File('.env.example').readAsLinesSync();
+
+      expect(
+        lines.where((line) => line.trim().startsWith('GOOGLE_CLIENT_ID=')),
+        isEmpty,
+      );
+    });
+  });
+
+  test('Google sign-in is on by default, Store builds included', () {
+    expect(kSocialSignInEnabled, isTrue);
+  });
+
   group('AppConfig API host default', () {
     setUpAll(() {
       // Mirror an absent `API_BASE_URL` so fromEnvironment has to fall back.
@@ -88,6 +128,39 @@ void main() {
       final template = File('.env.example').readAsStringSync();
 
       expect(template, isNot(contains('GOOGLE_CLIENT_SECRET')));
+    });
+  });
+
+  group('connectUrlForApi', () {
+    test('uses the realtime server on the API host', () {
+      expect(
+        connectUrlForApi('https://api.staging.zedu.chat/api/v1/'),
+        'wss://api.staging.zedu.chat/centrifugo/connection/websocket',
+      );
+      expect(
+        connectUrlForApi('https://api.zedu.chat/api/v1/'),
+        'wss://api.zedu.chat/centrifugo/connection/websocket',
+      );
+    });
+
+    test('keeps a local port and plain websocket for http', () {
+      expect(
+        connectUrlForApi('http://localhost:8019/api/v1/'),
+        'ws://localhost:8019/centrifugo/connection/websocket',
+      );
+    });
+
+    test('falls back to production for an address with no host', () {
+      expect(connectUrlForApi('not a url'), kDefaultConnectUrl);
+    });
+
+    test('the bundled .env.example leaves CONNECT_URL unset', () {
+      final template = File('.env.example').readAsStringSync();
+
+      expect(
+        template,
+        isNot(contains(RegExp(r'^CONNECT_URL=', multiLine: true))),
+      );
     });
   });
 }
