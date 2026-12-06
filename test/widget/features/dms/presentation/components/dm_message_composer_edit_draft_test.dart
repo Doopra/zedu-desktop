@@ -75,11 +75,19 @@ void main() {
             dmDraftStoreProvider.overrideWith((ref) => drafts),
           ],
           child: buildTestMaterialApp(
-            Scaffold(
-              body: DmMessageComposer(
-                key: composerKey,
-                recipientName: 'Ada',
-                channelId: 'channel-1',
+            // In the app the chat area watches the history, which keeps it
+            // alive while the composer edits through it.
+            Consumer(
+              builder: (context, ref, child) {
+                ref.watch(chatHistoryProvider('channel-1'));
+                return child!;
+              },
+              child: Scaffold(
+                body: DmMessageComposer(
+                  key: composerKey,
+                  recipientName: 'Ada',
+                  channelId: 'channel-1',
+                ),
               ),
             ),
           ),
