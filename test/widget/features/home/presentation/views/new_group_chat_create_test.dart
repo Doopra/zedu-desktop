@@ -7,6 +7,15 @@ import '../../../../../helpers/helpers.dart';
 
 class _MockChatWebsocketService extends Mock implements ChatWebsocketService {}
 
+/// Stands in for the server, which creates the group and returns its channel.
+class _FakeDmRepository extends Fake implements DmRepository {
+  @override
+  Future<String> createGroupDm({
+    required String orgId,
+    required List<String> participantIds,
+  }) async => 'channel-${participantIds.join('-')}';
+}
+
 class _FakeAuthNotifier extends AuthNotifier {
   @override
   AuthState build() => const AuthState(status: AuthStatus.unauthenticated);
@@ -93,6 +102,7 @@ void main() {
         ),
         currentOrgIdProvider.overrideWithValue('org-1'),
         chatWebsocketProvider.overrideWithValue(ws),
+        dmRepositoryProvider.overrideWithValue(_FakeDmRepository()),
         networkStatusProvider.overrideWith(_OnlineNetworkStatusNotifier.new),
         workspaceProvider.overrideWith(_FakeWorkspaceNotifier.new),
       ],
@@ -117,7 +127,7 @@ void main() {
     }
     await tester.tap(find.widgetWithText(ElevatedButton, 'Create'));
     await tester.pump();
-    // createGroupDm waits 800 ms to imitate a request.
+    // Lets the (faked) server request finish.
     await tester.pump(const Duration(seconds: 1));
   }
 
