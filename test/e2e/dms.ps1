@@ -23,7 +23,8 @@ $dms = Invoke-ZeduCli @('--dms')
 Assert-Exit 'DM list' $dms 0
 $list = @($dms.Json.dms)
 Assert-That 'the DM list has rows' ($list.Count -ge 1) $dms.Raw
-Assert-That 'every row names its participant' (@($list | Where-Object { -not $_.participant_id }).Count -eq 0)
+# Group DMs have no single participant.
+Assert-That 'every one-to-one row names its participant' (@($list | Where-Object { $_.channel_type -notmatch 'group' -and -not $_.participant_id }).Count -eq 0)
 
 $started = @($list | Where-Object { $_.started })
 if ($started.Count -gt 0) {
@@ -44,6 +45,25 @@ if ($notStarted.Count -gt 0) {
     Assert-Exit 'history of the DM just started' $history 0
 } else {
     Skip-Test 'start a DM' 'everyone in the list has been messaged'
+}
+
+# Group DM (#2315): created on the server, as web's New chat does. The server
+# reuses the group with the same members, so repeat runs add nothing new.
+$oneMember = Invoke-ZeduCli @('--group-dm-create', 'someone')
+Assert-Exit 'a group needs at least two other people' $oneMember 2
+$others = @($list | Where-Object { $_.started -and $_.participant_id -and $_.participant_id -ne $me.id -and $_.channel_type -notmatch 'group' } |
+    Select-Object -ExpandProperty participant_id -Unique)
+if ($others.Count -ge 2) {
+    $group = Invoke-ZeduCli @('--group-dm-create', $others[0], $others[1])
+    Assert-Exit 'create a group DM' $group 0
+    Assert-That 'creating it gives a channel id' ([bool]$group.Json.channel_id) $group.Raw
+    $again = Invoke-ZeduCli @('--group-dm-create', $others[1], $others[0])
+    Assert-Exit 'create the same group DM again' $again 0
+    Assert-That 'the same members give the same group' ($again.Json.channel_id -eq $group.Json.channel_id) $again.Raw
+    $withGroup = Invoke-ZeduCli @('--dms')
+    Assert-That 'the group is in the DM list' (@($withGroup.Json.dms.channel_id) -contains $group.Json.channel_id) $withGroup.Raw
+} else {
+    Skip-Test 'create a group DM' 'fewer than two people with a started DM'
 }
 
 $bad = Invoke-ZeduCli @('--dm-messages', 'no-such-channel')

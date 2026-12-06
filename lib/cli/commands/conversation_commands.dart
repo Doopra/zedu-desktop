@@ -36,6 +36,12 @@ final Map<String, CliCommandSpec> conversationCliCommands = {
     'Forward a DM message (text, files and mentions) to a DM or channel.',
     _dmForward,
   ),
+  'group-dm-create': CliCommandSpec(
+    '--group-dm-create <user id> <user id> [<user id> ...]',
+    'Create (or reuse) the group DM with these people and you; prints its '
+        'channel id.',
+    _groupDmCreate,
+  ),
   'search-messages': CliCommandSpec(
     '--search-messages <query> [--page <n>]',
     'Search every channel and conversation in the workspace, newest first.',
@@ -104,6 +110,23 @@ Future<Object?> _dmMessage(CliContext context) async {
   await context.orgId();
   final message = await _findDmMessage(context, channelId, messageId);
   return {'channel_id': channelId, 'message': _dmMessageDetail(message)};
+}
+
+Future<Object?> _groupDmCreate(CliContext context) async {
+  final ids = context.args.positional;
+  if (ids.length < 2) {
+    throw const CliError(
+      'Name at least two user ids.',
+      exitCode: CliExit.usage,
+    );
+  }
+  final orgId = await context.orgId();
+  final channelId = await cliApi(
+    () => context.container
+        .read(dmRepositoryProvider)
+        .createGroupDm(orgId: orgId, participantIds: ids),
+  );
+  return {'channel_id': channelId, 'participants': ids};
 }
 
 Future<Object?> _dmSearch(CliContext context) async {
