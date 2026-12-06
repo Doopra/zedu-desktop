@@ -24,6 +24,10 @@ class _VirtualAttachment extends Fake implements XFile {
   @override
   String get name => 'virtual-attachment.txt';
 
+  // The attachment preview reads it to tell images from other files.
+  @override
+  String? get mimeType => 'text/plain';
+
   @override
   Future<int> length() async => 4;
 }
@@ -38,7 +42,12 @@ class _ComposerFiles extends ComposerFileStore {
   }
 }
 
-Future<TextField> pumpComposer(WidgetTester tester) async {
+/// Pumps the composer. Its formatting row opens from the Aa button, as in
+/// Slack; [formatting] opens it so the toolbar tests can use its buttons.
+Future<TextField> pumpComposer(
+  WidgetTester tester, {
+  bool formatting = true,
+}) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -57,6 +66,10 @@ Future<TextField> pumpComposer(WidgetTester tester) async {
       ),
     ),
   );
+  if (formatting) {
+    await tester.tap(find.byKey(const Key('dm_composer_formatting_toggle')));
+    await tester.pump();
+  }
   return tester.widget<TextField>(find.byType(TextField));
 }
 
@@ -91,6 +104,13 @@ Future<void> tapDivider(WidgetTester tester) async {
   await tester.tap(find.byTooltip('Divider'));
   // Let the composer's debounced draft save run.
   await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// Pumps [buildComposerUnderTest] with the formatting row open.
+Future<void> pumpComposerUnderTest(WidgetTester tester) async {
+  await tester.pumpWidget(buildComposerUnderTest());
+  await tester.tap(find.byKey(const Key('dm_composer_formatting_toggle')));
+  await tester.pump();
 }
 
 Widget buildComposerUnderTest() {
@@ -271,7 +291,7 @@ void main() {
 
     for (final example in cases) {
       testWidgets(example.name, (tester) async {
-        await tester.pumpWidget(buildComposerUnderTest());
+        await pumpComposerUnderTest(tester);
         await typeAndSelect(tester, example.text, selection: example.selection);
 
         await tester.tap(find.byTooltip('Block quote'));
@@ -361,7 +381,7 @@ void main() {
     testWidgets('Ctrl+B wraps the selected text in bold markers', (
       tester,
     ) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       await typeAndSelect(tester, 'hello');
 
       await pressShortcut(tester, LogicalKeyboardKey.keyB);
@@ -372,7 +392,7 @@ void main() {
     testWidgets('Ctrl+I wraps the selected text in italic markers', (
       tester,
     ) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       await typeAndSelect(tester, 'hello');
 
       await pressShortcut(tester, LogicalKeyboardKey.keyI);
@@ -381,7 +401,7 @@ void main() {
     });
 
     testWidgets('Cmd+B works the same as Ctrl+B', (tester) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       await typeAndSelect(tester, 'hello');
 
       await pressShortcut(
@@ -396,7 +416,7 @@ void main() {
     testWidgets('with no selection, inserts markers with cursor between', (
       tester,
     ) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       await typeAndSelect(
         tester,
         'hi ',
@@ -442,7 +462,7 @@ void main() {
       testWidgets('${format.tooltip}: a second click ends the run', (
         tester,
       ) async {
-        await tester.pumpWidget(buildComposerUnderTest());
+        await pumpComposerUnderTest(tester);
         await typeAndSelect(
           tester,
           '',
@@ -467,7 +487,7 @@ void main() {
       testWidgets('${format.tooltip}: two clicks in a row leave no markers', (
         tester,
       ) async {
-        await tester.pumpWidget(buildComposerUnderTest());
+        await pumpComposerUnderTest(tester);
         await typeAndSelect(
           tester,
           'hi ',
@@ -486,7 +506,7 @@ void main() {
     }
 
     testWidgets('closes a run that has no closing marker yet', (tester) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       await typeAndSelect(
         tester,
         '**bold',
@@ -505,7 +525,7 @@ void main() {
     testWidgets('Italic inside a bold run still starts an italic pair', (
       tester,
     ) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       await typeAndSelect(
         tester,
         '**bold**',
@@ -522,7 +542,7 @@ void main() {
     });
 
     testWidgets('Ctrl+B also ends the bold run', (tester) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       await typeAndSelect(
         tester,
         '**bold**',
@@ -724,14 +744,21 @@ void main() {
       await tester.pump();
 
       expect(recorder.recordedPaths, hasLength(1));
-      expect(sendIcon().color, AppPalette.light.primary);
+      expect(sendIcon().color, AppPalette.light.onPrimary);
     });
 
     testWidgets('tapping formatting help button opens FormattingHelpDialog', (
       tester,
     ) async {
-      await pumpComposer(tester);
+      await pumpComposer(tester, formatting: false);
 
+      // The formatting row, with its help button, opens from the Aa button.
+      expect(
+        find.byKey(const Key('dm_composer_formatting_help_button')),
+        findsNothing,
+      );
+      await tester.tap(find.byKey(const Key('dm_composer_formatting_toggle')));
+      await tester.pump();
       expect(
         find.byKey(const Key('dm_composer_formatting_help_button')),
         findsOneWidget,
@@ -754,7 +781,7 @@ void main() {
     testWidgets('a short draft keeps the compact single-line height', (
       tester,
     ) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       final emptyHeight = fieldHeight(tester);
 
       await tester.enterText(find.byType(TextField), 'Hi Ada');
@@ -766,7 +793,7 @@ void main() {
     testWidgets('a long draft stops growing at eight lines and scrolls', (
       tester,
     ) async {
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       final shortHeight = fieldHeight(tester);
       final draft = List.generate(40, (i) => 'Line ${i + 1}').join('\n');
 
@@ -777,7 +804,8 @@ void main() {
       expect(field.maxLines, 8);
       final cappedHeight = fieldHeight(tester);
       expect(cappedHeight, greaterThan(shortHeight));
-      expect(cappedHeight, lessThan(200));
+      // Eight 22 px lines plus the field's 12 px top and bottom padding.
+      expect(cappedHeight, lessThanOrEqualTo(8 * 22 + 24));
       expect(composerController(tester).text, draft);
 
       final internalScroll = find.descendant(
@@ -798,7 +826,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(buildComposerUnderTest());
+      await pumpComposerUnderTest(tester);
       await tester.enterText(
         find.byType(TextField),
         List.generate(40, (i) => 'Line ${i + 1}').join('\n'),

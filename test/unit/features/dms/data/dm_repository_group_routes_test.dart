@@ -63,7 +63,7 @@ void main() {
 
       verify(
         () => api.get<Map<String, dynamic>>(
-          path: '/channels/d1/messages',
+          path: '/dms/channels/d1/threads',
           queryParameters: any(named: 'queryParameters'),
         ),
       ).called(1);

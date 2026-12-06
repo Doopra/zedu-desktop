@@ -80,7 +80,7 @@ void main() {
       () => repo.getRolesAndPermissions(orgId: any(named: 'orgId')),
     ).thenAnswer((_) async => const Success(<RolePermission>[]));
     when(
-      () => repo.getBillingInfo(),
+      () => repo.getBillingInfo(orgId: any(named: 'orgId')),
     ).thenAnswer((_) async => Success(BillingInfo.empty()));
   });
 

@@ -103,7 +103,10 @@ class AppRouter {
       GoRoute(path: login, builder: (context, state) => const LoginView()),
       GoRoute(
         path: magicLinkRequest,
-        builder: (context, state) => const MagicLinkRequestView(),
+        // The login form passes its Remember-me choice as `extra`.
+        builder: (context, state) => MagicLinkRequestView(
+          rememberMe: state.extra is bool ? state.extra! as bool : true,
+        ),
       ),
       GoRoute(
         path: magicLinkSent,
@@ -118,8 +121,16 @@ class AppRouter {
       ),
 
       GoRoute(path: home, builder: (context, state) => const HomeView()),
-      GoRoute(path: threads, builder: (context, state) => const ThreadsView()),
-      GoRoute(path: later, builder: (context, state) => const LaterView()),
+      GoRoute(
+        path: threads,
+        builder: (context, state) =>
+            const HomeView(initialTab: HomeSidebarType.threads),
+      ),
+      GoRoute(
+        path: later,
+        builder: (context, state) =>
+            const HomeView(initialTab: HomeSidebarType.later),
+      ),
       GoRoute(path: signup, builder: (context, state) => const SignUpView()),
       GoRoute(
         path: forgotPassword,

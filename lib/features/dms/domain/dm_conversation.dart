@@ -1,15 +1,14 @@
+import 'package:zedu/core/core.dart';
+
 class DmConversation {
   final String channelId;
-
-  /// Whether this is a group DM (the server's `group_dm` / `groupdm`), whose
-  /// messages use the /group-dms routes instead of the one-to-one DM ones.
-  bool get isGroup => isGroupChannelType(channelType);
-
   final String username;
   final String participantId;
   final String? participantEmail;
   final String? avatarUrl;
   final String? defaultAvatarUrl;
+  final bool participantOnline;
+  final bool participantDeactivated;
   final String channelType;
   final bool isFavourite;
   final int threadCount;
@@ -27,6 +26,8 @@ class DmConversation {
     this.participantEmail,
     this.avatarUrl,
     this.defaultAvatarUrl,
+    this.participantOnline = false,
+    this.participantDeactivated = false,
     this.channelType = 'dm',
     this.isFavourite = false,
     this.threadCount = 0,
@@ -39,6 +40,16 @@ class DmConversation {
   });
 
   String get displayName => username.isNotEmpty ? username : 'Unknown';
+
+  bool get isGroupConversation => channelType.toLowerCase().contains('group');
+
+  int get memberCount => isGroupConversation
+      ? participants
+            .map((member) => member.userId.trim())
+            .where((id) => id.isNotEmpty)
+            .toSet()
+            .length
+      : 0;
 
   /// True when this is the signed-in user's own space: a DM with themselves.
   bool isOwnSpaceFor(String? userId) =>
@@ -67,6 +78,48 @@ class DmConversation {
     return lastReadAt ?? DateTime.fromMillisecondsSinceEpoch(0);
   }
 
+  /// This conversation with [thread] as its newest message, so its preview
+  /// and [lastActivityAt] show it.
+  DmConversation withLatestMessage(
+    DmPreviewThread thread, {
+    int? unreadCount,
+  }) => _withUnread(unreadCount ?? this.unreadCount, thread: thread);
+
+  DmConversation withUnreadCount(int count) => _withUnread(count);
+
+  /// This conversation once the server has given it [channelId], for a DM
+  /// that had no channel yet.
+  DmConversation withChannel(String channelId) =>
+      _withUnread(unreadCount, channelId: channelId);
+
+  DmConversation _withUnread(
+    int count, {
+    DmPreviewThread? thread,
+    String? channelId,
+  }) => DmConversation(
+    channelId: channelId ?? this.channelId,
+    username: username,
+    participantId: participantId,
+    participantEmail: participantEmail,
+    avatarUrl: avatarUrl,
+    defaultAvatarUrl: defaultAvatarUrl,
+    participantOnline: participantOnline,
+    participantDeactivated: participantDeactivated,
+    channelType: channelType,
+    isFavourite: isFavourite,
+    threadCount: threadCount,
+    lastThreadId: lastThreadId,
+    lastReadAt: lastReadAt,
+    previewMessage: thread == null || thread.message.isEmpty
+        ? previewMessage
+        : thread.message,
+    previewThreads: thread == null
+        ? previewThreads
+        : [thread, ...previewThreads],
+    participants: participants,
+    unreadCount: count,
+  );
+
   factory DmConversation.fromJson(Map<String, dynamic> json) {
     final rawThreads = json['preview_thread'];
     final threads = (rawThreads is List ? rawThreads : const <dynamic>[])
@@ -75,19 +128,49 @@ class DmConversation {
         .toList();
 
     final rawParticipants = json['participants'];
-    final participantsList =
+    final participants =
         (rawParticipants is List ? rawParticipants : const <dynamic>[])
-            .whereType<Map<String, dynamic>>()
-            .map(DmParticipant.fromJson)
-            .toList();
+            .whereType<Map<String, dynamic>>();
+    final participantId = json['participant_id'] as String? ?? '';
+    Map<String, dynamic>? matchingParticipant;
+    final participantsList = <DmParticipant>[];
+    for (final participant in participants) {
+      participantsList.add(DmParticipant.fromJson(participant));
+      if (matchingParticipant == null &&
+          participant['user_id'] == participantId) {
+        matchingParticipant = participant;
+      }
+    }
+    final matchingOnline = matchingParticipant == null
+        ? null
+        : readPresenceFlag(matchingParticipant, onlinePresenceKeys);
+    final matchingDeactivated = matchingParticipant == null
+        ? null
+        : readPresenceFlag(matchingParticipant, deactivatedPresenceKeys);
 
     return DmConversation(
       channelId: json['channel_id'] as String? ?? '',
       username: json['username'] as String? ?? '',
-      participantId: json['participant_id'] as String? ?? '',
+      participantId: participantId,
       participantEmail: json['participant_email'] as String?,
       avatarUrl: _nonEmpty(json['avatar_url']),
       defaultAvatarUrl: _nonEmpty(json['default_avatar_url']),
+      participantOnline:
+          matchingOnline ??
+          readPresenceFlag(json, const [
+            'participant_online',
+            'participant_is_online',
+            ...onlinePresenceKeys,
+          ]) ??
+          false,
+      participantDeactivated:
+          matchingDeactivated ??
+          readPresenceFlag(json, const [
+            'participant_deactivated',
+            'participant_is_deactivated',
+            ...deactivatedPresenceKeys,
+          ]) ??
+          false,
       channelType: json['channel_type'] as String? ?? 'dm',
       isFavourite: json['is_favourite'] as bool? ?? false,
       threadCount: json['thread_count'] as int? ?? 0,
@@ -140,11 +223,14 @@ class DmPreviewThread {
       message: json['message'] as String? ?? '',
       userId: json['user_id'] as String? ?? '',
       username: json['username'] as String? ?? '',
-      createdAt: json['created_at'] != null
-          ? DateTime.parse(json['created_at'] as String).toLocal()
-          : DateTime.now(),
+      createdAt: _parseCreatedAt(json['created_at']),
       messageCount: json['message_count'] as int? ?? 0,
     );
+  }
+
+  static DateTime _parseCreatedAt(dynamic value) {
+    if (value is! String) return DateTime.now();
+    return DateTime.tryParse(value)?.toLocal() ?? DateTime.now();
   }
 }
 
@@ -155,6 +241,8 @@ class DmParticipant {
   final String? avatarUrl;
   final String? defaultAvatarUrl;
   final String userType;
+  final bool online;
+  final bool deactivated;
 
   DmParticipant({
     required this.userId,
@@ -163,6 +251,8 @@ class DmParticipant {
     this.avatarUrl,
     this.defaultAvatarUrl,
     this.userType = 'user',
+    this.online = false,
+    this.deactivated = false,
   });
 
   factory DmParticipant.fromJson(Map<String, dynamic> json) {
@@ -173,12 +263,8 @@ class DmParticipant {
       avatarUrl: json['avatar_url'] as String?,
       defaultAvatarUrl: json['default_avatar_url'] as String?,
       userType: json['user_type'] as String? ?? 'user',
+      online: readPresenceFlag(json, onlinePresenceKeys) ?? false,
+      deactivated: readPresenceFlag(json, deactivatedPresenceKeys) ?? false,
     );
   }
 }
-
-/// Whether [channelType] names a group DM ("group_dm", "groupdm", "group-dms").
-bool isGroupChannelType(String channelType) => channelType
-    .toLowerCase()
-    .replaceAll(RegExp(r'[\s_-]'), '')
-    .startsWith('groupdm');

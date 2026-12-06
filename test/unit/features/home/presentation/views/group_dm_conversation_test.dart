@@ -32,7 +32,7 @@ void main() {
       )!;
       expect(conversation.channelId, 'g2');
       expect(conversation.username, 'Chioma, Ife');
-      expect(conversation.isGroup, isTrue);
+      expect(conversation.isGroupConversation, isTrue);
     });
 
     test('is null for an unknown or empty id', () {
@@ -45,16 +45,5 @@ void main() {
         isNull,
       );
     });
-  });
-
-  group('DmConversation.isGroup', () {
-    for (final type in ['group_dm', 'groupdm', 'Group-DMs', 'GROUP_DM']) {
-      test('$type is a group', () => expect(isGroupChannelType(type), isTrue));
-    }
-    for (final type in ['dm', 'channel', '']) {
-      test('"$type" is not a group', () {
-        expect(isGroupChannelType(type), isFalse);
-      });
-    }
   });
 }

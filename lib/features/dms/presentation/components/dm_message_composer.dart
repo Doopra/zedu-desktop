@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Directory, File, Platform;
 
 import 'package:audioplayers/audioplayers.dart'
     show AudioPlayer, DeviceFileSource;
@@ -22,6 +23,16 @@ class DmMessageComposer extends ConsumerStatefulWidget {
   final ValueChanged<String>? onSend;
   final bool isChannel;
 
+  /// Set when the composer replies in a thread: the reply goes here instead
+  /// of into the channel, and the Up arrow does not edit channel messages.
+  /// Returns null once sent, or the error to show.
+  final Future<String?> Function(
+    String text,
+    List<XFile> files,
+    List<dynamic>? mentions,
+  )?
+  onSubmitReply;
+
   /// Recorder used for voice notes. Overridable so tests can avoid the
   /// platform microphone.
   final AudioRecorder? audioRecorder;
@@ -35,6 +46,7 @@ class DmMessageComposer extends ConsumerStatefulWidget {
     this.participants = const [],
     this.onSend,
     this.isChannel = false,
+    this.onSubmitReply,
     this.audioRecorder,
   });
 
@@ -51,6 +63,10 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
 
   /// Whether the plus menu with the less-used actions is open.
   bool _showMoreActions = false;
+
+  /// The formatting row (bold, italic…), opened with the Aa button as in
+  /// Slack. The keyboard shortcuts work while it is closed.
+  bool _showFormatting = false;
   bool _isEditMode = false;
   late final AudioRecorder _audioRecorder;
   bool _isRecording = false;
@@ -469,15 +485,41 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
         // A channel message is a thread: the DM edit route can't change it.
         _saveChannelEdit(_editingMessageId!, text);
       } else {
-        ref
-            .read(chatHistoryProvider(widget.channelId))
-            .saveEdit(_editingMessageId!, text);
+        unawaited(
+          ref
+              .read(chatHistoryProvider(widget.channelId))
+              .saveEdit(_editingMessageId!, text)
+              .then((saved) {
+                if (saved || !mounted) return;
+                AppToastService.show(
+                  context,
+                  type: AppToastType.error,
+                  message:
+                      'Could not save your edit. The message keeps its previous text.',
+                );
+              }),
+        );
       }
       // An edit sends nothing new: the unsent reply and its draft come back,
       // and a waiting voice note or file is kept.
       _exitEditMode();
       _focusNode.requestFocus();
       return;
+    } else if (widget.onSubmitReply case final submitReply?) {
+      unawaited(
+        submitReply(text, [
+          ..._pendingFiles,
+          ?_voiceNote,
+        ], _mentionsIn(text)).then((error) {
+          if (error == null || !mounted) return;
+          AppToastService.show(
+            context,
+            type: AppToastType.error,
+            message: error,
+          );
+        }),
+      );
+      widget.onSend?.call(text);
     } else {
       ref
           .read(chatHistoryProvider(widget.channelId))
@@ -704,7 +746,9 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
       }
     }
 
-    if (key == LogicalKeyboardKey.arrowUp && _controller.text.isEmpty) {
+    if (key == LogicalKeyboardKey.arrowUp &&
+        _controller.text.isEmpty &&
+        widget.onSubmitReply == null) {
       if (widget.isChannel) {
         final own = _lastOwnChannelMessage();
         if (own != null) {
@@ -1088,11 +1132,8 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
     }
   }
 
-  String _formatSeconds(int total) {
-    final minutes = total ~/ 60;
-    final seconds = (total % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
-  }
+  String _formatSeconds(int total) =>
+      formatClockDuration(Duration(seconds: total));
 
   Widget _buildRecordingBar(AppPalette colors) {
     return Padding(
@@ -1250,6 +1291,27 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
         .map((PlatformFile f) => XFile(f.path!, name: f.name))
         .toList();
     await addFiles(picked);
+  }
+
+  /// Attaches the drawn doodle as `Doodle.png` without sending it, so the user
+  /// can add a caption or remove it.
+  Future<void> _openDoodle() async {
+    final png = await showDoodleDialog(context);
+    if (png == null || !mounted) return;
+    // On desktop, XFile.fromData ignores `name` and reports an empty one, so
+    // the doodle is written to its own temp folder to keep `Doodle.png`.
+    XFile file;
+    try {
+      final dir = await Directory.systemTemp.createTemp('zedu_doodle_');
+      final path = '${dir.path}${Platform.pathSeparator}Doodle.png';
+      await File(path).writeAsBytes(png);
+      file = XFile(path, name: 'Doodle.png', mimeType: 'image/png');
+    } catch (_) {
+      file = XFile.fromData(png, name: 'Doodle.png', mimeType: 'image/png');
+    }
+    if (!mounted) return;
+    await addFiles([file]);
+    if (mounted) _focusNode.requestFocus();
   }
 
   void _removeFile(int index) {
@@ -1438,74 +1500,88 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
           ),
 
         Container(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Container(
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: _isEditMode ? colors.primary : colors.primary,
-                width: 1.5,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.s20,
+            0,
+            AppSpacing.s20,
+            AppSpacing.s20,
+          ),
+          child: ListenableBuilder(
+            listenable: _focusNode,
+            builder: (context, child) => Container(
+              decoration: BoxDecoration(
+                color: colors.background,
+                border: Border.all(
+                  color: _isEditMode || _focusNode.hasFocus
+                      ? colors.primary
+                      : colors.borderOutline,
+                ),
+                borderRadius: BorderRadius.circular(AppRadii.r8),
               ),
-              borderRadius: BorderRadius.circular(8),
+              child: child,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  child: Row(
-                    children: [
-                      ToolbarButton(
-                        icon: Icons.format_bold,
-                        tooltip: 'Bold (Ctrl+B)',
-                        onTap: _insertBold,
-                        colors: colors,
-                        isActive: _isBold,
-                      ),
-                      ToolbarButton(
-                        icon: Icons.format_italic,
-                        tooltip: 'Italic (Ctrl+I)',
-                        onTap: _insertItalic,
-                        colors: colors,
-                        isActive: _isItalic,
-                      ),
-                      ToolbarButton(
-                        icon: Icons.strikethrough_s,
-                        tooltip: 'Strikethrough',
-                        onTap: _insertStrikethrough,
-                        colors: colors,
-                        isActive: _isStrikethrough,
-                      ),
-                      ToolbarButton(
-                        icon: Icons.link_rounded,
-                        tooltip: 'Link',
-                        onTap: _insertLink,
-                        colors: colors,
-                      ),
-                      ToolbarButton(
-                        icon: Icons.code_rounded,
-                        tooltip: 'Inline code',
-                        onTap: _insertCode,
-                        colors: colors,
-                        isActive: _isCode,
-                      ),
-                      ToolbarButton(
-                        icon: Icons.format_quote_rounded,
-                        tooltip: 'Block quote',
-                        onTap: _insertQuote,
-                        colors: colors,
-                      ),
-                      const Spacer(),
-                      ToolbarButton(
-                        key: const Key('dm_composer_formatting_help_button'),
-                        icon: Icons.help_outline_rounded,
-                        tooltip: 'Formatting help',
-                        onTap: () => showFormattingHelp(context),
-                        colors: colors,
-                      ),
-                    ],
+                if (_showFormatting) ...[
+                  Container(
+                    height: 36,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Row(
+                      children: [
+                        ToolbarButton(
+                          icon: Icons.format_bold,
+                          tooltip: 'Bold (Ctrl+B)',
+                          onTap: _insertBold,
+                          colors: colors,
+                          isActive: _isBold,
+                        ),
+                        ToolbarButton(
+                          icon: Icons.format_italic,
+                          tooltip: 'Italic (Ctrl+I)',
+                          onTap: _insertItalic,
+                          colors: colors,
+                          isActive: _isItalic,
+                        ),
+                        ToolbarButton(
+                          icon: Icons.strikethrough_s,
+                          tooltip: 'Strikethrough',
+                          onTap: _insertStrikethrough,
+                          colors: colors,
+                          isActive: _isStrikethrough,
+                        ),
+                        ToolbarButton(
+                          icon: Icons.link_rounded,
+                          tooltip: 'Link',
+                          onTap: _insertLink,
+                          colors: colors,
+                        ),
+                        ToolbarButton(
+                          icon: Icons.code_rounded,
+                          tooltip: 'Inline code',
+                          onTap: _insertCode,
+                          colors: colors,
+                          isActive: _isCode,
+                        ),
+                        ToolbarButton(
+                          icon: Icons.format_quote_rounded,
+                          tooltip: 'Block quote',
+                          onTap: _insertQuote,
+                          colors: colors,
+                        ),
+                        const Spacer(),
+                        ToolbarButton(
+                          key: const Key('dm_composer_formatting_help_button'),
+                          icon: Icons.help_outline_rounded,
+                          tooltip: 'Formatting help',
+                          onTap: () => showFormattingHelp(context),
+                          colors: colors,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Divider(height: 12, color: colors.divider),
+                  Divider(height: 1, thickness: 1, color: colors.divider),
+                ],
                 if (_isRecording) _buildRecordingBar(colors),
                 if (_voiceNote != null && !_isRecording)
                   _buildVoicePreviewBar(colors),
@@ -1516,7 +1592,9 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                     colors: colors,
                   ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.s12,
+                  ),
                   child: Focus(
                     onKeyEvent: _handleKeyEvent,
                     child: TextField(
@@ -1528,28 +1606,57 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                         hintText: _isEditMode
                             ? 'Editing message…'
                             : widget.hintText ??
-                                  'Message ${widget.recipientName} · '
-                                      'Enter to send, Shift+Enter for a new line',
-                        hintStyle: TextStyle(
-                          color: colors.textHint.withValues(alpha: 0.75),
-                          fontSize: 12,
+                                  'Message ${widget.recipientName}',
+                        // Slack's placeholder is its text colour at 70%,
+                        // darker than textHint. Blended to an opaque colour
+                        // so its contrast holds in both themes.
+                        hintStyle: AppTextStyles.body.copyWith(
+                          color: Color.alphaBlend(
+                            colors.textPrimary.withValues(alpha: 0.7),
+                            colors.background,
+                          ),
                         ),
                         border: InputBorder.none,
-                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                        isDense: true,
+                        // Slack's spacing: the first line's letters start
+                        // 15 px below the composer's top edge, and the box
+                        // is 80 px tall with one line.
+                        contentPadding: const EdgeInsets.only(
+                          top: AppSpacing.s12,
+                          bottom: AppSpacing.s12,
+                        ),
                       ),
-                      style: TextStyle(
+                      style: AppTextStyles.body.copyWith(
                         color: colors.textPrimary,
-                        fontSize: 13,
-                        height: 1.5,
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Row(
                     children: [
+                      ToolbarButton(
+                        icon: _showMoreActions ? Icons.close : Icons.add,
+                        tooltip: _showMoreActions
+                            ? 'Close more actions'
+                            : 'More actions',
+                        onTap: _toggleMoreActions,
+                        colors: colors,
+                        isActive: _showMoreActions,
+                      ),
+                      ToolbarButton(
+                        key: const Key('dm_composer_formatting_toggle'),
+                        icon: Icons.text_format,
+                        tooltip: _showFormatting
+                            ? 'Hide formatting'
+                            : 'Show formatting',
+                        onTap: () =>
+                            setState(() => _showFormatting = !_showFormatting),
+                        colors: colors,
+                        isActive: _showFormatting,
+                      ),
                       ToolbarButton(
                         icon: Icons.emoji_emotions_outlined,
                         tooltip: 'Emoji (Ctrl/Cmd+Shift+E)',
@@ -1576,16 +1683,6 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                         },
                         colors: colors,
                       ),
-                      const SizedBox(width: 2),
-                      ToolbarButton(
-                        icon: _showMoreActions ? Icons.close : Icons.add,
-                        tooltip: _showMoreActions
-                            ? 'Close more actions'
-                            : 'More actions',
-                        onTap: _toggleMoreActions,
-                        colors: colors,
-                        isActive: _showMoreActions,
-                      ),
                       if (_showMoreActions) ...[
                         ToolbarButton(
                           icon: Icons.attach_file_rounded,
@@ -1593,6 +1690,12 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                           onTap: () => _runMoreAction(_pickFiles),
                           colors: colors,
                           isActive: _pendingFiles.isNotEmpty,
+                        ),
+                        ToolbarButton(
+                          icon: Icons.draw_outlined,
+                          tooltip: 'Draw a doodle',
+                          onTap: () => _runMoreAction(_openDoodle),
+                          colors: colors,
                         ),
                         ToolbarButton(
                           icon: _isRecording
@@ -1623,12 +1726,23 @@ class DmMessageComposerState extends ConsumerState<DmMessageComposer> {
                         message: 'Send message',
                         child: GestureDetector(
                           onTap: hasSendableContent ? _handleSend : null,
-                          child: Icon(
-                            Icons.send_rounded,
-                            color: hasSendableContent
-                                ? colors.primary
-                                : colors.textHint.withValues(alpha: 0.55),
-                            size: 22,
+                          child: Container(
+                            width: AppSizes.hit28,
+                            height: AppSizes.hit28,
+                            margin: const EdgeInsets.only(right: AppSpacing.s2),
+                            decoration: BoxDecoration(
+                              color: hasSendableContent
+                                  ? colors.primary
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(AppRadii.r6),
+                            ),
+                            child: Icon(
+                              Icons.send_rounded,
+                              color: hasSendableContent
+                                  ? colors.onPrimary
+                                  : colors.textHint.withValues(alpha: 0.55),
+                              size: AppSizes.icon16,
+                            ),
                           ),
                         ),
                       ),
