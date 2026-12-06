@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
+
 import '../../../../../helpers/helpers.dart';
 
 // Fake notifier that avoids GetIt/locator setup while remaining type-compatible
@@ -641,6 +642,18 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       expect(find.byType(LoginView), findsNothing);
+    });
+
+    testWidgets('OR divider text uses onSurface at 72% opacity', (
+      tester,
+    ) async {
+      await pumpDesktopLogin(tester, FakeAuthNotifier());
+
+      final orText = tester.widget<Text>(find.text('OR'));
+      final onSurface = Theme.of(
+        tester.element(find.text('OR')),
+      ).colorScheme.onSurface;
+      expect(orText.style?.color, onSurface.withValues(alpha: 0.72));
     });
 
     group('keyboard access to the links', () {
