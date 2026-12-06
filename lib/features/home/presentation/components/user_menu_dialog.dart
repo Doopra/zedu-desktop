@@ -28,6 +28,14 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
     final colors = context.colors;
     final authUser = ref.watch(authNotifierProvider).user;
     final balance = ref.watch(orgCreditBalanceProvider);
+    final workspaceName = ref
+        .watch(workspaceProvider.select((s) => s.selectedWorkspace?.name))
+        ?.trim();
+    // As Slack's menu does. Web's "Invite your cohort" opens a referral link
+    // dialog the desktop app doesn't have; this opens the workspace invite.
+    final inviteTitle = workspaceName == null || workspaceName.isEmpty
+        ? 'Invite people'
+        : 'Invite people to $workspaceName';
     final settings = ref.watch(notificationSettingsProvider);
     final displayName = authUser?.fullname ?? 'AnonymousUser';
     final status = authUser?.status ?? UserStatus.empty;
@@ -357,12 +365,15 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
               // ── Invite, credits and help ───────────────────────────────────
               _MenuItemButton(
                 icon: Icons.person_add_alt_1_outlined,
-                label: 'Invite your cohort',
+                label: inviteTitle,
                 onTap: () {
-                  Navigator.pop(context);
+                  // Closing the menu deactivates this context, so open the
+                  // dialog from the navigator instead.
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
                   showDialog<void>(
-                    context: context,
-                    builder: (_) => const InviteTeammatesModal(),
+                    context: navigator.context,
+                    builder: (_) => InviteTeammatesModal(title: inviteTitle),
                   );
                 },
               ),
@@ -379,25 +390,12 @@ class _UserMenuDialogState extends ConsumerState<UserMenuDialog> {
                 icon: Icons.keyboard_outlined,
                 label: 'Keyboard shortcuts',
                 onTap: () {
-                  Navigator.pop(context);
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
                   showDialog<void>(
-                    context: context,
+                    context: navigator.context,
                     builder: (_) => const KeyboardShortcutsDialog(),
                   );
-                },
-              ),
-              _MenuItemButton(
-                icon: Icons.flag_outlined,
-                label: 'Report a problem',
-                onTap: () async {
-                  Navigator.pop(context);
-                  if (context.mounted) {
-                    await reportContent(
-                      context,
-                      subject: 'Report a problem in Zedu',
-                      details: 'Describe the person, message or problem:',
-                    );
-                  }
                 },
               ),
               const SizedBox(height: 8),

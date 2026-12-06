@@ -2,7 +2,12 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class InviteTeammatesModal extends ConsumerStatefulWidget {
-  const InviteTeammatesModal({super.key});
+  const InviteTeammatesModal({super.key, this.title});
+
+  /// The heading. Defaults to "Add people to #channel", for the open channel
+  /// (or #general); entries that aren't about a channel, such as the profile
+  /// menu, pass their own.
+  final String? title;
 
   @override
   ConsumerState<InviteTeammatesModal> createState() =>
@@ -260,7 +265,7 @@ class _InviteTeammatesModalState extends ConsumerState<InviteTeammatesModal> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Add people to #$channelName',
+                      widget.title ?? 'Add people to #$channelName',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

@@ -7,6 +7,13 @@ import '../../../../../helpers/helpers.dart';
 
 // Fake notifier that avoids GetIt/locator setup while remaining
 // type-compatible with authNotifierProvider.
+class _FakeWorkspaceNotifier extends WorkspaceNotifier {
+  @override
+  WorkspaceState build() => const WorkspaceState(
+    selectedWorkspace: Workspace(id: 'org-1', name: 'Demo Academy', avatar: ''),
+  );
+}
+
 class FakeAuthNotifier extends AuthNotifier {
   FakeAuthNotifier({
     required AuthState initial,
@@ -90,6 +97,7 @@ Widget buildHost(FakeAuthNotifier notifier) {
     overrides: [
       authNotifierProvider.overrideWith(() => notifier),
       orgCreditBalanceProvider.overrideWithValue(0),
+      workspaceProvider.overrideWith(_FakeWorkspaceNotifier.new),
     ],
     child: buildTestMaterialApp(
       Scaffold(
@@ -491,8 +499,9 @@ void main() {
 
       for (final label in [
         'Account settings',
-        'Invite your cohort',
+        'Invite people to Demo Academy',
         'Keyboard shortcuts',
+        // Staging already had it: listed once, not twice.
         'Report a problem',
       ]) {
         expect(find.text(label), findsOneWidget);
@@ -583,6 +592,9 @@ void main() {
               .color!;
 
       Future<void> hoverRow(Finder label) async {
+        // The menu scrolls: bring the row on screen before hovering it.
+        await tester.ensureVisible(row(label));
+        await tester.pumpAndSettle();
         await tester.sendEventToBinding(
           PointerHoverEvent(
             position: tester.getCenter(row(label)),
