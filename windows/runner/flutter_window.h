@@ -15,6 +15,10 @@ class FlutterWindow : public Win32Window {
   explicit FlutterWindow(const flutter::DartProject& project);
   virtual ~FlutterWindow();
 
+  // Keeps the window hidden for the whole run. Used by `--cli`, which prints
+  // its answer and exits without showing any UI.
+  void set_headless(bool headless) { headless_ = headless; }
+
  protected:
   // Win32Window:
   bool OnCreate() override;
@@ -28,6 +32,9 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // True when the window must never be shown (see set_headless).
+  bool headless_ = false;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_
