@@ -220,6 +220,19 @@ class _FakeFilesRepository extends Fake implements FilesRepository {
   @override
   Future<Result<void>> deleteFolder(String id) async => const Success(null);
 
+  final folderRenames = <(String, String)>[];
+  Result<void> folderRenameResult = const Success(null);
+
+  /// Folder names after a rename, by folder id.
+  final folderNames = <String, String>{};
+
+  @override
+  Future<Result<void>> renameFolder(String id, String name) async {
+    folderRenames.add((id, name));
+    if (folderRenameResult is Success) folderNames[id] = name;
+    return folderRenameResult;
+  }
+
   /// What a download returns; complete it to finish the download.
   Completer<Result<void>> download = Completer()..complete(const Success(null));
   void Function(double?)? reportProgress;
@@ -287,7 +300,7 @@ class _FakeFilesRepository extends Fake implements FilesRepository {
         folders: [
           FileFolder(
             id: 'docs',
-            name: 'docs',
+            name: folderNames['docs'] ?? 'docs',
             userId: 'u-1',
             itemCount: 1,
             createdAt: DateTime(2026, 11, 1),
@@ -325,10 +338,80 @@ class _FakeFilesRepository extends Fake implements FilesRepository {
   }
 }
 
+/// Lists files and folders ten to a page, as the server does, and drops
+/// the ones that are deleted or moved, so the last page can empty out
+/// (Ziki #2710).
+class _PagedFilesRepository extends _FakeFilesRepository {
+  _PagedFilesRepository({int files = 11, int folders = 1})
+    : pagedFiles = [
+        for (var i = 1; i <= files; i++)
+          WorkspaceFile(id: 'p-$i', name: 'file-$i.png', userId: 'u-1'),
+      ],
+      pagedFolders = [
+        for (var i = 1; i <= folders; i++)
+          FileFolder(id: 'folder-$i', name: 'folder-$i', userId: 'u-1'),
+      ];
+
+  final List<WorkspaceFile> pagedFiles;
+  final List<FileFolder> pagedFolders;
+
+  static (List<T>, int) _page<T>(List<T> items, int page) {
+    final total = items.isEmpty ? 1 : (items.length + 9) ~/ 10;
+    return (items.skip((page - 1) * 10).take(10).toList(), total);
+  }
+
+  @override
+  Future<Result<FilesPage>> fetchFiles(FilesQuery query) async {
+    queries.add(query);
+    final (files, total) = _page(pagedFiles, query.page);
+    return Success(
+      FilesPage(files: files, currentPage: query.page, totalPages: total),
+    );
+  }
+
+  @override
+  Future<Result<FoldersPage>> fetchFolders({
+    required FilesScope view,
+    String? parentId,
+    int page = 1,
+  }) async {
+    folderRequests.add((view, parentId));
+    if (parentId != null) return const Success(FoldersPage(folders: []));
+    final (folders, total) = _page(pagedFolders, page);
+    return Success(
+      FoldersPage(folders: folders, currentPage: page, totalPages: total),
+    );
+  }
+
+  @override
+  Future<Result<void>> deleteFile(
+    String fileId, {
+    bool permanent = false,
+  }) async {
+    deletes.add((fileId, permanent));
+    pagedFiles.removeWhere((f) => f.id == fileId);
+    return const Success(null);
+  }
+
+  @override
+  Future<Result<void>> moveFile(String fileId, String folderId) async {
+    moves.add((fileId, folderId));
+    pagedFiles.removeWhere((f) => f.id == fileId);
+    return const Success(null);
+  }
+
+  @override
+  Future<Result<void>> deleteFolder(String id) async {
+    pagedFolders.removeWhere((f) => f.id == id);
+    return const Success(null);
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester,
   _FakeFilesRepository repository, {
   String? savePath = '/Users/ada/Downloads/logo.png',
+  ThemeData? theme,
 }) async {
   tester.view.physicalSize = const Size(1600, 1000);
   tester.view.devicePixelRatio = 1;
@@ -346,12 +429,15 @@ Future<void> _pump(
         saveLocationPickerProvider.overrideWithValue((_) async => savePath),
       ],
       child: buildTestMaterialApp(
-        const Scaffold(
-          body: Row(
-            children: [
-              FilesSidebar(),
-              Expanded(child: FilesView()),
-            ],
+        Theme(
+          data: theme ?? AppTheme.light,
+          child: const Scaffold(
+            body: Row(
+              children: [
+                FilesSidebar(),
+                Expanded(child: FilesView()),
+              ],
+            ),
           ),
         ),
       ),
@@ -380,6 +466,34 @@ void main() {
     expect(find.text('1 item'), findsOneWidget);
     expect(repository.folderRequests.last, (FilesScope.all, null));
   });
+
+  for (final (name, theme, palette) in [
+    ('light', AppTheme.light, AppPalette.light),
+    ('dark', AppTheme.dark, AppPalette.dark),
+  ]) {
+    testWidgets('the page and its rows use the $name background', (
+      tester,
+    ) async {
+      await _pump(tester, _FakeFilesRepository(), theme: theme);
+
+      final page = tester.widget<Container>(
+        find
+            .descendant(
+              of: find.byType(FilesView),
+              matching: find.byType(Container),
+            )
+            .first,
+      );
+      expect(page.color, palette.background);
+
+      final folderName = find.text('docs');
+      final row = tester.widget<Material>(
+        find.ancestor(of: folderName, matching: find.byType(Material)).first,
+      );
+      expect(row.color, palette.background);
+      expect(tester.widget<Text>(folderName).style?.color, isNot(row.color));
+    });
+  }
 
   testWidgets('labels the folder item count column Items', (tester) async {
     await _pump(tester, _FakeFilesRepository());
@@ -442,6 +556,9 @@ void main() {
 
     testWidgets('is hidden until a filter is set', (tester) async {
       await _pump(tester, _FakeFilesRepository());
+      // The filters only show on the Files tab.
+      await tester.tap(find.text('Files').last);
+      await tester.pumpAndSettle();
 
       expect(resetButton(), findsNothing);
 
@@ -519,14 +636,40 @@ void main() {
     final repository = _FakeFilesRepository();
     await _pump(tester, repository);
 
+    await tester.tap(find.text('Files').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('File Type'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Images').last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Files').last);
-    await tester.pumpAndSettle();
 
     expect(repository.queries.last.category, FileCategory.images);
+  });
+
+  testWidgets('the file filters show on the Files tab only', (tester) async {
+    await _pump(tester, _FakeFilesRepository());
+
+    // The Folders tab: the folders endpoint takes no search, type, date or
+    // sort, so the toolbar would filter nothing there.
+    expect(find.byType(FilesToolbar), findsNothing);
+    expect(find.text('File Type'), findsNothing);
+
+    await tester.tap(find.text('Files').last);
+    await tester.pumpAndSettle();
+    expect(find.byType(FilesToolbar), findsOneWidget);
+    final toolbar = find.byType(FilesToolbar);
+    expect(
+      find.descendant(of: toolbar, matching: find.text('File Type')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: toolbar, matching: find.text('Date Modified')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Folders').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(FilesToolbar), findsNothing);
   });
 
   testWidgets('shows a retry when folders fail to load', (tester) async {
@@ -846,6 +989,74 @@ void main() {
     expect(repository.queries.length, loads + 1);
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
+  });
+
+  group('renaming a folder (Ziki #2719)', () {
+    Finder folderNameField() => find.descendant(
+      of: find.byType(RenameFolderDialog),
+      matching: find.byType(TextField),
+    );
+
+    testWidgets('saves the new name and lists it', (tester) async {
+      final repository = _FakeFilesRepository();
+      await _pump(tester, repository);
+      final loads = repository.folderRequests.length;
+
+      await tester.tap(find.byTooltip('Rename folder'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rename folder'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(folderNameField()).controller!.text,
+        'docs',
+      );
+
+      await tester.enterText(folderNameField(), '  Reports ');
+      await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+      await tester.pumpAndSettle();
+
+      expect(repository.folderRenames, [('docs', 'Reports')]);
+      expect(find.byType(RenameFolderDialog), findsNothing);
+      expect(find.text('Renamed docs to Reports.'), findsOneWidget);
+      expect(repository.folderRequests.length, loads + 1);
+      expect(find.text('Reports'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('keeping the same name renames nothing', (tester) async {
+      final repository = _FakeFilesRepository();
+      await _pump(tester, repository);
+
+      await tester.tap(find.byTooltip('Rename folder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+      await tester.pumpAndSettle();
+
+      expect(repository.folderRenames, isEmpty);
+      expect(find.byType(RenameFolderDialog), findsNothing);
+    });
+
+    testWidgets('a failed rename keeps the dialog open with the reason', (
+      tester,
+    ) async {
+      final repository = _FakeFilesRepository()
+        ..folderRenameResult = const Failure(
+          ApiFailure(
+            message: 'Folder name already exists',
+            kind: ApiFailureKind.client,
+          ),
+        );
+      await _pump(tester, repository);
+
+      await tester.tap(find.byTooltip('Rename folder'));
+      await tester.pumpAndSettle();
+      await tester.enterText(folderNameField(), 'Reports');
+      await tester.tap(find.widgetWithText(FilledButton, 'Rename'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RenameFolderDialog), findsOneWidget);
+      expect(find.textContaining('Could not rename docs.'), findsOneWidget);
+    });
   });
 
   testWidgets('keeping the same name renames nothing', (tester) async {
@@ -1675,5 +1886,140 @@ void main() {
       ),
       findsOneWidget,
     );
+  });
+
+  group('removing the last item on the last page (Ziki #2710)', () {
+    /// Tall enough to show a full page and the page controls.
+    Future<void> pumpTall(
+      WidgetTester tester,
+      _PagedFilesRepository repository,
+    ) async {
+      await _pump(tester, repository);
+      tester.view.physicalSize = const Size(1600, 1800);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openLastFilesPage(WidgetTester tester) async {
+      await openFilesTab(tester);
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pumpAndSettle();
+      expect(find.text('Page 2 of 2'), findsOneWidget);
+      expect(find.text('file-11.png'), findsOneWidget);
+    }
+
+    Future<void> chooseOnLastFile(WidgetTester tester, String label) async {
+      await tester.tap(find.byTooltip('More actions for file-11.png'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    void expectFirstFilesPage() {
+      expect(find.text('No files'), findsNothing);
+      expect(find.text('file-11.png'), findsNothing);
+      expect(find.text('file-1.png'), findsOneWidget);
+      expect(find.text('file-10.png'), findsOneWidget);
+      // One page is left, so there is nothing to page through.
+      expect(find.byTooltip('Previous page'), findsNothing);
+    }
+
+    Future<void> clearSnackBar(WidgetTester tester) async {
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('deleting it goes back to the page that is now last', (
+      tester,
+    ) async {
+      final repository = _PagedFilesRepository();
+      await pumpTall(tester, repository);
+      await openLastFilesPage(tester);
+
+      await chooseOnLastFile(tester, 'Delete');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletes, [('p-11', false)]);
+      expectFirstFilesPage();
+      expect(repository.queries.last.page, 1);
+      await clearSnackBar(tester);
+    });
+
+    testWidgets('moving it into a folder goes back a page', (tester) async {
+      final repository = _PagedFilesRepository();
+      await pumpTall(tester, repository);
+      await openLastFilesPage(tester);
+
+      await chooseOnLastFile(tester, 'Move');
+      await tester.tap(
+        find.descendant(
+          of: find.byType(MoveFileDialog),
+          matching: find.text('folder-1'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Move'));
+      await tester.pumpAndSettle();
+
+      expect(repository.moves, [('p-11', 'folder-1')]);
+      expectFirstFilesPage();
+      await clearSnackBar(tester);
+    });
+
+    testWidgets('deleting it for good in Deleted files goes back a page', (
+      tester,
+    ) async {
+      final repository = _PagedFilesRepository();
+      await pumpTall(tester, repository);
+      await tester.tap(find.text('Deleted files'));
+      await tester.pumpAndSettle();
+      await openLastFilesPage(tester);
+
+      await chooseOnLastFile(tester, 'Delete permanently');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(repository.deletes, [('p-11', true)]);
+      expectFirstFilesPage();
+      await clearSnackBar(tester);
+    });
+
+    testWidgets('No files still shows when the list is really empty', (
+      tester,
+    ) async {
+      final repository = _PagedFilesRepository(files: 1);
+      await pumpTall(tester, repository);
+      await openFilesTab(tester);
+
+      await tester.tap(find.byTooltip('More actions for file-1.png'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No files'), findsOneWidget);
+      await clearSnackBar(tester);
+    });
+
+    testWidgets('deleting the last folder on the last page goes back a page', (
+      tester,
+    ) async {
+      final repository = _PagedFilesRepository(folders: 11);
+      await pumpTall(tester, repository);
+      await tester.tap(find.byTooltip('Next page'));
+      await tester.pumpAndSettle();
+      expect(find.text('folder-11'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Delete folder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('No folders'), findsNothing);
+      expect(find.text('folder-11'), findsNothing);
+      expect(find.text('folder-1'), findsOneWidget);
+      await clearSnackBar(tester);
+    });
   });
 }

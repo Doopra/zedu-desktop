@@ -128,8 +128,10 @@ void main() {
       'pinned_messages',
       'saved_items',
       'search_in_conversation',
+      'view_links',
       'view_files',
       'export_transcript',
+      'report_user',
       'clear_history',
       'delete_conversation',
     };
@@ -173,9 +175,11 @@ void main() {
         find.descendant(of: dialog, matching: find.text('Menu Tester')),
         findsOneWidget,
       );
+      // No participant record is loaded, so there is no real username to
+      // show, and no handle is made up from the display name (Ziki #6342).
       expect(
         find.descendant(of: dialog, matching: find.text('@Menu_Tester')),
-        findsOneWidget,
+        findsNothing,
       );
       expect(
         find.descendant(of: dialog, matching: find.text('M')),

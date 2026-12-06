@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1298" height="839" viewBox="0 0 1298 839" font-family="Segoe UI, system-ui, sans-serif">
+  <defs>
+    <clipPath id="msgClip"><rect x="469" y="122" width="829" height="610"/></clipPath>
+  </defs>
+
+  <!-- base -->
+  <rect width="1298" height="839" fill="#1d6a4e"/>
+
+  <g id="title-bar">
+    <g stroke="#cfe3da" stroke-width="1.6" fill="none" stroke-linecap="round">
+      <path d="M24 11h12M24 16h12M24 21h12"/>
+      <rect x="73" y="9" width="17" height="14" rx="3"/>
+      <path d="M79 9v14"/>
+      <path d="M326 16h-14M318 10l-6 6 6 6"/>
+      <path d="M343 16h14M351 10l6 6-6 6" stroke="#7fae99"/>
+      <circle cx="383" cy="16" r="8"/>
+      <path d="M383 11v5l3 3"/>
+    </g>
+    <rect x="404" y="3" width="455" height="26" rx="5" fill="#3f8268"/>
+    <circle cx="423" cy="15" r="5" fill="none" stroke="#e3efe9" stroke-width="1.5"/>
+    <path d="M427 19l4 4" stroke="#e3efe9" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="439" y="21" font-size="14" fill="#e3efe9">Search Northwind Labs</text>
+    <rect x="869" y="4" width="24" height="24" rx="5" fill="#f0b44c"/>
+    <text x="881" y="20" font-size="10" font-weight="700" fill="#4a2e00" text-anchor="middle">NL</text>
+    <g stroke="#e3efe9" stroke-width="1.5" fill="none" stroke-linecap="round">
+      <circle cx="1144" cy="16" r="9"/>
+      <path d="M1141 13a3 3 0 1 1 4 3c-1 .5-1 1-1 2"/>
+      <path d="M1184 16h11"/>
+      <rect x="1229" y="11" width="10" height="10"/>
+      <path d="M1274 11l10 10M1284 11l-10 10"/>
+    </g>
+    <circle cx="1144" cy="20.5" r=".9" fill="#e3efe9"/>
+  </g>
+
+  <g id="workspace-rail">
+    <!-- NL current -->
+    <rect x="3" y="44" width="42" height="42" rx="10" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <rect x="7" y="48" width="34" height="34" rx="8" fill="#2a8fbf"/>
+    <text x="24" y="70" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">NL</text>
+    <rect x="7" y="101" width="32" height="32" rx="7" fill="#7b3fc4"/>
+    <text x="23" y="122" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">PX</text>
+    <rect x="7" y="154" width="32" height="32" rx="7" fill="#d9e7e0"/>
+    <text x="23" y="175" font-size="12" font-weight="700" fill="#2b5c48" text-anchor="middle">OR</text>
+    <rect x="7" y="206" width="32" height="32" rx="7" fill="#cfdcd5"/>
+    <text x="23" y="227" font-size="12" font-weight="700" fill="#2b5c48" text-anchor="middle">KT</text>
+    <rect x="7" y="258" width="32" height="32" rx="7" fill="#1e9ad6"/>
+    <text x="23" y="279" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">BL</text>
+    <rect x="7" y="310" width="32" height="32" rx="7" fill="#c9d3cf"/>
+    <text x="23" y="332" font-size="15" font-weight="700" fill="#3c4a44" text-anchor="middle">M</text>
+    <rect x="7" y="362" width="32" height="32" rx="7" fill="#58a6c9"/>
+    <text x="23" y="383" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">AQ</text>
+    <path d="M22 422v16M14 430h16" stroke="#9cc8b5" stroke-width="1.6" stroke-linecap="round"/>
+    <g font-size="10" font-weight="600" fill="#1d4d3a" text-anchor="middle">
+      <rect x="26" y="42" width="18" height="14" rx="7" fill="#b9dbc9"/><text x="35" y="53">12</text>
+      <rect x="30" y="94" width="14" height="14" rx="7" fill="#b9dbc9"/><text x="37" y="105">4</text>
+      <rect x="30" y="146" width="14" height="14" rx="7" fill="#b9dbc9"/><text x="37" y="157">2</text>
+      <rect x="30" y="198" width="14" height="14" rx="7" fill="#b9dbc9"/><text x="37" y="209">6</text>
+      <rect x="30" y="250" width="14" height="14" rx="7" fill="#b9dbc9"/><text x="37" y="261">3</text>
+      <circle cx="39" cy="308" r="4" fill="#b9dbc9"/>
+      <rect x="26" y="354" width="18" height="14" rx="7" fill="#b9dbc9"/><text x="35" y="365">21</text>
+    </g>
+  </g>
+
+  <g id="nav-rail">
+    <rect x="52" y="36" width="70" height="803" fill="#e2ebe6"/>
+    <g stroke="#2d3b35" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <!-- assistant -->
+      <rect x="77" y="56" width="20" height="18" rx="6"/>
+      <path d="M82 63h1M91 63h1M83 68q4 3 8 0"/>
+      <!-- home -->
+      <path d="M80 136l7-6 7 6v7h-14z" stroke="#fff"/>
+      <!-- dms -->
+      <path d="M79 207a7 7 0 1 1 3 4l-4 1z"/>
+      <path d="M88 198a6 6 0 0 1 8 7"/>
+      <!-- activity -->
+      <path d="M81 276v-7a6 6 0 0 1 12 0v7l2 2h-16z"/>
+      <path d="M85 281a2 2 0 0 0 4 0"/>
+      <!-- files -->
+      <rect x="80" y="331" width="12" height="14" rx="3"/>
+      <path d="M84 331v-2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v10"/>
+      <!-- todos -->
+      <circle cx="87" cy="406" r="8"/>
+      <path d="M83 406l3 3 5-6"/>
+      <!-- agents -->
+      <circle cx="82" cy="469" r="3"/><circle cx="92" cy="469" r="3"/>
+      <circle cx="82" cy="479" r="3"/><path d="M92 476v6M89 479h6"/>
+      <!-- admin -->
+      <circle cx="87" cy="576" r="3"/>
+      <path d="M87 568v2M87 582v2M79 576h2M93 576h2M81.5 570.5l1.5 1.5M91 580l1.5 1.5M81.5 581.5l1.5-1.5M91 572l1.5-1.5"/>
+      <circle cx="87" cy="576" r="6"/>
+    </g>
+    <rect x="69" y="117" width="36" height="34" rx="9" fill="#1d6a4e"/>
+    <path d="M80 137l7-6 7 6v7h-14z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>
+    <circle cx="99" cy="122" r="3.5" fill="#b9dbc9" stroke="#e2ebe6" stroke-width="1.5"/>
+    <g font-size="11" fill="#1f2a25" text-anchor="middle" font-weight="600">
+      <text x="87" y="99">Assistant</text>
+      <text x="87" y="167">Home</text>
+      <text x="87" y="234">DMs</text>
+      <text x="87" y="302">Activity</text>
+      <text x="87" y="371">Files</text>
+      <text x="87" y="439">To-dos</text>
+      <text x="87" y="507">Agents</text>
+      <text x="87" y="519">&amp; tools</text>
+      <text x="87" y="608">Admin</text>
+    </g>
+    <g font-size="10" font-weight="600" text-anchor="middle">
+      <circle cx="102" cy="189" r="7" fill="#cfdcd5"/><text x="102" y="193" fill="#2d3b35">2</text>
+      <rect x="89" y="250" width="22" height="14" rx="7" fill="#1d6a4e"/><text x="100" y="261" fill="#fff">9</text>
+      <circle cx="102" cy="393" r="7" fill="#cfdcd5"/><text x="102" y="397" fill="#2d3b35">1</text>
+    </g>
+    <circle cx="87" cy="700" r="18" fill="#cfdcd5"/>
+    <path d="M87 692v16M79 700h16" stroke="#3a4a43" stroke-width="1.6" stroke-linecap="round"/>
+    <circle cx="87" cy="752" r="18" fill="#cfdcd5"/>
+    <path d="M91 744a8 8 0 1 0 4 11a6 6 0 0 1-4-11z" fill="none" stroke="#3a4a43" stroke-width="1.5"/>
+    <rect x="69" y="785" width="36" height="36" rx="8" fill="#c0702e"/>
+    <text x="87" y="808" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">JO</text>
+    <circle cx="101" cy="818" r="5" fill="#2bac76" stroke="#e2ebe6" stroke-width="2"/>
+  </g>
+
+  <g id="sidebar">
+    <rect x="122" y="36" width="347" height="803" fill="#ecf2ef"/>
+    <path d="M122 36v803" stroke="#d3ddd8"/>
+    <text x="138" y="67" font-size="18" font-weight="700" fill="#1f2a25">Northwind Labs</text>
+    <path d="M217 58l4 4 4-4" stroke="#1f2a25" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <g stroke="#2d3b35" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="413" cy="60" r="3"/>
+      <circle cx="413" cy="60" r="7" stroke-dasharray="3 2"/>
+      <path d="M447 53h-8v15h15v-8"/>
+      <path d="M444 63l9-9 2 2-9 9h-2z"/>
+    </g>
+    <rect x="138.5" y="93.5" width="315" height="35" rx="6" fill="#fff" stroke="#8a948f"/>
+    <path d="M217 118l3-6 7-7 2 0 0 2-7 7-6 3zM216 112h4M223 119v-4" fill="none" stroke="#1f2a25" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="236" y="117" font-size="15" font-weight="600" fill="#1f2a25">Upgrade plan</text>
+    <rect x="131" y="146" width="329" height="25" rx="5" fill="#fff" stroke="#dfe5e2"/>
+    <path d="M138 155h8M138 159h5M138 163h5" stroke="#2d3b35" stroke-width="1.3"/>
+    <circle cx="148" cy="161" r="3" fill="none" stroke="#2d3b35" stroke-width="1.3"/>
+    <text x="155" y="164" font-size="13" fill="#4a5550">Find a conversation...</text>
+
+    <g id="sidebar-nav" font-size="15" fill="#2d3b35">
+      <g stroke="#2d3b35" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M139 202v-3a6 6 0 0 1 12 0v3M139 199h2v5h-2zM149 199h2v5h-2z"/>
+        <path d="M139 220l13 6-13 6 2-6z"/>
+        <path d="M141 248h9v13l-4.5-3-4.5 3z"/>
+        <path d="M140 276h11v13h-11zM140 280h11"/>
+        <path d="M145 327l2 4 4.5 .5-3.3 3 1 4.5-4.2-2.3-4.2 2.3 1-4.5-3.3-3 4.5-.5z"/>
+        <path d="M426 231l6-6 2 2-6 6h-2z"/>
+      </g>
+      <text x="162" y="204">Huddles</text>
+      <text x="162" y="232">Drafts &amp; sent</text>
+      <text x="437" y="232" font-size="13">30</text>
+      <text x="162" y="260">Saved</text>
+      <text x="162" y="288">Directories</text>
+      <path d="M133 308h324" stroke="#d3ddd8"/>
+      <text x="162" y="340">Starred</text>
+      <text x="154" y="366" font-size="12.5" fill="#4a5550">Drag and drop favourite things here</text>
+      <rect x="224" y="184" width="144" height="26" rx="13" fill="#1d6a4e"/>
+      <path d="M238 202v-9M234 197l4-4 4 4" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <text x="248" y="202" font-size="13" font-weight="600" fill="#fff">Unread mentions</text>
+    </g>
+
+    <g id="channels" font-size="15" fill="#2d3b35">
+      <rect x="138.5" y="409.5" width="13" height="13" rx="3" fill="none" stroke="#2d3b35" stroke-width="1.3"/>
+      <text x="141" y="420" font-size="11">#</text>
+      <text x="162" y="422">Channels</text>
+      <rect x="130" y="430" width="331" height="28" rx="6" fill="#1b5e45"/>
+      <text x="156" y="450" fill="#fff">#</text>
+      <text x="178" y="450" fill="#fff" font-weight="600">general</text>
+      <text x="156" y="478" fill="#5b6661">#</text>
+      <text x="178" y="478">design-crit</text>
+      <text x="156" y="506" font-weight="700" fill="#1f2a25">#</text>
+      <text x="178" y="506" font-weight="700" fill="#1f2a25">alerts-payments</text>
+      <text x="156" y="534" font-weight="700" fill="#1f2a25">#</text>
+      <text x="178" y="534" font-weight="700" fill="#1f2a25">alerts-onboarding</text>
+      <text x="156" y="562" font-weight="700" fill="#1f2a25">#</text>
+      <text x="178" y="562" font-weight="700" fill="#1f2a25">release-notes</text>
+      <g stroke="#4a5550" stroke-width="1.3" fill="none" stroke-linejoin="round">
+        <path d="M438 477l7-7 2 2-7 7h-2z"/>
+        <path d="M438 561l7-7 2 2-7 7h-2z"/>
+      </g>
+      <path d="M162 579v10M157 584h10" stroke="#2d3b35" stroke-width="1.4"/>
+      <text x="178" y="590">Add channels</text>
+    </g>
+
+    <g id="direct-messages" font-size="15" fill="#2d3b35">
+      <path d="M140 627a6 6 0 1 1 3 4l-4 1z" fill="none" stroke="#2d3b35" stroke-width="1.4"/>
+      <text x="162" y="628">Direct messages</text>
+      <rect x="154" y="642" width="15" height="15" rx="4" fill="#b8579a"/>
+      <text x="161.5" y="653" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">PN</text>
+      <circle cx="169" cy="657" r="3.5" fill="#2bac76" stroke="#ecf2ef" stroke-width="1.5"/>
+      <text x="178" y="656" font-weight="700" fill="#1f2a25">priya</text>
+      <rect x="154" y="670" width="15" height="15" rx="4" fill="#3b78c2"/>
+      <text x="161.5" y="681" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">TB</text>
+      <circle cx="169" cy="685" r="3.5" fill="#2bac76" stroke="#ecf2ef" stroke-width="1.5"/>
+      <text x="178" y="684" font-weight="700" fill="#1f2a25">tomas</text>
+      <rect x="154" y="698" width="15" height="15" rx="4" fill="#d0803a"/>
+      <text x="161.5" y="709" font-size="8" font-weight="700" fill="#fff" text-anchor="middle">LF</text>
+      <circle cx="169" cy="713" r="3.5" fill="#2bac76" stroke="#ecf2ef" stroke-width="1.5"/>
+      <text x="178" y="712" font-weight="700" fill="#1f2a25">lena</text>
+      <g font-size="11" font-weight="700" fill="#fff" text-anchor="middle">
+        <rect x="430" y="642" width="24" height="17" rx="8.5" fill="#1d6a4e"/><text x="442" y="655">4</text>
+        <rect x="430" y="670" width="24" height="17" rx="8.5" fill="#1d6a4e"/><text x="442" y="683">1</text>
+        <rect x="430" y="698" width="24" height="17" rx="8.5" fill="#1d6a4e"/><text x="442" y="711">2</text>
+      </g>
+    </g>
+
+    <g id="apps" font-size="15" fill="#2d3b35">
+      <g fill="none" stroke="#2d3b35" stroke-width="1.3">
+        <circle cx="141" cy="741" r="2.5"/><circle cx="149" cy="741" r="2.5"/>
+        <circle cx="141" cy="749" r="2.5"/><circle cx="149" cy="749" r="2.5"/>
+      </g>
+      <text x="162" y="750">Apps</text>
+      <rect x="154" y="764" width="15" height="15" rx="4" fill="#6a5acd"/>
+      <path d="M158 772h7M161.5 768.5v7" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+      <text x="178" y="778" font-weight="700" fill="#1f2a25">Helper</text>
+      <rect x="430" y="764" width="24" height="17" rx="8.5" fill="#1d6a4e"/>
+      <text x="442" y="777" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+    </g>
+  </g>
+
+  <g id="main">
+    <path d="M469 44a8 8 0 0 1 8-8h821v803h-829z" fill="#ffffff"/>
+    <g id="channel-header">
+      <path d="M501 52l2.7 5.6 6.1 .8-4.5 4.2 1.1 6-5.4-3-5.4 3 1.1-6-4.5-4.2 6.1-.8z" fill="none" stroke="#1f2a25" stroke-width="1.5" stroke-linejoin="round"/>
+      <text x="523" y="67" font-size="18" font-weight="700" fill="#1d1c1d"># general</text>
+      <rect x="1046" y="52" width="18" height="18" rx="4" fill="#b8579a" stroke="#fff" stroke-width="1.5"/>
+      <rect x="1062" y="52" width="18" height="18" rx="4" fill="#3b78c2" stroke="#fff" stroke-width="1.5"/>
+      <rect x="1078" y="52" width="18" height="18" rx="4" fill="#d0803a" stroke="#fff" stroke-width="1.5"/>
+      <g font-size="7" font-weight="700" fill="#fff" text-anchor="middle">
+        <text x="1055" y="64">PN</text><text x="1071" y="64">TB</text><text x="1087" y="64">LF</text>
+      </g>
+      <text x="1106" y="66" font-size="13" fill="#1d1c1d">24</text>
+      <g stroke="#1f2a25" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M1142 66v-5a8 8 0 0 1 16 0v5M1142 61h3v7h-3zM1155 61h3v7h-3z"/>
+        <path d="M1170 59l4 4 4-4"/>
+        <path d="M1197 66v-6a7 7 0 0 1 14 0v6l2 2h-18z"/>
+        <path d="M1201 71a3 3 0 0 0 6 0"/>
+        <circle cx="1237" cy="59" r="7"/>
+        <path d="M1242 64l5 5"/>
+      </g>
+      <g fill="#1f2a25">
+        <circle cx="1273" cy="55" r="1.5"/><circle cx="1273" cy="61" r="1.5"/><circle cx="1273" cy="67" r="1.5"/>
+      </g>
+    </g>
+
+    <g id="tabs" font-size="13" fill="#1d1c1d">
+      <circle cx="501" cy="104" r="6.5" fill="#1d1c1d"/>
+      <path d="M498 105a3 3 0 0 0 6 0" fill="none" stroke="#fff" stroke-width="1"/>
+      <text x="513" y="109" font-weight="700">Messages</text>
+      <rect x="489" y="117" width="89" height="3" rx="1.5" fill="#1d6a4e"/>
+      <g stroke="#1d1c1d" stroke-width="1.3" fill="none" stroke-linejoin="round">
+        <rect x="591" y="98" width="12" height="12" rx="2"/>
+        <path d="M594 102h6M594 105h4"/>
+        <rect x="673" y="99" width="10" height="11" rx="2"/>
+        <path d="M676 99v-2h9v11h-2"/>
+        <path d="M796 98l2 3.5 4 .5-3 2.5 1 4-4-2-4 2 1-4-3-2.5 4-.5z"/>
+        <path d="M864 97v14M857 104h14" stroke-linecap="round"/>
+      </g>
+      <text x="610" y="109">Canvas</text>
+      <text x="691" y="109">Files and links</text>
+      <text x="811" y="109">Pins</text>
+      <path d="M469 121h829" stroke="#e2e2e2"/>
+    </g>
+
+    <g id="messages" clip-path="url(#msgClip)">
+      <!-- message 1, partially scrolled -->
+      <rect x="489" y="110" width="36" height="36" rx="6" fill="#b8579a"/>
+      <text x="507" y="133" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PN</text>
+      <text x="533" y="138" font-size="15" fill="#1d1c1d">Ask the ops team if you need anything else for the quarterly report</text>
+      <g id="reaction-1">
+        <rect x="533.5" y="147.5" width="42" height="23" rx="11.5" fill="#f2f2f2" stroke="#e0e0e0"/>
+        <rect x="541" y="152" width="13" height="13" rx="3" fill="#41a85f"/>
+        <path d="M544 158.5l2.5 2.5 4.5-5" stroke="#fff" stroke-width="1.6" fill="none"/>
+        <text x="561" y="164" font-size="12" fill="#1d1c1d">1</text>
+        <rect x="583.5" y="147.5" width="29" height="23" rx="11.5" fill="#f2f2f2" stroke="#e0e0e0"/>
+        <circle cx="596" cy="160" r="6" fill="none" stroke="#1d1c1d" stroke-width="1.3"/>
+        <path d="M593 161.5a3 3 0 0 0 6 0M601 152v4M599 154h4" stroke="#1d1c1d" stroke-width="1.2" fill="none"/>
+      </g>
+      <g id="thread-1">
+        <rect x="533" y="180" width="24" height="24" rx="4" fill="#3b78c2"/>
+        <text x="545" y="196" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">TB</text>
+        <rect x="561" y="180" width="24" height="24" rx="4" fill="#d0803a"/>
+        <text x="573" y="196" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">LF</text>
+        <text x="592" y="196" font-size="13" font-weight="600" fill="#1264a3">2 replies</text>
+        <circle cx="653" cy="191" r="3" fill="#e01e5a"/>
+        <text x="661" y="196" font-size="13" fill="#e01e5a">Unread</text>
+      </g>
+
+      <!-- message 2 -->
+      <rect x="489" y="221" width="36" height="36" rx="6" fill="#b8579a"/>
+      <text x="507" y="244" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PN</text>
+      <text x="533" y="234" font-size="15" font-weight="700" fill="#1d1c1d">priya</text>
+      <text x="575" y="234" font-size="12" fill="#616061">14:21</text>
+      <rect x="533" y="241" width="68" height="21" rx="3" fill="#fbecc0"/>
+      <text x="535" y="257" font-size="15" fill="#1d1c1d">@channel</text>
+      <text x="606" y="257" font-size="15" fill="#1d1c1d">Hello!</text>
+
+      <!-- message 3 -->
+      <rect x="489" y="323" width="36" height="36" rx="6" fill="#b8579a"/>
+      <text x="507" y="346" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PN</text>
+      <text x="533" y="336" font-size="15" font-weight="700" fill="#1d1c1d">priya</text>
+      <text x="575" y="336" font-size="12" fill="#616061">13:57</text>
+      <rect x="533" y="343" width="68" height="21" rx="3" fill="#fbecc0"/>
+      <text x="535" y="359" font-size="15" fill="#1d1c1d">@channel</text>
+      <text x="606" y="359" font-size="15" fill="#1d1c1d">Please tidy up old project files before the end of this quarter</text>
+      <rect x="533.5" y="368.5" width="42" height="23" rx="11.5" fill="#f2f2f2" stroke="#e0e0e0"/>
+      <rect x="541" y="373" width="13" height="13" rx="3" fill="#41a85f"/>
+      <path d="M544 379.5l2.5 2.5 4.5-5" stroke="#fff" stroke-width="1.6" fill="none"/>
+      <text x="561" y="385" font-size="12" fill="#1d1c1d">1</text>
+      <rect x="583.5" y="368.5" width="29" height="23" rx="11.5" fill="#f2f2f2" stroke="#e0e0e0"/>
+      <circle cx="596" cy="381" r="6" fill="none" stroke="#1d1c1d" stroke-width="1.3"/>
+      <path d="M593 382.5a3 3 0 0 0 6 0M601 373v4M599 375h4" stroke="#1d1c1d" stroke-width="1.2" fill="none"/>
+
+      <!-- message 4 -->
+      <rect x="489" y="457" width="36" height="36" rx="6" fill="#b8579a"/>
+      <text x="507" y="480" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PN</text>
+      <text x="533" y="470" font-size="15" font-weight="700" fill="#1d1c1d">priya</text>
+      <text x="575" y="470" font-size="12" fill="#616061">17:59</text>
+      <rect x="533" y="477" width="68" height="21" rx="3" fill="#fbecc0"/>
+      <text x="535" y="493" font-size="15" fill="#1d1c1d">@channel</text>
+      <text x="606" y="493" font-size="15" fill="#1d1c1d">Heads up, the office will be closed on Friday for maintenance.</text>
+      <rect x="533" y="503" width="24" height="24" rx="4" fill="#2e9e8f"/>
+      <text x="545" y="519" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">DR</text>
+      <rect x="561" y="503" width="24" height="24" rx="4" fill="#3b78c2"/>
+      <text x="573" y="519" font-size="9" font-weight="700" fill="#fff" text-anchor="middle">TB</text>
+      <text x="592" y="519" font-size="13" font-weight="600" fill="#1264a3">4 replies</text>
+
+      <!-- message 5 -->
+      <rect x="489" y="593" width="36" height="36" rx="6" fill="#3b78c2"/>
+      <text x="507" y="616" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">TB</text>
+      <text x="533" y="606" font-size="15" font-weight="700" fill="#1d1c1d">tomas</text>
+      <text x="580" y="606" font-size="12" fill="#616061">11:22</text>
+      <text x="533" y="629" font-size="15" fill="#1d1c1d">Morning all</text>
+
+      <!-- message 6 -->
+      <rect x="489" y="646" width="36" height="36" rx="6" fill="#b8579a"/>
+      <text x="507" y="669" font-size="13" font-weight="700" fill="#fff" text-anchor="middle">PN</text>
+      <text x="533" y="659" font-size="15" font-weight="700" fill="#1d1c1d">priya</text>
+      <text x="575" y="659" font-size="12" fill="#616061">11:34</text>
+      <text x="533" y="682" font-size="15" fill="#1d1c1d">noted</text>
+      <text x="533" y="712" font-size="15" fill="#1d1c1d">see you soon</text>
+    </g>
+
+    <g id="date-dividers" font-size="13" font-weight="600" fill="#1d1c1d">
+      <path d="M469 294h829M469 428h829M469 564h829" stroke="#e2e2e2"/>
+      <rect x="795.5" y="130.5" width="177" height="27" rx="13.5" fill="#fff" stroke="#dddddd"/>
+      <text x="811" y="148">Tuesday, 21 September</text>
+      <path d="M954 142l3 3 3-3" stroke="#1d1c1d" stroke-width="1.3" fill="none"/>
+      <rect x="786.5" y="281.5" width="196" height="27" rx="13.5" fill="#fff" stroke="#dddddd"/>
+      <text x="802" y="299">Wednesday, 22 September</text>
+      <path d="M963 293l3 3 3-3" stroke="#1d1c1d" stroke-width="1.3" fill="none"/>
+      <rect x="795.5" y="415.5" width="177" height="27" rx="13.5" fill="#fff" stroke="#dddddd"/>
+      <text x="812" y="433">Monday, 27 September</text>
+      <path d="M953 427l3 3 3-3" stroke="#1d1c1d" stroke-width="1.3" fill="none"/>
+      <rect x="802.5" y="551.5" width="163" height="27" rx="13.5" fill="#fff" stroke="#dddddd"/>
+      <text x="819" y="569">Friday, 19 November</text>
+      <path d="M947 563l3 3 3-3" stroke="#1d1c1d" stroke-width="1.3" fill="none"/>
+    </g>
+
+    <g id="composer">
+      <rect x="489.5" y="738.5" width="789" height="82" rx="8" fill="#fff" stroke="#c9c9c9"/>
+      <text x="502" y="764" font-size="15" fill="#6b6a6b">Message #general</text>
+      <circle cx="510" cy="797" r="13" fill="#f0f0f0"/>
+      <g stroke="#3c3b3c" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M510 790v14M503 797h14"/>
+        <circle cx="572" cy="797" r="8"/>
+        <path d="M568 799a4 4 0 0 0 8 0"/>
+        <circle cx="603" cy="797" r="3.5"/>
+        <path d="M606.5 797v2a2.5 2.5 0 0 0 5 0v-2a8.5 8.5 0 1 0-4 7"/>
+        <path d="M625 787v20M701 787v20" stroke="#dddddd" stroke-width="1"/>
+        <rect x="639" y="791" width="12" height="12" rx="2"/>
+        <path d="M651 795l5-3v10l-5-3"/>
+        <rect x="676" y="788" width="6" height="11" rx="3"/>
+        <path d="M672 796a7 7 0 0 0 14 0M679 803v4"/>
+        <rect x="717" y="789" width="16" height="16" rx="3"/>
+        <path d="M728 792l-6 10"/>
+        <path d="M1219 790l16 7-16 7 3-7z" stroke="#a8a8a8"/>
+        <path d="M1243 789v16" stroke="#dddddd" stroke-width="1"/>
+        <path d="M1254 795l4 4 4-4" stroke="#a8a8a8"/>
+      </g>
+      <text x="530" y="803" font-size="16" fill="#3c3b3c">Aa</text>
+      <circle cx="569.5" cy="795" r=".9" fill="#3c3b3c"/>
+      <circle cx="574.5" cy="795" r=".9" fill="#3c3b3c"/>
+    </g>
+  </g>
+</svg>

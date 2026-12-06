@@ -219,7 +219,7 @@ flutter test test/widget/features/credits/presentation/views/buy_credits_view_te
 - Flutter.
 - Visual Studio with "Desktop development with C++", including **C++ ATL**.
 - The Windows 10/11 SDK, for `makeappx.exe` and `signtool.exe`.
-- A local `.env` (`Copy-Item .env.example .env`). Its values are bundled into the package, so keep it free of secrets.
+- Nothing in `.env` is packaged: only the tracked `.env.example` is bundled. Store builds (`-Store`) pass production settings as `--dart-define` values.
 
 ### Build a package
 
@@ -243,7 +243,13 @@ Import-Certificate -FilePath zedu_test.cer -CertStoreLocation Cert:\LocalMachine
 Add-AppxPackage -Path Zedu_0.1.0.0.msix
 ```
 
-Store builds use the Partner Center identity (`-IdentityName`, `-Publisher`) and are uploaded **unsigned**.
+Store builds use the Partner Center identity and are uploaded **unsigned**. The public identity values are in `windows/packaging/store_identity.psd1`; `-Store` applies them:
+
+```powershell
+.\windows\packaging\package_msix.ps1 -Store -Version 1.0.0.0
+```
+
+Keys for automated submission (tenant, client ID, client secret, seller ID) are never committed. Keep them in a file outside the repo, user environment variables or CI secrets, never in the repo. The variable names are listed in `store_identity.psd1`.
 
 ### Clean-VM test
 

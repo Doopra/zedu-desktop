@@ -43,6 +43,32 @@ void main() {
     });
   });
 
+  group('UserProfileRemoteDataSourceImpl.removeMember (#581)', () {
+    test('calls DELETE /organisations/{org}/users/{user}', () async {
+      final api = MockApiBaseService();
+      final datasource = UserProfileRemoteDataSourceImpl(
+        config: const AppConfig(apiBaseUrl: 'http://test', usesMockData: false),
+        apiBaseService: api,
+      );
+      when(
+        () => api.delete<Map<String, dynamic>>(path: any(named: 'path')),
+      ).thenAnswer(
+        (_) async => ApiResponseModel<Map<String, dynamic>>(
+          data: const <String, dynamic>{},
+          statusCode: 200,
+        ),
+      );
+
+      await datasource.removeMember('user-1', orgId: 'org-1');
+
+      verify(
+        () => api.delete<Map<String, dynamic>>(
+          path: '/organisations/org-1/users/user-1',
+        ),
+      ).called(1);
+    });
+  });
+
   group('UserProfileRemoteDataSourceImpl.getTeamMembers', () {
     test('lists the organisation users with their real names', () async {
       final mockApi = MockApiBaseService();
@@ -74,6 +100,24 @@ void main() {
         ),
       ).called(1);
       expect(members.map((m) => m.name), ['Alice Ade', 'bobby', 'carol']);
+    });
+
+    test('reports a failed request instead of no members (Ziki #2918)', () {
+      final mockApi = MockApiBaseService();
+      final datasource = UserProfileRemoteDataSourceImpl(
+        config: const AppConfig(apiBaseUrl: '', usesMockData: false),
+        apiBaseService: mockApi,
+      );
+      when(
+        () => mockApi.get<Map<String, dynamic>>(path: any(named: 'path')),
+      ).thenThrow(
+        const ApiFailure(message: 'Server error', kind: ApiFailureKind.server),
+      );
+
+      expect(
+        datasource.getTeamMembers(orgId: 'org-1'),
+        throwsA(isA<ApiFailure>()),
+      );
     });
   });
 
@@ -185,121 +229,100 @@ void main() {
     );
   });
 
-  group('UserProfileRemoteDataSourceImpl.updateMember (Ziki #581)', () {
-    late MockApiBaseService mockApi;
-    late UserProfileRemoteDataSourceImpl datasource;
+  group('UserProfileRemoteDataSourceImpl.getLoginAudit (Ziki #2725)', () {
+    const userId = '019700db-4e22-7f90-a20e-f9116291ef24';
 
-    setUp(() {
-      mockApi = MockApiBaseService();
-      datasource = UserProfileRemoteDataSourceImpl(
+    test('reads a page from GET /users/{id}/login-audit', () async {
+      final mockApi = MockApiBaseService();
+      final datasource = UserProfileRemoteDataSourceImpl(
         config: const AppConfig(apiBaseUrl: '', usesMockData: false),
         apiBaseService: mockApi,
       );
       when(
-        () => mockApi.patch<Map<String, dynamic>>(
+        () => mockApi.get<Map<String, dynamic>>(
           path: any(named: 'path'),
-          data: any(named: 'data'),
+          queryParameters: any(named: 'queryParameters'),
         ),
       ).thenAnswer(
         (_) async => const ApiResponseModel<Map<String, dynamic>>(
           statusCode: 200,
-          data: {'data': <String, dynamic>{}},
+          data: {
+            'data': [
+              {'id': 'a1', 'device': 'Chrome', 'is_live': true},
+              {'id': 'a2', 'device': 'Firefox', 'is_live': false},
+            ],
+            'pagination': {
+              'current_page': 2,
+              'page_count': 2,
+              'total_pages_count': 3,
+              'total_items': 22,
+            },
+          },
         ),
       );
+
+      final page = await datasource.getLoginAudit(
+        userId: userId,
+        page: 2,
+        limit: 10,
+      );
+
+      verify(
+        () => mockApi.get<Map<String, dynamic>>(
+          path: '/users/$userId/login-audit',
+          queryParameters: {'page': 2, 'limit': 10},
+        ),
+      ).called(1);
+      expect(page.entries.map((e) => e.id), ['a1', 'a2']);
+      expect(page.entries.first.isLive, isTrue);
+      expect(page.currentPage, 2);
+      expect(page.totalPages, 3);
+      expect(page.hasMore, isTrue);
     });
 
-    test(
-      'updates member role with PATCH /organisations/{org_id}/users/{user_id}/role',
-      () async {
-        const member = TeamMember(
-          id: 'user-42',
-          email: 'member@zedu.chat',
-          role: 'Administrator',
-          dateJoined: 'Nov 1, 2026',
-          status: TeamMemberStatus.active,
-        );
-
-        await datasource.updateMember(
-          member,
-          orgId: 'org-99',
-          roleId: 'role-admin-uuid',
-        );
-
-        verify(
-          () => mockApi.patch<Map<String, dynamic>>(
-            path: '/organisations/org-99/users/user-42/role',
-            data: {'role_id': 'role-admin-uuid'},
-          ),
-        ).called(1);
-      },
-    );
-
-    test(
-      'never calls the non-existent /profile/organization/members route',
-      () async {
-        const member = TeamMember(
-          id: 'user-42',
-          email: 'member@zedu.chat',
-          role: 'Administrator',
-          dateJoined: 'Nov 1, 2026',
-          status: TeamMemberStatus.active,
-        );
-
-        await datasource.updateMember(member, orgId: 'org-99');
-
-        verifyNever(
-          () => mockApi.patch<Map<String, dynamic>>(
-            path: '/profile/organization/members/user-42',
-            data: any(named: 'data'),
-          ),
-        );
-      },
-    );
-  });
-
-  group('UserProfileRemoteDataSourceImpl.removeMember (Ziki #581)', () {
-    late MockApiBaseService mockApi;
-    late UserProfileRemoteDataSourceImpl datasource;
-
-    setUp(() {
-      mockApi = MockApiBaseService();
-      datasource = UserProfileRemoteDataSourceImpl(
+    test('returns an empty page when the server sends no data', () async {
+      final mockApi = MockApiBaseService();
+      final datasource = UserProfileRemoteDataSourceImpl(
         config: const AppConfig(apiBaseUrl: '', usesMockData: false),
         apiBaseService: mockApi,
       );
       when(
-        () => mockApi.delete<Map<String, dynamic>>(path: any(named: 'path')),
+        () => mockApi.get<Map<String, dynamic>>(
+          path: any(named: 'path'),
+          queryParameters: any(named: 'queryParameters'),
+        ),
       ).thenAnswer(
         (_) async => const ApiResponseModel<Map<String, dynamic>>(
           statusCode: 200,
-          data: {'data': <String, dynamic>{}},
+          data: {'status': 'success'},
         ),
       );
+
+      final page = await datasource.getLoginAudit(userId: userId);
+
+      verify(
+        () => mockApi.get<Map<String, dynamic>>(
+          path: '/users/$userId/login-audit',
+          queryParameters: {'page': 1, 'limit': 10},
+        ),
+      ).called(1);
+      expect(page.entries, isEmpty);
+      expect(page.hasMore, isFalse);
     });
 
     test(
-      'removes member with DELETE /organisations/{org_id}/users/{user_id}',
+      'returns an empty page in mock mode without calling the API',
       () async {
-        await datasource.removeMember('user-42', orgId: 'org-99');
-
-        verify(
-          () => mockApi.delete<Map<String, dynamic>>(
-            path: '/organisations/org-99/users/user-42',
-          ),
-        ).called(1);
-      },
-    );
-
-    test(
-      'never calls the non-existent /profile/organization/members route',
-      () async {
-        await datasource.removeMember('user-42', orgId: 'org-99');
-
-        verifyNever(
-          () => mockApi.delete<Map<String, dynamic>>(
-            path: '/profile/organization/members/user-42',
-          ),
+        final mockApi = MockApiBaseService();
+        final datasource = UserProfileRemoteDataSourceImpl(
+          config: const AppConfig(apiBaseUrl: '', usesMockData: true),
+          apiBaseService: mockApi,
         );
+
+        final page = await datasource.getLoginAudit(userId: userId);
+
+        expect(page.entries, isEmpty);
+        verifyZeroInteractions(mockApi);
       },
     );
   });

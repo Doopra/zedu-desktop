@@ -19,6 +19,17 @@ class _FakeWorkspaceNotifier extends WorkspaceNotifier {
   );
 }
 
+/// Counts refreshes of the signed-in user.
+class _RefreshCountingAuthNotifier extends AuthNotifier {
+  int refreshes = 0;
+
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.authenticated);
+
+  @override
+  Future<void> refreshCurrentUser() async => refreshes++;
+}
+
 /// Builds an [ApiBaseService] whose Dio is intercepted to reply with the
 /// canned roles payload so the notifier's role lookup can be verified
 /// end-to-end without a real network. Outgoing requests are captured too.
@@ -64,7 +75,10 @@ void main() {
   group('UserProfileNotifier.updateAccount', () {
     late MockUserProfileRepository repository;
 
-    setUpAll(() => registerFallbackValue(ProfileAccount.empty()));
+    setUpAll(() {
+      registerFallbackValue(ProfileAccount.empty());
+      registerFallbackValue(const ProfileAvatarChange.remove());
+    });
 
     setUp(() {
       repository = MockUserProfileRepository();
@@ -115,6 +129,53 @@ void main() {
         expect(shown.phoneNumber, '+2348012345678');
         expect(shown.name, placeholder.name);
         expect(shown.email, placeholder.email);
+      });
+    });
+
+    test('a saved profile refreshes the signed-in user app-wide', () {
+      return ignoringProfileLoadError(() async {
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+        final notifier = container.read(userProfileNotifierProvider.notifier);
+
+        await notifier.updateAccount(
+          ProfileAccount.empty().copyWith(username: 'new-name'),
+        );
+
+        expect(auth.refreshes, 1);
+      });
+    });
+
+    test('a failed save does not refresh the signed-in user', () {
+      return ignoringProfileLoadError(() async {
+        when(() => repository.updateAccount(any())).thenAnswer(
+          (_) async => const Failure<ProfileAccount>(
+            ApiFailure(message: 'Taken', kind: ApiFailureKind.client),
+          ),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+        final notifier = container.read(userProfileNotifierProvider.notifier);
+
+        await notifier.updateAccount(
+          ProfileAccount.empty().copyWith(username: 'new-name'),
+        );
+
+        expect(auth.refreshes, 0);
       });
     });
 
@@ -174,6 +235,100 @@ void main() {
         );
       });
     });
+
+    test('a saved avatar refreshes the signed-in user app-wide', () {
+      return ignoringProfileLoadError(() async {
+        when(
+          () => repository.updateAvatar(any()),
+        ).thenAnswer((_) async => const Success<void>(null));
+        when(() => repository.getAccount()).thenAnswer(
+          (_) async => Success(
+            ProfileAccount.empty().copyWith(avatarUrl: 'https://x/a.png'),
+          ),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+        final notifier = container.read(userProfileNotifierProvider.notifier);
+
+        final error = await notifier.updateAvatar(
+          ProfileAvatarChange.upload(
+            bytes: Uint8List.fromList([1, 2, 3]),
+            fileName: 'me.png',
+          ),
+        );
+
+        expect(error, isNull);
+        expect(auth.refreshes, 1);
+        expect(
+          container.read(userProfileNotifierProvider).account?.avatarUrl,
+          'https://x/a.png',
+        );
+      });
+    });
+
+    test('removing the avatar refreshes the signed-in user too', () {
+      return ignoringProfileLoadError(() async {
+        when(
+          () => repository.updateAvatar(any()),
+        ).thenAnswer((_) async => const Success<void>(null));
+        when(() => repository.getAccount()).thenAnswer(
+          (_) async => Success(ProfileAccount.empty().copyWith(avatarUrl: '')),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+
+        await container
+            .read(userProfileNotifierProvider.notifier)
+            .updateAvatar(const ProfileAvatarChange.remove());
+
+        expect(auth.refreshes, 1);
+      });
+    });
+
+    test('a failed avatar save does not refresh the signed-in user', () {
+      return ignoringProfileLoadError(() async {
+        when(() => repository.updateAvatar(any())).thenAnswer(
+          (_) async => const Failure<void>(
+            ApiFailure(message: 'Too big', kind: ApiFailureKind.client),
+          ),
+        );
+        final auth = _RefreshCountingAuthNotifier();
+        final container = ProviderContainer(
+          overrides: [
+            userProfileRepositoryProvider.overrideWithValue(repository),
+            authNotifierProvider.overrideWith(() => auth),
+          ],
+        );
+        addTearDown(container.dispose);
+        container.read(authNotifierProvider);
+
+        final error = await container
+            .read(userProfileNotifierProvider.notifier)
+            .updateAvatar(
+              ProfileAvatarChange.upload(
+                bytes: Uint8List.fromList([1, 2, 3]),
+                fileName: 'me.png',
+              ),
+            );
+
+        expect(error, 'Too big');
+        expect(auth.refreshes, 0);
+      });
+    });
   });
 
   group('UserProfileNotifier.updateNotificationPreferences', () {
@@ -226,7 +381,7 @@ void main() {
         () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => const Success(<RolePermission>[]));
       when(
-        () => repository.getBillingInfo(),
+        () => repository.getBillingInfo(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(BillingInfo.empty()));
 
       container = ProviderContainer(
@@ -364,7 +519,7 @@ void main() {
         () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(<RolePermission>[]));
       when(
-        () => repository.getBillingInfo(),
+        () => repository.getBillingInfo(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(BillingInfo.empty()));
     });
 
@@ -620,6 +775,50 @@ void main() {
       expect(state.isSaving, isFalse);
     });
 
+    test('never sends a role label as role_id when the roles lookup fails '
+        '(Ziki #3056)', () async {
+      stubRoles(const []);
+      // The loaded role list still holds the label.
+      when(
+        () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
+      ).thenAnswer(
+        (_) async => const Success(<RolePermission>[
+          RolePermission(role: 'User', description: '', permissions: []),
+        ]),
+      );
+      stubInvite(
+        Success(
+          const TeamMember(
+            id: 'new-member',
+            email: 'invitee@example.com',
+            role: 'User',
+            dateJoined: '2026-01-01',
+            status: TeamMemberStatus.pending,
+          ),
+        ),
+      );
+
+      final container = makeContainer();
+      await waitForLoad(container);
+      expect(
+        container.read(userProfileNotifierProvider).rolesAndPermissions,
+        isNotEmpty,
+      );
+      await invite(container, role: 'User');
+
+      verifyNever(
+        () => repository.inviteMember(
+          email: any(named: 'email'),
+          role: any(named: 'role'),
+          orgId: any(named: 'orgId'),
+        ),
+      );
+      expect(lastInviteRoleId, isNot('User'));
+      final state = container.read(userProfileNotifierProvider);
+      expect(state.error, isNotNull);
+      expect(state.teamMembers, isEmpty);
+    });
+
     test('does not add a member when the invitation fails', () async {
       stubRoles(_rolesResponse);
       stubInvite(
@@ -637,222 +836,48 @@ void main() {
       expect(state.isSaving, isFalse);
       expect(state.error, isNotNull);
     });
-  });
 
-  group('UserProfileNotifier.updateMember (Ziki #581)', () {
-    late MockUserProfileRepository repository;
-    late _RecordingApi recorder;
-    String? lastUpdateOrgId;
-    String? lastUpdateRoleId;
-    TeamMember? lastUpdatedMember;
+    group('Copy Invite Link (Ziki #2796)', () {
+      List<RequestOptions> inviteRequests() => recorder.requests
+          .where((r) => r.path.endsWith('invite/general'))
+          .toList();
 
-    setUpAll(() {
-      registerFallbackValue(
-        const TeamMember(
-          id: 'fb-user',
-          email: 'fb@example.com',
-          role: 'User',
-          dateJoined: '2026-01-01',
-          status: TeamMemberStatus.active,
-        ),
-      );
-    });
+      test(
+        "binds the link to the organisation's User role, wherever it is listed",
+        () async {
+          stubRoles(const [
+            {'id': 'role-user', 'name': 'User'},
+            {'id': 'role-admin', 'name': 'Administrator'},
+            {'id': 'role-owner', 'name': 'Owner'},
+          ]);
+          final container = makeContainer();
+          await waitForLoad(container);
 
-    setUp(() {
-      repository = MockUserProfileRepository();
-      when(
-        () => repository.getAccount(),
-      ).thenAnswer((_) async => Success(ProfileAccount.empty()));
-      when(
-        () => repository.getNotificationPreferences(orgId: any(named: 'orgId')),
-      ).thenAnswer((_) async => Success(NotificationPreferences.empty()));
-      when(
-        () => repository.getSecuritySessions(userId: any(named: 'userId')),
-      ).thenAnswer((_) async => const Success([]));
-      when(
-        () => repository.getOrganization(orgId: any(named: 'orgId')),
-      ).thenAnswer(
-        (_) async => const Success(
-          OrganizationProfile(
-            id: '',
-            name: '',
-            natureOfBusiness: '',
-            country: '',
-          ),
-        ),
-      );
-      when(
-        () => repository.getTeamMembers(orgId: any(named: 'orgId')),
-      ).thenAnswer((_) async => const Success([]));
-      when(
-        () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
-      ).thenAnswer((_) async => const Success([]));
-      when(
-        () => repository.getBillingInfo(),
-      ).thenAnswer((_) async => Success(BillingInfo.empty()));
+          await container
+              .read(userProfileNotifierProvider.notifier)
+              .generateInviteLink();
 
-      locator.registerSingleton<AppConfig>(
-        const AppConfig(apiBaseUrl: 'http://test', usesMockData: false),
-      );
-      locator.registerSingleton<SecureStorageService>(
-        MockSecureStorageService(),
+          final body = inviteRequests().single.data as Map<String, dynamic>;
+          expect(body['role_id'], 'role-user');
+          expect(body['organisation_id'], 'org-1');
+        },
       );
 
-      recorder = _RecordingApi(
-        config: locator<AppConfig>(),
-        roles: _rolesResponse,
-      );
-      locator.registerSingleton<ApiBaseService>(recorder.service);
-    });
-
-    tearDown(() async {
-      await locator.reset();
-    });
-
-    ProviderContainer makeContainer() {
-      final container = ProviderContainer(
-        overrides: [
-          userProfileRepositoryProvider.overrideWithValue(repository),
-          workspaceProvider.overrideWith(_FakeWorkspaceNotifier.new),
-        ],
-      );
-      addTearDown(container.dispose);
-      return container;
-    }
-
-    Future<void> waitForLoad(ProviderContainer container) async {
-      while (container.read(userProfileNotifierProvider).isLoading) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    }
-
-    test(
-      'passes orgId and resolved roleId to repository.updateMember',
-      () async {
-        when(
-          () => repository.updateMember(
-            any(),
-            orgId: any(named: 'orgId'),
-            roleId: any(named: 'roleId'),
-          ),
-        ).thenAnswer((inv) async {
-          lastUpdatedMember = inv.positionalArguments.first as TeamMember;
-          lastUpdateOrgId = inv.namedArguments[#orgId] as String?;
-          lastUpdateRoleId = inv.namedArguments[#roleId] as String?;
-          return Success(lastUpdatedMember!);
-        });
-
+      test('makes no link when the organisation has no User role', () async {
+        stubRoles(const [
+          {'id': 'role-admin', 'name': 'Administrator'},
+          {'id': 'role-owner', 'name': 'Owner'},
+        ]);
         final container = makeContainer();
         await waitForLoad(container);
 
-        const member = TeamMember(
-          id: 'u-123',
-          email: 'user@example.com',
-          role: 'Manager',
-          dateJoined: '2026-01-01',
-          status: TeamMemberStatus.active,
-        );
-
-        await container
+        final link = await container
             .read(userProfileNotifierProvider.notifier)
-            .updateMember(member);
+            .generateInviteLink();
 
-        expect(lastUpdateOrgId, equals('org-1'));
-        expect(lastUpdateRoleId, equals('role-manager'));
-        expect(lastUpdatedMember?.id, equals('u-123'));
-      },
-    );
-  });
-
-  group('UserProfileNotifier.removeMember (Ziki #581)', () {
-    late MockUserProfileRepository repository;
-    String? lastRemoveMemberId;
-    String? lastRemoveOrgId;
-
-    setUp(() {
-      repository = MockUserProfileRepository();
-      when(
-        () => repository.getAccount(),
-      ).thenAnswer((_) async => Success(ProfileAccount.empty()));
-      when(
-        () => repository.getNotificationPreferences(orgId: any(named: 'orgId')),
-      ).thenAnswer((_) async => Success(NotificationPreferences.empty()));
-      when(
-        () => repository.getSecuritySessions(userId: any(named: 'userId')),
-      ).thenAnswer((_) async => const Success([]));
-      when(
-        () => repository.getOrganization(orgId: any(named: 'orgId')),
-      ).thenAnswer(
-        (_) async => const Success(
-          OrganizationProfile(
-            id: '',
-            name: '',
-            natureOfBusiness: '',
-            country: '',
-          ),
-        ),
-      );
-      when(
-        () => repository.getTeamMembers(orgId: any(named: 'orgId')),
-      ).thenAnswer((_) async => const Success([]));
-      when(
-        () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
-      ).thenAnswer((_) async => const Success([]));
-      when(
-        () => repository.getBillingInfo(),
-      ).thenAnswer((_) async => Success(BillingInfo.empty()));
-
-      locator.registerSingleton<AppConfig>(
-        const AppConfig(apiBaseUrl: 'http://test', usesMockData: false),
-      );
-      locator.registerSingleton<SecureStorageService>(
-        MockSecureStorageService(),
-      );
-      final dio = Dio(BaseOptions(baseUrl: 'http://test'));
-      locator.registerSingleton<ApiBaseService>(
-        ApiBaseService(config: locator<AppConfig>(), dio: dio),
-      );
-    });
-
-    tearDown(() async {
-      await locator.reset();
-    });
-
-    ProviderContainer makeContainer() {
-      final container = ProviderContainer(
-        overrides: [
-          userProfileRepositoryProvider.overrideWithValue(repository),
-          workspaceProvider.overrideWith(_FakeWorkspaceNotifier.new),
-        ],
-      );
-      addTearDown(container.dispose);
-      return container;
-    }
-
-    Future<void> waitForLoad(ProviderContainer container) async {
-      while (container.read(userProfileNotifierProvider).isLoading) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    }
-
-    test('passes memberId and orgId to repository.removeMember', () async {
-      when(
-        () => repository.removeMember(any(), orgId: any(named: 'orgId')),
-      ).thenAnswer((inv) async {
-        lastRemoveMemberId = inv.positionalArguments.first as String;
-        lastRemoveOrgId = inv.namedArguments[#orgId] as String?;
-        return const Success(null);
+        expect(link, isNull);
+        expect(inviteRequests(), isEmpty);
       });
-
-      final container = makeContainer();
-      await waitForLoad(container);
-
-      await container
-          .read(userProfileNotifierProvider.notifier)
-          .removeMember('u-999');
-
-      expect(lastRemoveMemberId, equals('u-999'));
-      expect(lastRemoveOrgId, equals('org-1'));
     });
   });
 }

@@ -18,6 +18,11 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
+  Future<Result<void>> updateAvatar(ProfileAvatarChange change) {
+    return _guard(() => _remote.updateAvatar(change));
+  }
+
+  @override
   Future<Result<void>> deleteAccount() => _guard(_remote.deleteAccount);
 
   @override
@@ -45,6 +50,27 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
     required String userId,
   }) {
     return _guard(() => _remote.getSecuritySessions(userId: userId));
+  }
+
+  @override
+  Future<Result<LoginAuditPage>> getLoginAudit({
+    required String userId,
+    int page = 1,
+    int limit = 10,
+  }) {
+    return _guard(
+      () => _remote.getLoginAudit(userId: userId, page: page, limit: limit),
+    );
+  }
+
+  @override
+  Future<Result<void>> revokeSession({
+    required String userId,
+    required String sessionId,
+  }) {
+    return _guard(
+      () => _remote.revokeSession(userId: userId, sessionId: sessionId),
+    );
   }
 
   @override
@@ -109,16 +135,16 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   @override
   Future<Result<TeamMember>> updateMember(
     TeamMember member, {
-    String? orgId,
-    String? roleId,
+    required String roleId,
+    required String orgId,
   }) {
     return _guard(
-      () => _remote.updateMember(member, orgId: orgId, roleId: roleId),
+      () => _remote.updateMember(member, roleId: roleId, orgId: orgId),
     );
   }
 
   @override
-  Future<Result<void>> removeMember(String memberId, {String? orgId}) {
+  Future<Result<void>> removeMember(String memberId, {required String orgId}) {
     return _guard(() => _remote.removeMember(memberId, orgId: orgId));
   }
 
@@ -128,8 +154,8 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
-  Future<Result<BillingInfo>> getBillingInfo() {
-    return _guard(_remote.getBillingInfo);
+  Future<Result<BillingInfo>> getBillingInfo({String? orgId}) {
+    return _guard(() => _remote.getBillingInfo(orgId: orgId));
   }
 
   Future<Result<T>> _guard<T>(Future<T> Function() operation) async {
