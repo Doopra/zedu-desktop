@@ -172,33 +172,47 @@ class ChannelRemoteDataSourceImpl implements ChannelRemoteDataSource {
           : data.length < channelPageSize;
       if (isLast) break;
     }
-    // The browse-all endpoint always returns unread_count 0. The
-    // user-channels endpoint fills it, so merge those counts in. A failure
-    // there must not fail the whole list: the title just counts DMs then.
-    Map<String, int> unreadCounts = const {};
+    // The browse-all endpoint always returns unread_count 0 and
+    // is_starred false. The user-channels endpoint fills both, so merge them
+    // in. A failure there must not fail the whole list: the title just counts
+    // DMs then.
+    Map<String, _UserChannelState> userState;
     try {
-      unreadCounts = await fetchChannelUnreadCounts(orgId);
+      userState = await _fetchUserChannelStates(orgId);
     } catch (_) {
       return channels;
     }
-    if (unreadCounts.isEmpty) return channels;
+    if (userState.isEmpty) return channels;
     return [
       for (final channel in channels)
-        unreadCounts.containsKey(channel.id)
-            ? channel.copyWith(unreadCount: unreadCounts[channel.id]!)
-            : channel,
+        if (userState[channel.id] case final state?)
+          channel.copyWith(
+            unreadCount: state.unreadCount,
+            isStarred: state.isStarred,
+          )
+        else
+          channel,
     ];
   }
 
   @override
   Future<Map<String, int>> fetchChannelUnreadCounts(String orgId) async {
+    final states = await _fetchUserChannelStates(orgId);
+    return {for (final e in states.entries) e.key: e.value.unreadCount};
+  }
+
+  /// The user's own channels from `/user-channels`: the unread badge count
+  /// and whether the user starred each one.
+  Future<Map<String, _UserChannelState>> _fetchUserChannelStates(
+    String orgId,
+  ) async {
     if (config.usesMockData) return const {};
     final response = await apiBaseService.get<Map<String, dynamic>>(
       path: '/organisations/$orgId/user-channels',
     );
     final data = response.data['data'] as List?;
     if (data == null) return const {};
-    final counts = <String, int>{};
+    final states = <String, _UserChannelState>{};
     for (final entry in data) {
       final json = entry as Map<String, dynamic>;
       final channel = Channel.fromJson(json);
@@ -206,12 +220,15 @@ class ChannelRemoteDataSourceImpl implements ChannelRemoteDataSource {
       // The badge counts new posts since the user last read the channel:
       // `thread_count`, the count the web app shows and the realtime
       // unread event carries. `unread_count` counts thread replies instead.
-      counts[channel.id] = switch (json['thread_count']) {
-        final int threads => threads,
-        _ => channel.unreadCount,
-      };
+      states[channel.id] = (
+        unreadCount: switch (json['thread_count']) {
+          final int threads => threads,
+          _ => channel.unreadCount,
+        },
+        isStarred: channel.isStarred,
+      );
     }
-    return counts;
+    return states;
   }
 
   @override
@@ -640,3 +657,5 @@ class ChannelRemoteDataSourceImpl implements ChannelRemoteDataSource {
     );
   }
 }
+
+typedef _UserChannelState = ({int unreadCount, bool isStarred});

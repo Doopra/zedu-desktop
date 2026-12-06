@@ -84,6 +84,18 @@ void main() {
       expect(channels.map((c) => c.unreadCount), [2, 0]);
     });
 
+    test('takes the star from user-channels, which the list omits', () async {
+      stubChannels([_channelJson('c1'), _channelJson('c2')]);
+      stubUserChannels([
+        {..._channelJson('c1'), 'is_starred': true},
+        _channelJson('c2'),
+      ]);
+
+      final channels = await datasource.fetchChannels('org-1');
+
+      expect(channels.map((c) => c.isStarred), [true, false]);
+    });
+
     test('returns the base list when user-channels fails', () async {
       stubChannels([_channelJson('c1')]);
       when(
