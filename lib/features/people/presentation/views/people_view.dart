@@ -18,7 +18,7 @@ class _PeopleViewState extends ConsumerState<PeopleView> {
     final members = ref.watch(peopleListProvider(search));
 
     return Container(
-      color: colors.onPrimary,
+      color: colors.background,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -177,7 +177,8 @@ class _MemberGrid extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Showing ${list.members.length} of ${list.total} members',
+                    'Showing ${list.members.length} of '
+                    '${list.total.countLabel('member')}',
                     style: context.textTheme.bodyMedium?.copyWith(
                       fontSize: 13,
                       color: colors.textHint,
@@ -238,7 +239,7 @@ class _MemberCard extends StatelessWidget {
     );
 
     return Material(
-      color: colors.onPrimary,
+      color: colors.background,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
         side: BorderSide(color: colors.divider),

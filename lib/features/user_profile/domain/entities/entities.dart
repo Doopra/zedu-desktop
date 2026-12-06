@@ -1,7 +1,10 @@
 export 'notification_preferences.dart';
 export 'organization_profile.dart';
 export 'profile_account.dart';
+export 'profile_avatar_change.dart';
 export 'security_session.dart';
 export 'team_member.dart';
 export 'role_permission.dart';
 export 'billing_info.dart';
+export 'bulk_invitation.dart';
+export 'login_audit_entry.dart';

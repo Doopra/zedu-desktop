@@ -15,7 +15,13 @@ final dmListProvider =
 
 class SelectedDmNotifier extends Notifier<DmConversation?> {
   @override
-  DmConversation? build() => null;
+  DmConversation? build() {
+    // A conversation belongs to the active workspace. Rebuild and clear the
+    // selection when that workspace changes so it cannot remain the composer
+    // target for a different workspace.
+    ref.watch(currentOrgIdProvider);
+    return null;
+  }
 
   void select(DmConversation? conversation) {
     state = conversation;
@@ -122,12 +128,17 @@ final dmConversationActionsProvider =
     );
 
 class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
+  final Map<String, DateTime> _readGroupActivity = {};
   int _currentPage = 1;
   bool _hasMore = true;
 
   /// Changes on every reload, so a page still in flight from before can be
   /// dropped.
   int _listVersion = 0;
+
+  /// The list version of the "load more" call in flight, so a second scroll
+  /// does not fetch and append the same page again.
+  int? _loadingMoreVersion;
 
   bool get hasMore => _hasMore;
 
@@ -140,8 +151,23 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
   @override
   Future<List<DmConversation>> build() async {
     final orgId = ref.watch(currentOrgIdProvider);
+    _readGroupActivity.clear();
+    ref.listen(selectedDmProvider, (previous, next) {
+      if (next?.isGroupConversation == true &&
+          previous?.channelId != next?.channelId) {
+        _clearGroupUnread(next!.channelId);
+      }
+    });
+    ref.listen(homeSidebarProvider, (_, next) {
+      if (next != HomeSidebarType.dms) return;
+      final selected = ref.read(selectedDmProvider);
+      if (selected != null && selected.isGroupConversation) {
+        _clearGroupUnread(selected.channelId);
+      }
+    });
     _listVersion++;
     _loadMoreFailed = false;
+    _loadingMoreVersion = null;
     if (orgId.isEmpty) return const [];
 
     _currentPage = 1;
@@ -153,37 +179,223 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     final repository = ref.read(dmRepositoryProvider);
     final version = _listVersion;
     final results = await repository.getConversations(orgId: orgId, page: page);
-    if (version == _listVersion && results.length < DmRepository.pageSize) {
-      _hasMore = false;
+    if (version == _listVersion) {
+      _hasMore = results.hasMore;
     }
-    return results;
+    final usesMockData =
+        locator.isRegistered<AppConfig>() && locator<AppConfig>().usesMockData;
+    if (usesMockData && results.conversations.isEmpty && page == 1) {
+      return [
+        DmConversation(
+          channelId: 'mock-channel-id-123',
+          username: 'Test User',
+          participantId: 'mock-user-id',
+          previewMessage:
+              'This is a test conversation. Tap to test the composer.',
+          unreadCount: 0,
+        ),
+      ];
+    }
+
+    return [
+      for (final conversation in results.conversations)
+        if (_readGroupActivity[conversation.channelId]
+            case final DateTime readActivity
+            when conversation.isGroupConversation &&
+                !conversation.lastActivityAt.isAfter(readActivity))
+          conversation.withUnreadCount(0)
+        else
+          conversation,
+    ];
   }
 
   Future<void> loadMore() async {
     if (!_hasMore) return;
+    // A scroll can end several times before the first page arrives. Both calls
+    // would fetch the same page and append it, showing every row twice.
+    if (_loadingMoreVersion == _listVersion) return;
     final orgId = ref.read(currentOrgIdProvider);
     if (orgId.isEmpty) return;
 
     final current = state.value ?? [];
     final version = _listVersion;
+    _loadingMoreVersion = version;
     // Only count the page once it has loaded, so a failed load is asked for
     // again on the next scroll instead of being skipped.
     final page = _currentPage + 1;
-    final List<DmConversation> next;
     try {
-      next = await _fetchPage(orgId, page);
-    } catch (error) {
+      final List<DmConversation> next;
+      try {
+        next = await _fetchPage(orgId, page);
+      } catch (error) {
+        if (version != _listVersion) return;
+        AppLogger.w('Could not load DM page $page - $error', tag: 'DmList');
+        _loadMoreFailed = true;
+        // A new list, so the sidebar rebuilds and shows the retry.
+        state = AsyncValue.data([...current]);
+        return;
+      }
       if (version != _listVersion) return;
-      AppLogger.w('Could not load DM page $page - $error', tag: 'DmList');
-      _loadMoreFailed = true;
-      // A new list, so the sidebar rebuilds and shows the retry.
-      state = AsyncValue.data([...current]);
+      _currentPage = page;
+      _loadMoreFailed = false;
+      // A conversation can arrive between two page requests, shifting the
+      // offset and returning one already listed. Keep the list unique too.
+      final knownKeys = current.map((c) => c.conversationKey).toSet();
+      state = AsyncValue.data([
+        ...current,
+        ...next.where((c) => knownKeys.add(c.conversationKey)),
+      ]);
+    } finally {
+      if (_loadingMoreVersion == version) _loadingMoreVersion = null;
+    }
+  }
+
+  void _clearGroupUnread(String channelId) {
+    final current = state.value;
+    if (current == null) return;
+    final conversation = current
+        .where((item) => item.channelId == channelId)
+        .firstOrNull;
+    if (conversation == null) return;
+    _readGroupActivity[channelId] = conversation.lastActivityAt;
+    if (!conversation.isUnread) return;
+    state = AsyncData([
+      for (final item in current)
+        item.channelId == channelId ? item.withUnreadCount(0) : item,
+    ]);
+  }
+
+  /// Applies a realtime unread update, which carries the conversation in the
+  /// same shape as the list endpoint. A conversation already listed takes the
+  /// server's unread count (zero while it is open) and its newest message; a
+  /// conversation not listed yet, such as a first message from someone, is
+  /// added to the top.
+  void applyRealtimeUpdate(Map<String, dynamic> json) {
+    final current = state.value;
+    if (current == null) return;
+    final DmConversation update;
+    try {
+      update = DmConversation.fromJson(json);
+    } catch (_) {
       return;
     }
-    if (version != _listVersion) return;
-    _currentPage = page;
-    _loadMoreFailed = false;
-    state = AsyncValue.data([...current, ...next]);
+    if (update.channelId.isEmpty) return;
+
+    final index = current.indexWhere((c) => c.channelId == update.channelId);
+    if (index < 0) {
+      // A DM just started with someone listed without a channel takes the
+      // place of that row instead of sitting beside it.
+      state = AsyncValue.data([
+        update,
+        ...current.where((c) => !_isPlaceholderFor(c, update)),
+      ]);
+      return;
+    }
+
+    final latest = update.previewThreads.firstOrNull;
+    if (latest != null) {
+      recordIncomingMessage(update.channelId, {
+        'thread_id': latest.threadId,
+        'content': latest.message,
+        'user_id': latest.userId,
+        'username': latest.username,
+        'created_at': latest.createdAt.toUtc().toIso8601String(),
+      });
+    }
+    final isOpen =
+        ref.read(homeSidebarProvider) == HomeSidebarType.dms &&
+        ref.read(selectedDmProvider)?.channelId == update.channelId;
+    final list = state.value ?? current;
+    state = AsyncValue.data([
+      for (final item in list)
+        item.channelId == update.channelId
+            ? item.withUnreadCount(isOpen ? 0 : update.unreadCount)
+            : item,
+    ]);
+  }
+
+  /// Swaps the row for someone listed without a channel for [started], the
+  /// DM the server has just created with them, keeping its place.
+  void replaceStarted(DmConversation started) {
+    final current = state.value;
+    if (current == null || started.channelId.isEmpty) return;
+    final placeholder = current.indexWhere(
+      (c) => _isPlaceholderFor(c, started),
+    );
+    if (placeholder < 0) return;
+    state = AsyncValue.data([
+      for (final (i, item) in current.indexed)
+        if (i == placeholder)
+          started
+        else if (item.channelId != started.channelId)
+          item,
+    ]);
+  }
+
+  static bool _isPlaceholderFor(DmConversation row, DmConversation started) =>
+      row.channelId.isEmpty &&
+      row.participantId.isNotEmpty &&
+      row.participantId == started.participantId;
+
+  /// Records a message that just arrived in [channelId], so the conversation
+  /// shows it as its preview and moves up the recent-activity order. A message
+  /// older than what the list already shows, or for a channel not in the list,
+  /// changes nothing.
+  void recordIncomingMessage(
+    String channelId,
+    Map<String, dynamic> message, {
+    bool countUnread = false,
+  }) {
+    final current = state.value;
+    if (current == null) return;
+    final index = current.indexWhere((c) => c.channelId == channelId);
+    if (index < 0) return;
+    final createdAt = DateTime.tryParse(
+      message['created_at']?.toString() ?? '',
+    )?.toLocal();
+    if (createdAt == null) return;
+    final conversation = current[index];
+    final threadId = (message['thread_id'] ?? message['id'] ?? '').toString();
+    if (conversation.hasActivity &&
+        !createdAt.isAfter(conversation.lastActivityAt) &&
+        !(conversation.isGroupConversation &&
+            countUnread &&
+            createdAt.isAtSameMomentAs(conversation.lastActivityAt) &&
+            threadId.isNotEmpty &&
+            conversation.lastThreadId != threadId &&
+            !conversation.previewThreads.any(
+              (thread) => thread.threadId == threadId,
+            ))) {
+      return;
+    }
+    final thread = DmPreviewThread(
+      threadId: threadId,
+      message: notificationPreview(
+        (message['content'] ?? message['message'] ?? '').toString(),
+      ),
+      userId: (message['user_id'] ?? message['userId'] ?? '').toString(),
+      username: (message['username'] ?? message['sender_name'] ?? '')
+          .toString(),
+      createdAt: createdAt,
+    );
+    var unreadCount = conversation.unreadCount;
+    if (conversation.isGroupConversation && countUnread) {
+      final isOpen =
+          ref.read(homeSidebarProvider) == HomeSidebarType.dms &&
+          ref.read(selectedDmProvider)?.channelId == channelId;
+      if (isOpen) {
+        _readGroupActivity[channelId] = createdAt;
+        unreadCount = 0;
+      } else {
+        unreadCount++;
+      }
+    }
+    state = AsyncValue.data([
+      for (var i = 0; i < current.length; i++)
+        i == index
+            ? conversation.withLatestMessage(thread, unreadCount: unreadCount)
+            : current[i],
+    ]);
   }
 
   Future<void> refresh() async {
@@ -192,9 +404,86 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
 
     _listVersion++;
     _loadMoreFailed = false;
+    _loadingMoreVersion = null;
     _currentPage = 1;
     _hasMore = true;
     state = const AsyncValue.loading();
     state = await AsyncValue.guard(() => _fetchPage(orgId, 1));
   }
 }
+
+class DmSearchResultsNotifier extends AsyncNotifier<List<DmConversation>> {
+  DmSearchResultsNotifier(this.search);
+
+  final String search;
+  int _currentPage = 1;
+  bool _hasMore = true;
+  int _searchVersion = 0;
+
+  bool get hasMore => _hasMore;
+
+  @override
+  Future<List<DmConversation>> build() async {
+    final query = search.trim();
+    if (query.isEmpty) return const [];
+    final orgId = ref.watch(currentOrgIdProvider);
+    if (orgId.isEmpty) return const [];
+
+    _searchVersion++;
+    _currentPage = 1;
+    _hasMore = true;
+    return _fetchPage(orgId, 1, query);
+  }
+
+  Future<List<DmConversation>> _fetchPage(
+    String orgId,
+    int page,
+    String query,
+  ) async {
+    final repository = ref.read(dmRepositoryProvider);
+    final version = _searchVersion;
+    final results = await repository.getConversations(
+      orgId: orgId,
+      page: page,
+      search: query,
+    );
+    if (version == _searchVersion) {
+      _hasMore = results.hasMore;
+    }
+    return results.conversations;
+  }
+
+  Future<void> loadMore() async {
+    if (!_hasMore) return;
+    final query = search.trim();
+    if (query.isEmpty) return;
+    final orgId = ref.read(currentOrgIdProvider);
+    if (orgId.isEmpty) return;
+
+    final current = state.value ?? [];
+    final version = _searchVersion;
+    final page = _currentPage + 1;
+    final next = await _fetchPage(orgId, page, query);
+    if (version != _searchVersion) return;
+    _currentPage = page;
+    state = AsyncValue.data([...current, ...next]);
+  }
+
+  Future<void> refresh() async {
+    final query = search.trim();
+    if (query.isEmpty) return;
+    final orgId = ref.read(currentOrgIdProvider);
+    if (orgId.isEmpty) return;
+
+    _searchVersion++;
+    _currentPage = 1;
+    _hasMore = true;
+    state = const AsyncValue.loading();
+    state = await AsyncValue.guard(() => _fetchPage(orgId, 1, query));
+  }
+}
+
+final dmSearchResultsProvider = AsyncNotifierProvider.autoDispose
+    .family<DmSearchResultsNotifier, List<DmConversation>, String>(
+      DmSearchResultsNotifier.new,
+    );

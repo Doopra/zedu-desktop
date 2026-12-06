@@ -67,7 +67,7 @@ class AccountSection extends StatelessWidget {
                 Text(
                   _handle,
                   style: context.textTheme.bodySmall?.copyWith(
-                    color: const Color(0xFF6B7280),
+                    color: context.colors.textSecondary,
                   ),
                 ),
               ],
@@ -81,7 +81,16 @@ class AccountSection extends StatelessWidget {
                   children: [
                     const ProfileFieldLabel('Email Address'),
                     const SizedBox(height: 8),
-                    Text(account.email, style: context.textTheme.bodyMedium),
+                    Tooltip(
+                      message: account.email,
+                      child: Text(
+                        account.email,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        softWrap: false,
+                        style: context.textTheme.bodyMedium,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -90,6 +99,8 @@ class AccountSection extends StatelessWidget {
         ),
         const SizedBox(height: 24),
         const _AccessibilityCard(),
+        const SizedBox(height: 48),
+        const LaunchAtLoginTile(),
         const SizedBox(height: 48),
         AppButton.outlined(
           label: 'Delete my account',
@@ -139,10 +150,10 @@ class _AvatarBlock extends StatelessWidget {
     final fallback = Center(
       child: Text(
         initials,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 56,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF0B7A73),
+          color: context.colors.primary,
         ),
       ),
     );
@@ -151,7 +162,7 @@ class _AvatarBlock extends StatelessWidget {
       height: 144,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: const Color(0xFFE9FBFA),
+        color: context.colors.primaryBg,
         borderRadius: BorderRadius.circular(8),
       ),
       child: url.isEmpty

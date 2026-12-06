@@ -113,11 +113,107 @@ void main() {
     );
     expect(container.read(reduceMotionProvider), isFalse);
 
-    await tester.ensureVisible(find.text('Reduce motion'));
-    await tester.tap(find.byType(Switch));
+    final reduceMotion = find.descendant(
+      of: find.ancestor(
+        of: find.text('Reduce motion'),
+        matching: find.byType(MergeSemantics),
+      ),
+      matching: find.byType(Switch),
+    );
+    await tester.ensureVisible(reduceMotion);
+    await tester.tap(reduceMotion);
     await tester.pump();
 
     expect(container.read(reduceMotionProvider), isTrue);
-    expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
+    expect(tester.widget<Switch>(reduceMotion).value, isTrue);
+  });
+
+  testWidgets('binds handle text color to context.colors.textSecondary', (
+    tester,
+  ) async {
+    BuildContext? sectionContext;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: buildTestMaterialApp(
+          Builder(
+            builder: (context) {
+              sectionContext = context;
+              return Scaffold(
+                body: SingleChildScrollView(
+                  child: AccountSection(
+                    account: account.copyWith(username: 'CountessAda'),
+                    isSaving: false,
+                    onSave: (_) {},
+                    onDelete: () async {},
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+
+    final handleText = tester.widget<Text>(find.text('@CountessAda'));
+    expect(
+      handleText.style?.color,
+      equals(sectionContext!.colors.textSecondary),
+    );
+  });
+
+  testWidgets('colours the initials placeholder with theme tokens', (
+    tester,
+  ) async {
+    await _pump(tester, account);
+
+    final initials = tester.widget<Text>(find.text('AL'));
+    final box = tester.widget<Container>(
+      find
+          .ancestor(of: find.text('AL'), matching: find.byType(Container))
+          .first,
+    );
+
+    expect(initials.style!.color, AppPalette.light.primary);
+    expect(
+      (box.decoration! as BoxDecoration).color,
+      AppPalette.light.primaryBg,
+    );
+  });
+
+  testWidgets('keeps a long email on one line with a full-address tooltip', (
+    tester,
+  ) async {
+    const email = 'henryuks129.with.a.very.long.address@gmail.com';
+    tester.view.physicalSize = const Size(700, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: AccountSection(
+                account: account.copyWith(email: email),
+                isSaving: false,
+                onSave: (_) {},
+                onDelete: () async {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final text = tester.widget<Text>(find.text(email));
+    expect(text.maxLines, 1);
+    expect(text.overflow, TextOverflow.ellipsis);
+
+    final tooltip = tester.widget<Tooltip>(
+      find.ancestor(of: find.text(email), matching: find.byType(Tooltip)),
+    );
+    expect(tooltip.message, email);
+    expect(tester.takeException(), isNull);
   });
 }

@@ -119,12 +119,109 @@ Future<void> pumpOpenMenu(
   await tester.pumpAndSettle();
 }
 
-AuthState readAuthState(WidgetTester tester) {
+ProviderContainer readContainer(WidgetTester tester) {
   final context = tester.element(find.byType(Scaffold));
-  return ProviderScope.containerOf(context).read(authNotifierProvider);
+  return ProviderScope.containerOf(context);
+}
+
+AuthState readAuthState(WidgetTester tester) {
+  return readContainer(tester).read(authNotifierProvider);
+}
+
+NotificationSettings readNotificationSettings(WidgetTester tester) {
+  return readContainer(tester).read(notificationSettingsProvider);
 }
 
 void main() {
+  testWidgets(
+    'sign-out names Zedu, not the organisation, since it ends the session',
+    (tester) async {
+      await pumpOpenMenu(
+        tester,
+        FakeAuthNotifier(
+          initial: AuthState(
+            status: AuthStatus.authenticated,
+            user: _buildUser(),
+          ),
+        ),
+      );
+
+      expect(find.text('Sign out of Zedu'), findsOneWidget);
+      expect(find.text('Sign out of test-org'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Update your status shows a yellow smiley while hovered or focused',
+    (tester) async {
+      await tester.pumpWidget(
+        buildHost(
+          FakeAuthNotifier(
+            initial: AuthState(
+              status: AuthStatus.authenticated,
+              user: _buildUser(),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      // Start with focus on the trigger behind the menu, as in the app.
+      Focus.of(tester.element(find.text('open menu'))).requestFocus();
+      await tester.pump();
+      await tester.tap(find.text('open menu'));
+      await tester.pumpAndSettle();
+
+      Future<void> hover(Finder finder) async {
+        await tester.sendEventToBinding(
+          PointerHoverEvent(
+            position: tester.getCenter(finder),
+            kind: PointerDeviceKind.mouse,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final greyIcon = find.byIcon(Icons.sentiment_satisfied_alt_outlined);
+      final emoji = find.byKey(const ValueKey('status_hover_emoji'));
+      final row = find
+          .ancestor(
+            of: find.text('Update your status'),
+            matching: find.byType(InkWell),
+          )
+          .first;
+
+      expect(greyIcon, findsOneWidget);
+      expect(emoji, findsNothing);
+      expect(
+        Focus.of(tester.element(find.text('Update your status'))).hasFocus,
+        isFalse,
+      );
+
+      await hover(row);
+      expect(greyIcon, findsNothing);
+      expect(emoji, findsOneWidget);
+      expect(tester.widget<Text>(emoji).data, '😊');
+
+      await hover(find.text('Set yourself as away'));
+      expect(greyIcon, findsOneWidget);
+      expect(emoji, findsNothing);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(
+        Focus.of(tester.element(find.text('Update your status'))).hasFocus,
+        isTrue,
+      );
+      expect(greyIcon, findsNothing);
+      expect(emoji, findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(greyIcon, findsOneWidget);
+      expect(emoji, findsNothing);
+    },
+  );
+
   group('UserMenuDialog presence toggle', () {
     testWidgets('shows Active presence with an away action while online', (
       tester,
@@ -277,6 +374,109 @@ void main() {
     );
   });
 
+  group('UserMenuDialog notification pause', () {
+    testWidgets('offers pause durations and resumes early', (tester) async {
+      await pumpOpenMenu(
+        tester,
+        FakeAuthNotifier(
+          initial: AuthState(
+            status: AuthStatus.authenticated,
+            user: _buildUser(),
+          ),
+        ),
+      );
+
+      expect(find.text('Pause notifications'), findsOneWidget);
+      await tester.tap(find.text('Pause notifications'));
+      await tester.pumpAndSettle();
+
+      for (final label in [
+        '30 minutes',
+        '1 hour',
+        '2 hours',
+        'Until tomorrow morning',
+      ]) {
+        expect(find.text(label), findsOneWidget);
+      }
+
+      await tester.tap(find.text('30 minutes'));
+      await tester.pumpAndSettle();
+
+      final container = readContainer(tester);
+      final paused = container.read(notificationSettingsProvider);
+      expect(paused.isDndActive, isTrue);
+      expect(
+        paused.dndUntil!.difference(DateTime.now()).inSeconds,
+        closeTo(1800, 15),
+      );
+      expect(find.byType(UserMenuDialog), findsNothing);
+
+      await tester.tap(find.text('open menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resume notifications'), findsOneWidget);
+      expect(find.textContaining('Paused until '), findsOneWidget);
+
+      await tester.tap(find.text('Resume notifications'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UserMenuDialog), findsNothing);
+      expect(container.read(notificationSettingsProvider).isDndActive, isFalse);
+    });
+
+    testWidgets('returns to Pause when the pause expires', (tester) async {
+      await pumpOpenMenu(
+        tester,
+        FakeAuthNotifier(
+          initial: AuthState(
+            status: AuthStatus.authenticated,
+            user: _buildUser(),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Pause notifications'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('1 hour'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('open menu'));
+      await tester.pumpAndSettle();
+      expect(find.text('Resume notifications'), findsOneWidget);
+
+      await tester.pump(const Duration(hours: 1, seconds: 1));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pause notifications'), findsOneWidget);
+      expect(find.text('Resume notifications'), findsNothing);
+      expect(readNotificationSettings(tester).isDndActive, isFalse);
+    });
+
+    testWidgets('can pause until tomorrow morning', (tester) async {
+      await pumpOpenMenu(
+        tester,
+        FakeAuthNotifier(
+          initial: AuthState(
+            status: AuthStatus.authenticated,
+            user: _buildUser(),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Pause notifications'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Until tomorrow morning'));
+      await tester.pumpAndSettle();
+
+      final container = readContainer(tester);
+      final until = container.read(notificationSettingsProvider).dndUntil!;
+      expect(until.hour, 8);
+      expect(until.minute, 0);
+      expect(until.isAfter(DateTime.now()), isTrue);
+
+      container.read(notificationSettingsProvider.notifier).clearDndMode();
+      await tester.pump();
+    });
+  });
+
   group('UserMenuDialog layout', () {
     Future<void> pumpAt(WidgetTester tester, Size size) async {
       tester.view.physicalSize = size;
@@ -313,4 +513,68 @@ void main() {
       expect(card.right, lessThanOrEqualTo(320 - 16));
     });
   });
+
+  testWidgets(
+    'uses the purple theme colour for hover and focus on profile menu options',
+    (tester) async {
+      await pumpOpenMenu(
+        tester,
+        FakeAuthNotifier(
+          initial: AuthState(
+            status: AuthStatus.authenticated,
+            user: _buildUser(),
+          ),
+        ),
+      );
+
+      final colors = tester.element(find.byType(UserMenuDialog)).colors;
+      final expected = colors.menuHighlight;
+
+      Finder row(Finder label) => find
+          .ancestor(of: label, matching: find.byType(AnimatedContainer))
+          .first;
+
+      Color rowColor(Finder label) =>
+          (tester.widget<AnimatedContainer>(row(label)).decoration!
+                  as BoxDecoration)
+              .color!;
+
+      Future<void> hoverRow(Finder label) async {
+        await tester.sendEventToBinding(
+          PointerHoverEvent(
+            position: tester.getCenter(row(label)),
+            kind: PointerDeviceKind.mouse,
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final labels = [
+        find.text('Update your status'),
+        find.text('Set yourself as away'),
+        find.text('Pause notifications'),
+        find.textContaining('Profile'),
+        find.textContaining('Preferences'),
+        find.text('Buy AI credits'),
+        find.text('Sign out of Zedu'),
+      ];
+
+      for (final label in labels) {
+        expect(rowColor(label), Colors.transparent);
+        await hoverRow(label);
+        expect(rowColor(label), expected);
+      }
+
+      final buyCredits = find.text('Buy AI credits');
+      await hoverRow(buyCredits);
+      expect(tester.widget<Text>(buyCredits).style!.color, colors.onPrimary);
+
+      await tester.tap(find.text('Pause notifications'));
+      await tester.pumpAndSettle();
+      final duration = find.text('1 hour');
+      expect(rowColor(duration), Colors.transparent);
+      await hoverRow(duration);
+      expect(rowColor(duration), expected);
+    },
+  );
 }

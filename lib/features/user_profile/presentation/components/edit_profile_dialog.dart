@@ -1,5 +1,3 @@
-import 'dart:io' show File;
-
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
@@ -34,6 +32,9 @@ const Map<String, String> _kTimezones = {
   'Pacific/Auckland': '(UTC+12:00) Auckland, Wellington, Fiji',
 };
 
+/// The timezones offered by the profile and account dialogs, keyed by IANA id.
+const Map<String, String> kProfileTimezones = _kTimezones;
+
 /// Used when the account has no timezone (matches the profile default).
 const String _kDefaultTimezone = 'Africa/Lagos';
 
@@ -62,45 +63,41 @@ String _canonicalCountryName(String value) {
 /// save succeeded.
 typedef EditProfileSave = Future<String?> Function(ProfileAccount account);
 
-/// Uploads the image at a file path as the profile photo; returns an error
-/// message, or null on success.
-typedef EditProfilePhotoUpload = Future<String?> Function(String filePath);
+/// Saves a profile photo change and returns an error message, or null when
+/// the save succeeded.
+typedef EditProfileAvatarSave =
+    Future<String?> Function(ProfileAvatarChange change);
 
-/// Removes the profile photo; returns an error message, or null on success.
-typedef EditProfilePhotoRemove = Future<String?> Function();
+/// Lets the user choose an image file, or returns null when they cancel.
+typedef EditProfileAvatarPicker = Future<PlatformFile?> Function();
 
-/// Lets the user choose an image; returns its path, or null when cancelled.
-typedef EditProfilePhotoPicker = Future<String?> Function();
-
-/// The photo types the API accepts, as on Zedu web.
-const kProfilePhotoExtensions = ['jpg', 'jpeg', 'png'];
-
-Future<String?> _pickProfilePhoto() async {
+Future<PlatformFile?> _pickAvatarFile() async {
   final result = await FilePicker.pickFiles(
     type: FileType.custom,
-    allowedExtensions: kProfilePhotoExtensions,
+    allowedExtensions: ProfileAvatarChange.allowedExtensions,
+    withData: true,
   );
-  return result?.files.single.path;
+  return result?.files.firstOrNull;
 }
 
 /// Opens the editor. It stays open while [onSave] runs and closes only when
 /// the save succeeds; on failure it keeps the draft and shows the error.
+/// With [onSaveAvatar] the photo can be changed too; a chosen photo is saved
+/// after the other fields, when the user saves.
 Future<void> showEditProfileDialog(
   BuildContext context,
   ProfileAccount account,
   EditProfileSave onSave, {
-  EditProfilePhotoUpload? onUploadPhoto,
-  EditProfilePhotoRemove? onRemovePhoto,
-  EditProfilePhotoPicker pickPhoto = _pickProfilePhoto,
+  EditProfileAvatarSave? onSaveAvatar,
+  EditProfileAvatarPicker pickAvatar = _pickAvatarFile,
 }) async {
   await showDialog<void>(
     context: context,
     builder: (context) => _EditProfileDialog(
       account: account,
       onSave: onSave,
-      onUploadPhoto: onUploadPhoto,
-      onRemovePhoto: onRemovePhoto,
-      pickPhoto: pickPhoto,
+      onSaveAvatar: onSaveAvatar,
+      pickAvatar: pickAvatar,
     ),
   );
 }
@@ -109,16 +106,14 @@ class _EditProfileDialog extends StatefulWidget {
   const _EditProfileDialog({
     required this.account,
     required this.onSave,
-    required this.pickPhoto,
-    this.onUploadPhoto,
-    this.onRemovePhoto,
+    required this.onSaveAvatar,
+    required this.pickAvatar,
   });
 
   final ProfileAccount account;
   final EditProfileSave onSave;
-  final EditProfilePhotoUpload? onUploadPhoto;
-  final EditProfilePhotoRemove? onRemovePhoto;
-  final EditProfilePhotoPicker pickPhoto;
+  final EditProfileAvatarSave? onSaveAvatar;
+  final EditProfileAvatarPicker pickAvatar;
 
   @override
   State<_EditProfileDialog> createState() => _EditProfileDialogState();
@@ -138,87 +133,50 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
   late String selectedTimezone;
   late String selectedCountry;
 
+  TextEditingController? _countryController;
+
   bool _saving = false;
   String? _saveError;
+  bool _confirmingDiscard = false;
 
-  /// The saved photo's link, or null once it is removed.
-  String? _photoUrl;
+  /// The photo change to save, or null when the photo is unchanged.
+  ProfileAvatarChange? _avatarChange;
+  String? _avatarError;
 
-  /// A photo uploaded in this dialog, shown until the account reloads.
-  String? _uploadedPhotoPath;
-  bool _photoBusy = false;
-  String? _photoError;
+  bool get _hasSavedAvatar =>
+      (widget.account.avatarUrl ?? '').trim().isNotEmpty;
 
-  bool get _hasPhoto =>
-      _uploadedPhotoPath != null || (_photoUrl?.isNotEmpty ?? false);
-
-  Future<void> _uploadPhoto() async {
-    final upload = widget.onUploadPhoto;
-    if (upload == null || _photoBusy) return;
-    final path = await widget.pickPhoto();
-    if (path == null || !mounted) return;
-    final ext = path.split('.').last.toLowerCase();
-    if (!kProfilePhotoExtensions.contains(ext)) {
-      setState(() => _photoError = 'Choose a JPG or PNG image.');
-      return;
-    }
+  Future<void> _chooseAvatar() async {
+    final file = await widget.pickAvatar();
+    if (file == null || !mounted) return;
+    final extension = (file.extension ?? file.name.split('.').last)
+        .toLowerCase();
+    final bytes = file.bytes;
     setState(() {
-      _photoBusy = true;
-      _photoError = null;
-    });
-    final error = await upload(path);
-    if (!mounted) return;
-    setState(() {
-      _photoBusy = false;
-      if (error == null) {
-        _uploadedPhotoPath = path;
+      if (!ProfileAvatarChange.allowedExtensions.contains(extension)) {
+        _avatarError = 'Choose a PNG or JPEG image.';
+      } else if (file.size > ProfileAvatarChange.maxBytes ||
+          (bytes != null && bytes.length > ProfileAvatarChange.maxBytes)) {
+        _avatarError = 'Choose an image of 5 MB or less.';
+      } else if (bytes == null || bytes.isEmpty) {
+        _avatarError = 'Could not read that image. Try another file.';
       } else {
-        _photoError = error;
+        _avatarError = null;
+        _avatarChange = ProfileAvatarChange.upload(
+          bytes: bytes,
+          fileName: file.name,
+        );
       }
     });
   }
 
-  Future<void> _removePhoto() async {
-    final remove = widget.onRemovePhoto;
-    if (remove == null || _photoBusy) return;
+  void _removeAvatar() {
     setState(() {
-      _photoBusy = true;
-      _photoError = null;
+      _avatarError = null;
+      _avatarChange = _hasSavedAvatar
+          ? const ProfileAvatarChange.remove()
+          : null;
     });
-    final error = await remove();
-    if (!mounted) return;
-    setState(() {
-      _photoBusy = false;
-      if (error == null) {
-        _uploadedPhotoPath = null;
-        _photoUrl = null;
-      } else {
-        _photoError = error;
-      }
-    });
-  }
-
-  Widget _photoPlaceholder(AppPalette colors) =>
-      Icon(Icons.person, size: 80, color: colors.accent);
-
-  Widget _photoPreview(AppPalette colors) {
-    final uploaded = _uploadedPhotoPath;
-    if (uploaded != null) {
-      return Image.file(
-        File(uploaded),
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _photoPlaceholder(colors),
-      );
-    }
-    final url = _photoUrl;
-    if (url != null && url.isNotEmpty) {
-      return Image.network(
-        url,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => _photoPlaceholder(colors),
-      );
-    }
-    return _photoPlaceholder(colors);
   }
 
   @override
@@ -236,7 +194,6 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
 
     selectedTimezone = normalizeProfileTimezone(widget.account.timezone);
     selectedCountry = widget.account.country;
-    _photoUrl = widget.account.avatarUrl;
   }
 
   @override
@@ -251,12 +208,70 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     super.dispose();
   }
 
+  /// Whether the form differs from what was loaded, so leaving now would
+  /// drop edits. Comparisons ignore surrounding whitespace and use the same
+  /// normalised values the save would send.
+  bool get _isDirty {
+    final account = widget.account;
+    String norm(String value) => value.trim();
+    return _avatarChange != null ||
+        norm(nameCtrl.text) != norm(account.name) ||
+        norm(displayNameCtrl.text) != norm(account.displayName) ||
+        norm(usernameCtrl.text) != norm(account.username) ||
+        norm(emailCtrl.text) != norm(account.email) ||
+        norm(phoneCtrl.text) != norm(account.phoneNumber) ||
+        norm(titleCtrl.text) != norm(account.title) ||
+        norm(pronunciationCtrl.text) != norm(account.namePronunciation) ||
+        selectedTimezone != normalizeProfileTimezone(account.timezone) ||
+        _canonicalCountryName(selectedCountry) !=
+            _canonicalCountryName(account.country);
+  }
+
+  /// Closes the editor. The header close button, Cancel, a scrim tap and the
+  /// system back gesture all come through here, so an edited form asks before
+  /// discarding while an unchanged one closes straight away.
+  Future<void> _maybeClose() async {
+    if (!mounted) return;
+    // While a save is running it owns the dialog and pops it when it ends.
+    if (_saving || !_isDirty) {
+      Navigator.pop(context);
+      return;
+    }
+    if (_confirmingDiscard) return;
+    _confirmingDiscard = true;
+    try {
+      await showProfileConfirmDialog(
+        context,
+        title: 'Discard changes?',
+        message:
+            'Your edits to your profile have not been saved. Discard them?',
+        confirmLabel: 'Discard',
+        destructive: true,
+        onConfirm: () async {
+          if (mounted) Navigator.pop(context);
+        },
+      );
+    } finally {
+      _confirmingDiscard = false;
+    }
+  }
+
   Future<void> _save() async {
     if (_saving || !(formKey.currentState?.validate() ?? false)) return;
     setState(() {
       _saving = true;
       _saveError = null;
     });
+
+    final canonicalCountry = _canonicalCountryName(selectedCountry);
+    if (selectedCountry.isNotEmpty && !kCountries.contains(canonicalCountry)) {
+      setState(() {
+        _saving = false;
+        _saveError = 'Select a country from the list';
+      });
+      return;
+    }
+
     final error = await widget.onSave(
       widget.account.copyWith(
         name: nameCtrl.text.trim(),
@@ -267,11 +282,24 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
         title: titleCtrl.text.trim(),
         namePronunciation: pronunciationCtrl.text.trim(),
         timezone: selectedTimezone,
-        country: _canonicalCountryName(selectedCountry),
+        country: canonicalCountry,
       ),
     );
     // Closed with Cancel while saving: nothing left to update or pop.
     if (!mounted) return;
+    final avatarChange = _avatarChange;
+    final onSaveAvatar = widget.onSaveAvatar;
+    if (error == null && avatarChange != null && onSaveAvatar != null) {
+      final avatarError = await onSaveAvatar(avatarChange);
+      if (!mounted) return;
+      if (avatarError != null) {
+        setState(() {
+          _saving = false;
+          _saveError = avatarError;
+        });
+        return;
+      }
+    }
     if (error == null) {
       Navigator.pop(context);
       return;
@@ -282,11 +310,53 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
     });
   }
 
+  bool get _canEditAvatar => widget.onSaveAvatar != null && !_saving;
+
+  bool get _canRemoveAvatar =>
+      _canEditAvatar &&
+      (_avatarChange?.isRemoval == false ||
+          (_hasSavedAvatar && _avatarChange == null));
+
+  /// The chosen photo, else the saved one (unless it is being removed), else
+  /// a placeholder.
+  Widget _avatarPreview(AppPalette colors) {
+    final placeholder = Container(
+      width: 160,
+      height: 160,
+      decoration: BoxDecoration(
+        color: colors.accent.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Icon(Icons.person, size: 80, color: colors.accent),
+    );
+    final change = _avatarChange;
+    final Widget? image = switch (change) {
+      ProfileAvatarChange(isRemoval: false, :final bytes?) => Image.memory(
+        bytes,
+        key: const ValueKey('edit-profile-photo-preview'),
+        width: 160,
+        height: 160,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      ),
+      null when _hasSavedAvatar => Image.network(
+        widget.account.avatarUrl!.trim(),
+        width: 160,
+        height: 160,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder,
+      ),
+      _ => null,
+    };
+    if (image == null) return placeholder;
+    return ClipRRect(borderRadius: BorderRadius.circular(8), child: image);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
 
-    return Dialog(
+    final dialog = Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Container(
         width: 640,
@@ -312,7 +382,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                   ),
                   IconButton(
                     tooltip: 'Close',
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _maybeClose,
                     icon: Icon(Icons.close, color: colors.textHint),
                   ),
                 ],
@@ -364,6 +434,12 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                               label: 'Username',
                               controller: usernameCtrl,
                               hint: 'Enter username',
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Username is required';
+                                }
+                                return null;
+                              },
                             ),
                             const SizedBox(height: 16),
                             AppTextField(
@@ -385,8 +461,9 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                             AppTextField(
                               label: 'Phone Number',
                               controller: phoneCtrl,
-                              hint: '+1 234 567 8900',
+                              hint: '801 234 5678',
                               keyboardType: TextInputType.phone,
+                              prefix: PhoneCountryPrefix(controller: phoneCtrl),
                             ),
                             const SizedBox(height: 16),
                             AppTextField(
@@ -477,6 +554,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                               },
                               onSelected: (value) {
                                 setState(() => selectedCountry = value);
+                                _countryController?.text = value;
                               },
                               fieldViewBuilder:
                                   (
@@ -485,11 +563,18 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                                     focusNode,
                                     onFieldSubmitted,
                                   ) {
+                                    _countryController = controller;
                                     return TextFormField(
                                       controller: controller,
                                       focusNode: focusNode,
-                                      onChanged: (value) => selectedCountry =
-                                          _canonicalCountryName(value),
+                                      onChanged: (value) {
+                                        final canonical = _canonicalCountryName(
+                                          value,
+                                        );
+                                        setState(() {
+                                          selectedCountry = canonical;
+                                        });
+                                      },
                                       validator: (value) {
                                         final country = _canonicalCountryName(
                                           value ?? '',
@@ -563,12 +648,12 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                                           );
                                           // The row the arrow keys moved
                                           // to, which Enter picks.
-                                          final highlighted =
+                                          final isHighlighted =
                                               AutocompleteHighlightedOption.of(
                                                 context,
                                               ) ==
                                               index;
-                                          if (highlighted) {
+                                          if (isHighlighted) {
                                             WidgetsBinding.instance
                                                 .addPostFrameCallback((_) {
                                                   if (context.mounted) {
@@ -580,9 +665,9 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                                                 });
                                           }
                                           return Semantics(
-                                            selected: highlighted,
+                                            selected: isHighlighted,
                                             child: Material(
-                                              color: highlighted
+                                              color: isHighlighted
                                                   ? colors.primaryBg
                                                   : Colors.transparent,
                                               child: InkWell(
@@ -597,7 +682,13 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                                                     option,
                                                     style: context
                                                         .textTheme
-                                                        .bodySmall,
+                                                        .bodySmall
+                                                        ?.copyWith(
+                                                          color: isHighlighted
+                                                              ? colors.primary
+                                                              : colors
+                                                                    .textPrimary,
+                                                        ),
                                                   ),
                                                 ),
                                               ),
@@ -630,65 +721,57 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                               ),
                             ),
                             const SizedBox(height: 12),
+                            Center(child: _avatarPreview(colors)),
+                            const SizedBox(height: 12),
                             Center(
-                              child: Container(
-                                width: 160,
-                                height: 160,
-                                clipBehavior: Clip.antiAlias,
-                                decoration: BoxDecoration(
-                                  color: colors.accent.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
+                              child: TextButton.icon(
+                                key: const ValueKey(
+                                  'edit-profile-upload-photo',
                                 ),
-                                child: _photoBusy
-                                    ? const Center(
-                                        child: CircularProgressIndicator(),
-                                      )
-                                    : _photoPreview(colors),
+                                onPressed: _canEditAvatar
+                                    ? _chooseAvatar
+                                    : null,
+                                icon: Icon(
+                                  Icons.upload_outlined,
+                                  size: 16,
+                                  color: _canEditAvatar
+                                      ? colors.primary
+                                      : colors.textHint,
+                                ),
+                                label: Text(
+                                  'Upload photo',
+                                  style: context.textTheme.bodySmall?.copyWith(
+                                    color: _canEditAvatar
+                                        ? colors.primary
+                                        : colors.textHint,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
                               ),
                             ),
-                            const SizedBox(height: 12),
-                            if (widget.onUploadPhoto != null)
-                              Center(
-                                child: TextButton.icon(
-                                  onPressed: _photoBusy ? null : _uploadPhoto,
-                                  icon: Icon(
-                                    Icons.upload_outlined,
-                                    size: 16,
-                                    color: colors.primary,
-                                  ),
-                                  label: Text(
-                                    'Upload photo',
-                                    style: context.textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: colors.primary,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                  ),
+                            Center(
+                              child: TextButton(
+                                key: const ValueKey(
+                                  'edit-profile-remove-photo',
                                 ),
-                              ),
-                            if (widget.onRemovePhoto != null)
-                              Center(
-                                child: TextButton(
-                                  onPressed: _photoBusy || !_hasPhoto
-                                      ? null
-                                      : _removePhoto,
-                                  child: Text(
-                                    'Remove photo',
-                                    style: context.textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: _hasPhoto
-                                              ? colors.error
-                                              : colors.textHint,
-                                          fontWeight: FontWeight.w500,
-                                        ),
-                                  ),
-                                ),
-                              ),
-                            if (_photoError != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
+                                onPressed: _canRemoveAvatar
+                                    ? _removeAvatar
+                                    : null,
                                 child: Text(
-                                  _photoError!,
+                                  'Remove photo',
+                                  style: context.textTheme.bodySmall?.copyWith(
+                                    color: _canRemoveAvatar
+                                        ? colors.error
+                                        : colors.textHint,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (_avatarError != null)
+                              Center(
+                                child: Text(
+                                  _avatarError!,
                                   textAlign: TextAlign.center,
                                   style: context.textTheme.bodySmall?.copyWith(
                                     color: colors.error,
@@ -721,7 +804,7 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
                       ),
                     ),
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _maybeClose,
                     child: Text(
                       'Cancel',
                       style: TextStyle(color: colors.textPrimary),
@@ -741,6 +824,16 @@ class _EditProfileDialogState extends State<_EditProfileDialog> {
           ],
         ),
       ),
+    );
+
+    // A scrim tap, Escape and the system back gesture arrive as a route pop
+    // rather than a button press, so the dirty check intercepts them here.
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _maybeClose();
+      },
+      child: dialog,
     );
   }
 }

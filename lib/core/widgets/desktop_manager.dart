@@ -85,6 +85,13 @@ class _DesktopManagerState extends ConsumerState<DesktopManager>
     await windowManager.focus();
   }
 
+  // Windows and Linux don't open the tray menu on their own; without this the
+  // menu (and its Exit item) is unreachable once X hides the window.
+  @override
+  void onTrayIconRightMouseDown() {
+    trayManager.popUpContextMenu();
+  }
+
   @override
   void onTrayMenuItemClick(MenuItem menuItem) async {
     if (menuItem.key == 'show_window') {

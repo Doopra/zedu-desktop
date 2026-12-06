@@ -1,5 +1,6 @@
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
+
 import '../../../../../helpers/helpers.dart';
 
 class FakeWorkspaceNotifier extends WorkspaceNotifier {
@@ -10,7 +11,31 @@ class FakeWorkspaceNotifier extends WorkspaceNotifier {
   );
 }
 
-Widget buildSwitcherUnderTest() {
+class FailingSwitchNotifier extends WorkspaceNotifier {
+  @override
+  WorkspaceState build() => const WorkspaceState(
+    workspaces: [
+      Workspace(id: '1', name: 'Acme', avatar: 'A'),
+      Workspace(id: '2', name: 'Globex', avatar: 'G'),
+    ],
+    selectedWorkspace: Workspace(id: '1', name: 'Acme', avatar: 'A'),
+  );
+
+  @override
+  Future<String?> switchWorkspace(Workspace workspace) async =>
+      WorkspaceNotifier.switchErrorMessage;
+}
+
+// Keeps the invite dialog away from the locator and the API.
+class FakeUserProfileNotifier extends UserProfileNotifier {
+  @override
+  UserProfileState build() => const UserProfileState();
+
+  @override
+  Future<List<TeamMember>> fetchOrganisationMembers() async => const [];
+}
+
+Widget buildSwitcherUnderTest({WorkspaceNotifier Function()? notifier}) {
   final router = GoRouter(
     routes: [
       GoRoute(
@@ -38,7 +63,10 @@ Widget buildSwitcherUnderTest() {
   );
 
   return ProviderScope(
-    overrides: [workspaceProvider.overrideWith(FakeWorkspaceNotifier.new)],
+    overrides: [
+      workspaceProvider.overrideWith(notifier ?? FakeWorkspaceNotifier.new),
+      userProfileNotifierProvider.overrideWith(FakeUserProfileNotifier.new),
+    ],
     child: MaterialApp.router(routerConfig: router),
   );
 }
@@ -48,7 +76,7 @@ class FakeInviteUserProfileNotifier extends UserProfileNotifier {
   UserProfileState build() => const UserProfileState();
 
   @override
-  Future<List<Map<String, dynamic>>> fetchRegisteredUsers() async => [];
+  Future<List<TeamMember>> fetchOrganisationMembers() async => [];
 }
 
 class FakeInviteActiveChatNotifier extends ActiveChatNotifier {
@@ -113,8 +141,9 @@ void main() {
       expect(find.text('Settings'), findsNothing);
     });
 
-    testWidgets('Invite button opens the invite dialog', (tester) async {
-      // The test font is wider than Roboto and overflows the fixed-width menu.
+    testWidgets('Invite closes the menu and opens the invite dialog', (
+      tester,
+    ) async {
       tester.platformDispatcher.textScaleFactorTestValue = 0.5;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
@@ -125,8 +154,9 @@ void main() {
       await tester.tap(find.text('Invite'));
       await tester.pumpAndSettle();
 
+      expect(find.byType(WorkspaceSwitcherList), findsNothing);
       expect(find.byType(InviteTeammatesModal), findsOneWidget);
-      expect(find.text('Settings'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets(
@@ -145,6 +175,27 @@ void main() {
         expect(find.text('🚀'), findsOneWidget);
       },
     );
+
+    testWidgets('tells the user when switching organisation fails', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 0.5;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+      await tester.pumpWidget(
+        buildSwitcherUnderTest(notifier: FailingSwitchNotifier.new),
+      );
+      await tester.tap(find.text('Open menu'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Globex'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text(WorkspaceNotifier.switchErrorMessage), findsOneWidget);
+      // Let the toast's timer run out.
+      await tester.pump(const Duration(seconds: 10));
+    });
   });
 }
 
