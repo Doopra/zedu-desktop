@@ -489,6 +489,8 @@ class AuthNotifier extends Notifier<AuthState> {
       } catch (error) {
         AppLogger.w('Could not remove drafts on logout - $error', tag: _tag);
       }
+      // So are the stored messages.
+      MessageCache.deleteForUser(userId);
     }
     await _storage.deleteAccessToken();
     _bumpSession();

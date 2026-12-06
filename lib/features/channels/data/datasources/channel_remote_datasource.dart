@@ -512,12 +512,11 @@ class ChannelRemoteDataSourceImpl implements ChannelRemoteDataSource {
       return const ChannelMessagePage(messages: [], hasMore: false);
     }
     // A wrong shape throws, so the list shows its retry state.
-    final messages = (data as List)
-        .cast<Map<String, dynamic>>()
-        .map(ChannelMessage.fromJson)
-        .toList();
+    final raw = (data as List).cast<Map<String, dynamic>>();
+    final messages = raw.map(ChannelMessage.fromJson).toList();
     return ChannelMessagePage(
       messages: messages,
+      raw: raw,
       hasMore: _hasMorePages(
         response.data['pagination'],
         page: page,

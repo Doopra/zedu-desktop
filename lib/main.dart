@@ -14,6 +14,7 @@ Future<void> main(List<String> args) async {
     WidgetsFlutterBinding.ensureInitialized();
     await loadAppEnv();
     setupLocator();
+    await MessageStoreLocation.register();
     await ZeduCli.runAndExit(args);
     return;
   }
@@ -53,6 +54,7 @@ Future<void> main(List<String> args) async {
 
   await StartupLog.run('Load .env', loadAppEnv);
   setupLocator();
+  await StartupLog.run('Find message store', MessageStoreLocation.register);
   final config = locator<AppConfig>();
   StartupLog.step(
     'Config: api ${config.apiBaseUrl}, realtime ${config.connectUrl}, '

@@ -176,6 +176,31 @@ final Map<String, CliCommandSpec> cliCommands = {
     'Post a message in a channel.',
     _sendChannel,
   ),
+  'delete-dm': CliCommandSpec(
+    '--delete-dm <channel id> <message id>',
+    'Delete one of your DM messages.',
+    _deleteDm,
+  ),
+  'db-status': CliCommandSpec(
+    '--db-status',
+    "Where the local message store is, its size, and what it holds.",
+    _dbStatus,
+  ),
+  'sync-dm': CliCommandSpec(
+    '--sync-dm <channel id> [--pages <n>]',
+    "Fetch a DM's newest pages into the local message store.",
+    _syncDm,
+  ),
+  'sync-channel': CliCommandSpec(
+    '--sync-channel <channel id> [--pages <n>]',
+    "Fetch a channel's newest pages into the local message store.",
+    _syncChannel,
+  ),
+  'cached-messages': CliCommandSpec(
+    '--cached-messages <channel id> [--limit <n>]',
+    'Messages from the local message store only, newest first.',
+    _cachedMessages,
+  ),
 };
 
 Future<Object?> _help(CliContext context) async => {
@@ -334,6 +359,106 @@ Future<Object?> _send(CliContext context, {required bool isChannel}) async {
         .sendMessage(channelId, text, isChannel: isChannel),
   );
   return {'channel_id': channelId, 'thread_id': threadId, 'sent': true};
+}
+
+Future<Object?> _deleteDm(CliContext context) async {
+  final channelId = context.required(0, 'a DM channel id');
+  final messageId = context.required(1, 'a message id');
+  await context.orgId();
+  await _api(
+    () => context.container
+        .read(dmRepositoryProvider)
+        .deleteMessage(threadId: messageId, channelId: channelId),
+  );
+  return {'channel_id': channelId, 'message_id': messageId, 'deleted': true};
+}
+
+/// The signed-in user's message store. Throws when there is none.
+Future<MessageCache> _cache(CliContext context) async {
+  await context.signedInUser();
+  final cache = context.container.read(messageCacheProvider);
+  if (cache == null) {
+    throw const CliError('The local message store could not be opened.');
+  }
+  return cache;
+}
+
+Future<Object?> _dbStatus(CliContext context) async {
+  final cache = await _cache(context);
+  final path = cache.store.path;
+  var bytes = 0;
+  if (path != null) {
+    for (final suffix in const ['', '-wal']) {
+      final file = File('$path$suffix');
+      if (file.existsSync()) bytes += file.lengthSync();
+    }
+  }
+  final conversations = cache.store.conversations();
+  return {
+    'path': path,
+    'bytes': bytes,
+    'messages': cache.store.messageCount,
+    'conversations': [
+      for (final c in conversations)
+        {
+          // Stored as `dm:<id>` or `channel:<id>`.
+          'id': c.conversationId.substring(c.kind.length + 1),
+          'kind': c.kind,
+          'messages': c.messageCount,
+          'pages_stored': c.pagesStored,
+          'has_older': c.hasOlder,
+          'synced_at': c.syncedAt?.toUtc().toIso8601String(),
+        },
+    ],
+  };
+}
+
+Future<Object?> _syncDm(CliContext context) => _sync(context, isChannel: false);
+
+Future<Object?> _syncChannel(CliContext context) =>
+    _sync(context, isChannel: true);
+
+Future<Object?> _sync(CliContext context, {required bool isChannel}) async {
+  final channelId = context.required(0, 'a channel id');
+  final pages = context.args.intOption('pages', 1);
+  await _cache(context);
+  await context.orgId();
+  final sync = context.container.read(messageSyncServiceProvider)!;
+  final result = await _api(
+    () => isChannel
+        ? sync.syncChannel(channelId, pages: pages)
+        : sync.syncDm(channelId, pages: pages),
+  );
+  return {
+    'channel_id': channelId,
+    'pages': result.pages,
+    'fetched': result.fetched,
+    'stored': result.stored,
+    'has_older': result.hasOlder,
+  };
+}
+
+Future<Object?> _cachedMessages(CliContext context) async {
+  final channelId = context.required(0, 'a channel id');
+  final limit = context.args.intOption('limit', 50);
+  final cache = await _cache(context);
+  final channel = cache.channelConversation(channelId);
+  final stored = channel ?? cache.dmConversation(channelId);
+  final isChannel = channel != null;
+  return {
+    'channel_id': channelId,
+    'kind': stored?.kind,
+    'source': 'store',
+    'messages': isChannel
+        ? [
+            for (final m in cache.channelMessages(channelId, limit: limit))
+              CliJson.channelMessage(m),
+          ]
+        : [
+            for (final m in cache.dmMessages(channelId, limit: limit))
+              CliJson.dmMessage(m),
+          ],
+  };
 }
 
 /// Runs a repository call that throws on failure, turning the error into a
