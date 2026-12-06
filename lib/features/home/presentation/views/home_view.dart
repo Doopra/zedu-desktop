@@ -785,6 +785,7 @@ class _ChannelHeaderMenu extends ConsumerWidget {
       icon: Icon(Icons.more_vert, color: colors.textHint),
 
       onSelected: (value) {
+        if (value == 'star') _toggleStar(context, ref);
         if (value == 'search') {
           ref.read(channelSearchProvider.notifier).open(channel.id);
         }
@@ -805,6 +806,26 @@ class _ChannelHeaderMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'star',
+          child: Row(
+            children: [
+              Icon(
+                channel.isStarred ? Icons.star : Icons.star_border,
+                size: 18,
+                color: colors.textPrimary,
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  channel.isStarred ? 'Unstar channel' : 'Star channel',
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.textPrimary),
+                ),
+              ),
+            ],
+          ),
+        ),
         PopupMenuItem(
           value: 'search',
           child: Row(
@@ -904,6 +925,22 @@ class _ChannelHeaderMenu extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _toggleStar(BuildContext context, WidgetRef ref) async {
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final result = await ref
+        .read(channelProvider.notifier)
+        .toggleStar(channel.id);
+    if (result case Failure<bool>(:final error)) {
+      AppToastService.showWith(
+        overlay,
+        type: AppToastType.error,
+        message: error.message.isEmpty
+            ? 'Could not update the star on #${channel.name}'
+            : error.message,
+      );
+    }
   }
 
   Future<void> _showLinks(BuildContext context, WidgetRef ref) async {

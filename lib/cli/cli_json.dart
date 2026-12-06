@@ -25,6 +25,7 @@ abstract final class CliJson {
     'unread_count': channel.unreadCount,
     'members_count': channel.membersCount,
     'has_access': channel.hasAccess,
+    'starred': channel.isStarred,
   };
 
   static Map<String, Object?> dm(DmConversation dm) => {

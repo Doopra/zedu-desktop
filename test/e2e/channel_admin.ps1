@@ -120,6 +120,18 @@ try {
     Skip-Test 'add members' 'not run: it would add other people to a channel'
     Skip-Test 'join / leave' 'not run: leaving the only-member private channel would lock it'
 
+    # Star, then unstar (the header menu's Star channel). The endpoint flips it.
+    $star = Invoke-ZeduCli @('--channel-star-toggle', $channelId)
+    Assert-Exit 'star the channel' $star 0
+    Assert-That 'the channel is starred now' ($star.Json.starred -eq $true) $star.Raw
+    $starredList = Invoke-ZeduCli @('--channels')
+    $starredRow = @($starredList.Json.channels | Where-Object { $_.id -eq $channelId })[0]
+    Assert-That 'the channel list shows it starred' ($null -ne $starredRow -and $starredRow.starred -eq $true) $starredList.Raw
+    $unstar = Invoke-ZeduCli @('--channel-star-toggle', $channelId)
+    Assert-Exit 'unstar the channel' $unstar 0
+    Assert-That 'the channel is not starred now' ($unstar.Json.starred -eq $false) $unstar.Raw
+    Assert-Exit 'star without an id is a usage error' (Invoke-ZeduCli @('--channel-star-toggle')) 2
+
     $unread = Invoke-ZeduCli @('--channel-unread')
     Assert-Exit 'channel unread counts' $unread 0
     Assert-That 'the unread counts are a map' ($null -ne $unread.Json.unread) $unread.Raw
