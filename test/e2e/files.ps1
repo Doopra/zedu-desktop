@@ -56,6 +56,7 @@ try {
     # -- Wrong command lines: exit 2, nothing sent.
     Assert-Exit 'file info without an id fails' (Invoke-ZeduCli @('--file-info')) 2
     Assert-Exit 'file rename without a name fails' (Invoke-ZeduCli @('--file-rename', $unknownId)) 2
+    Assert-Exit 'file restore without an id fails' (Invoke-ZeduCli @('--file-restore')) 2
     Assert-Exit 'file move without a folder fails' (Invoke-ZeduCli @('--file-move', $unknownId)) 2
     Assert-Exit 'file download without a save path fails' (Invoke-ZeduCli @('--file-download', $unknownId)) 2
     Assert-Exit 'folder create without a name fails' (Invoke-ZeduCli @('--folder-create')) 2
@@ -190,6 +191,16 @@ try {
         $inTrash = (Find-Row $deleted.Json.files $fileId).Count -eq 1
     }
     Assert-That 'the file is in Deleted files' $inTrash $deleted.Raw
+
+    # -- Restore it from Deleted files, then delete it again.
+    $restore = Invoke-ZeduCli @('--file-restore', $fileId)
+    Assert-Exit 'restore the file from Deleted files' $restore 0
+    $search = Invoke-ZeduCli @('--files', '--search', $tag)
+    Assert-That 'the restored file is back in the files list' ((Find-Row $search.Json.files $fileId).Count -eq 1) $search.Raw
+    $deleted = Invoke-ZeduCli @('--files', '--view', 'trash')
+    Assert-That 'the restored file left Deleted files' ((Find-Row $deleted.Json.files $fileId).Count -eq 0) $deleted.Raw
+    $trash = Invoke-ZeduCli @('--file-delete', $fileId)
+    Assert-Exit 'delete the restored file to Deleted files' $trash 0
 
     $gone = Invoke-ZeduCli @('--file-delete', $fileId, '--permanent')
     Assert-Exit 'delete the file for good' $gone 0

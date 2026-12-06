@@ -11,6 +11,7 @@ export 'presentation/providers/file_deletions_notifier.dart';
 export 'presentation/providers/file_downloads_notifier.dart';
 export 'presentation/providers/file_moves_notifier.dart';
 export 'presentation/providers/file_renames_notifier.dart';
+export 'presentation/providers/file_restores_notifier.dart';
 export 'presentation/providers/file_shares_notifier.dart';
 export 'presentation/providers/files_notifier.dart';
 export 'presentation/providers/files_providers_di.dart';

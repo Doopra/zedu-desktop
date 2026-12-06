@@ -79,6 +79,11 @@ final Map<String, CliCommandSpec> filesCliCommands = {
     'Move a file to Deleted files, or remove it for good with --permanent.',
     _fileDelete,
   ),
+  'file-restore': CliCommandSpec(
+    '--file-restore <file id>',
+    'Restore a file from Deleted files.',
+    _fileRestore,
+  ),
   'folder-create': CliCommandSpec(
     '--folder-create <name> [--parent <folder id>]',
     'Create a folder; prints its id.',
@@ -371,6 +376,17 @@ Future<Object?> _fileDelete(CliContext context) async {
         .delete(_file(fileId), permanent: permanent),
   );
   return {'file_id': fileId, 'permanent': permanent, 'deleted': true};
+}
+
+Future<Object?> _fileRestore(CliContext context) async {
+  final fileId = context.required(0, 'a file id');
+  await context.orgId();
+  _check(
+    await context.container
+        .read(fileRestoresProvider.notifier)
+        .restore(_file(fileId)),
+  );
+  return {'file_id': fileId, 'restored': true};
 }
 
 /// Creates the folder with New Folder's notifier, inside `--parent` when
