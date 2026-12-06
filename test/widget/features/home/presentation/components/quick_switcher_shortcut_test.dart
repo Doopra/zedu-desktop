@@ -71,11 +71,21 @@ GoRouter _router({required bool withTextField}) => GoRouter(
       builder: (_, _) => const Scaffold(body: Text('home screen')),
     ),
     GoRoute(
+      path: AppRouter.profile,
+      builder: (_, _) => const Scaffold(body: Text('profile screen')),
+    ),
+    GoRoute(
       path: '/settings',
       builder: (_, _) => Scaffold(
         body: withTextField
             ? const TextField(autofocus: true)
             : const Text('settings screen'),
+      ),
+    ),
+    GoRoute(
+      path: '/search-bar',
+      builder: (_, _) => const Scaffold(
+        body: Align(alignment: Alignment.topLeft, child: TopBarSearchBox()),
       ),
     ),
   ],
@@ -147,6 +157,51 @@ Future<void> _pressRailDigit(
 }
 
 void main() {
+  group('Top bar search box', () {
+    Future<ProviderContainer> pumpOnSearchBar(
+      WidgetTester tester, {
+      AuthStatus status = AuthStatus.authenticated,
+    }) async {
+      final container = await _pump(tester, status: status);
+      final router = GoRouter.of(tester.element(find.byType(Scaffold).first));
+      router.go('/search-bar');
+      await tester.pumpAndSettle();
+      return container;
+    }
+
+    testWidgets('clicking it opens the quick switcher', (tester) async {
+      await pumpOnSearchBar(tester);
+
+      await tester.tap(find.byType(TopBarSearchBox));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QuickSwitcherDialog), findsOneWidget);
+      expect(find.text('general'), findsOneWidget);
+    });
+
+    testWidgets('a second click does not stack another switcher', (
+      tester,
+    ) async {
+      await pumpOnSearchBar(tester);
+
+      final box = tester.element(find.byType(TopBarSearchBox));
+      QuickSwitcherShortcut.open(box);
+      QuickSwitcherShortcut.open(box);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QuickSwitcherDialog), findsOneWidget);
+    });
+
+    testWidgets('does nothing when signed out', (tester) async {
+      await pumpOnSearchBar(tester, status: AuthStatus.unauthenticated);
+
+      await tester.tap(find.byType(TopBarSearchBox));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QuickSwitcherDialog), findsNothing);
+    });
+  });
+
   group('Keyboard shortcuts list', () {
     testWidgets('Ctrl+/ opens it, even with a text field focused', (
       tester,
@@ -302,6 +357,35 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byType(SingleChildScrollView), findsOneWidget);
+    });
+  });
+
+  group('Quick switcher actions', () {
+    testWidgets('Open Settings goes to the settings page', (tester) async {
+      await _pump(tester, withTextField: false);
+
+      await _pressCtrlK(tester);
+      await tester.enterText(find.byType(TextField), 'open settings');
+      await tester.pump();
+      await tester.tap(find.text('Open Settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('profile screen'), findsOneWidget);
+    });
+
+    testWidgets('Show keyboard shortcuts opens the shortcuts list', (
+      tester,
+    ) async {
+      await _pump(tester, withTextField: false);
+
+      await _pressCtrlK(tester);
+      await tester.enterText(find.byType(TextField), 'shortcuts');
+      await tester.pump();
+      await tester.tap(find.text('Show keyboard shortcuts'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Keyboard shortcuts'), findsOneWidget);
+      expect(find.text('Bold'), findsOneWidget);
     });
   });
 

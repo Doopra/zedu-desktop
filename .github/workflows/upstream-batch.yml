@@ -7,7 +7,7 @@ name: Upstream batch
 # link to the run summary.
 # Config (set only in the review org, so contributor forks skip this):
 #   vars.UPSTREAM_REPO     e.g. zeduchat/zedu-desktop
-#   vars.UPSTREAM_BRANCH   branch that batches go to upstream (default: central-staging)
+#   vars.UPSTREAM_BRANCH   branch that batches go to upstream (default: staging)
 
 on:
   push:
@@ -34,7 +34,7 @@ jobs:
     uses: zedu-hng/zedu-ci/.github/workflows/upstream-batch.yml@4e68db81f7dc1ecfbb656308c1a9e9b718eaae0c
     with:
       upstream_repo: ${{ vars.UPSTREAM_REPO }}
-      upstream_branch: ${{ vars.UPSTREAM_BRANCH || 'central-staging' }}
+      upstream_branch: ${{ vars.UPSTREAM_BRANCH || 'staging' }}
       source: ${{ inputs.source || 'dev' }}
     secrets:
       UPSTREAM_TOKEN: ${{ secrets.UPSTREAM_TOKEN }}

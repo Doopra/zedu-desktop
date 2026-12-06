@@ -101,14 +101,20 @@ void main() {
     return ProviderScope.containerOf(tester.element(find.byType(HomeView)));
   }
 
-  testWidgets('View all channels opens the Channel Directory, every time', (
+  Future<void> browseChannels(WidgetTester tester) async {
+    await tester.tap(find.byTooltip('Channel actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Browse channels'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Browse channels opens the Channel Directory, every time', (
     tester,
   ) async {
     final container = await pumpHome(tester);
     expect(find.text('Channel Directory'), findsNothing);
 
-    await tester.tap(find.text('View all channels'));
-    await tester.pumpAndSettle();
+    await browseChannels(tester);
     expect(find.text('Channel Directory'), findsOneWidget);
     expect(find.text('2 members'), findsOneWidget);
 
@@ -116,8 +122,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Channel Directory'), findsNothing);
 
-    await tester.tap(find.text('View all channels'));
-    await tester.pumpAndSettle();
+    await browseChannels(tester);
     expect(find.text('Channel Directory'), findsOneWidget);
   });
 
@@ -125,8 +130,7 @@ void main() {
     tester,
   ) async {
     await pumpHome(tester);
-    await tester.tap(find.text('View all channels'));
-    await tester.pumpAndSettle();
+    await browseChannels(tester);
 
     await tester.tap(find.text('Random talk'));
     await tester.pumpAndSettle();
@@ -137,8 +141,7 @@ void main() {
 
   testWidgets('switching sidebar tab closes the directory', (tester) async {
     final container = await pumpHome(tester);
-    await tester.tap(find.text('View all channels'));
-    await tester.pumpAndSettle();
+    await browseChannels(tester);
 
     container.read(homeSidebarProvider.notifier).setType(HomeSidebarType.dms);
     await tester.pump();
@@ -149,30 +152,62 @@ void main() {
     expect(container.read(activeChatProvider).type, ActiveChatType.channel);
   });
 
-  testWidgets('the button is readable and has a visible hover state', (
+  testWidgets('the channels end with View all channels, not Add channel', (
+    tester,
+  ) async {
+    await pumpHome(tester);
+    expect(find.text('Add channel'), findsNothing);
+
+    await tester.tap(find.text('View all channels'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Channel Directory'), findsOneWidget);
+  });
+
+  testWidgets('the menu offers both channel actions', (tester) async {
+    await pumpHome(tester);
+    expect(find.byTooltip('Channel actions'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Channel actions'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Create a channel'), findsOneWidget);
+    expect(find.text('Browse channels'), findsOneWidget);
+  });
+
+  testWidgets('Create a channel opens the create channel dialog', (
     tester,
   ) async {
     await pumpHome(tester);
 
-    final inkWellFinder = find.ancestor(
-      of: find.text('View all channels'),
-      matching: find.byType(InkWell),
-    );
-    final inkWell = tester.widget<InkWell>(inkWellFinder);
-    final material = tester.widget<Material>(
-      find.ancestor(of: inkWellFinder, matching: find.byType(Material)).first,
-    );
-    final text = tester.widget<Text>(find.text('View all channels'));
+    await tester.tap(find.byTooltip('Channel actions'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create a channel'));
+    await tester.pumpAndSettle();
 
-    const palette = AppPalette.light;
-    expect(text.style?.color, palette.onPrimary);
-    expect(material.color?.a, moreOrLessEquals(0.12));
+    expect(find.byType(CreateChannelModal), findsOneWidget);
+  });
+
+  testWidgets('the menu works from the keyboard', (tester) async {
+    final container = await pumpHome(tester);
+
+    final button = find.byTooltip('Channel actions');
+    Focus.of(
+      tester.element(find.descendant(of: button, matching: find.byType(Icon))),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.text('Browse channels'), findsOneWidget);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+
     expect(
-      (material.shape! as RoundedRectangleBorder).side.color.a,
-      greaterThanOrEqualTo(0.45),
+      container.read(activeChatProvider).type,
+      ActiveChatType.channelDirectory,
     );
-    expect(inkWell.onTap, isNotNull);
-    expect(inkWell.hoverColor, isNotNull);
-    expect(inkWell.hoverColor!.a, greaterThanOrEqualTo(0.2));
   });
 }
