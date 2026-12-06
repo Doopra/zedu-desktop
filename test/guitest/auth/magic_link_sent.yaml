@@ -1,0 +1,33 @@
+# Signed out only: asks for a magic link for the staging test account and
+# checks the "Check your email" screen (theme tokens, #9081). Every step is
+# skipped when a session is stored, so it never signs the app out.
+# Run: build\windows\x64\runner\Debug\zedu.exe --guitest test/guitest/auth/magic_link_sent.yaml
+steps:
+  - type: wait_for
+    target: app_ready
+  - type: wait_for
+    text: Login
+    timeout_ms: 8000
+    when: logged_out
+  - type: tap
+    text: Login with magic link
+    when: logged_out
+  - type: wait_for
+    text: Login with email link
+    timeout_ms: 8000
+    when: logged_out
+  - type: enter_text
+    field_index: 0
+    secret: EMAIL
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: tap
+    text: Generate magic link
+    when: logged_out
+  - type: wait_for
+    text: Check your email
+    timeout_ms: 15000
+    when: logged_out
+  - type: screenshot
+    path: output/magic_link_sent.png
+    when: logged_out
