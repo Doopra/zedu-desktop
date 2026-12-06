@@ -40,10 +40,16 @@ void main() {
       );
     });
 
+    // fetchChannels pages the channel list (Ziki #1433); one short page is
+    // the whole list.
     void stubChannels(List<Map<String, dynamic>> items) {
       when(
         () => mockApi.get<Map<String, dynamic>>(
           path: '/organisations/org-1/channels',
+          queryParameters: {
+            'page': 1,
+            'limit': ChannelRemoteDataSourceImpl.channelPageSize,
+          },
         ),
       ).thenAnswer((_) async => _listResponse(items));
     }
@@ -102,6 +108,15 @@ void main() {
         'c1': 4,
         'c2': 1,
       });
+    });
+
+    test('fetchChannelUnreadCounts counts new posts (thread_count), '
+        'not replies (unread_count)', () async {
+      stubUserChannels([
+        {..._channelJson('c1', unreadCount: 7), 'thread_count': 2},
+      ]);
+
+      expect(await datasource.fetchChannelUnreadCounts('org-1'), {'c1': 2});
     });
   });
 }

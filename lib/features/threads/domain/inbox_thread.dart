@@ -68,10 +68,14 @@ class ThreadsPage {
   final bool hasMore;
   factory ThreadsPage.fromJson(Map<String, dynamic> json, int requestedPage) {
     final payload = json['data'];
+    // zedu-be sends `"threads": null` (a nil Go slice) to a user who has no
+    // threads yet: that is an empty page, not a malformed one.
     final Object? rows = payload is List
         ? payload
         : payload is Map
-        ? payload['threads']
+        ? (payload.containsKey('threads')
+              ? payload['threads'] ?? const <dynamic>[]
+              : null)
         : null;
     if (rows is! List) {
       throw const FormatException('Invalid organisation threads response');

@@ -30,7 +30,18 @@ class _BuzzViewState extends ConsumerState<BuzzView> {
       AppToastService.show(context, type: type, message: message);
 
   Future<void> _open(Uri link) async {
-    final opened = await canLaunchUrl(link) && await launchUrl(link);
+    bool opened;
+    try {
+      opened = await canLaunchUrl(link) && await launchUrl(link);
+    } catch (error, stackTrace) {
+      AppLogger.w(
+        'Could not open the meeting link',
+        tag: 'Buzz',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      opened = false;
+    }
     if (!opened && mounted) {
       _toast("Couldn't open the meeting in your browser.");
     }
@@ -72,7 +83,7 @@ class _BuzzViewState extends ConsumerState<BuzzView> {
     final canJoin = buzzMeetingCode(_codeController.text).isNotEmpty;
 
     return Container(
-      color: colors.onPrimary,
+      color: colors.background,
       child: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
@@ -204,7 +215,7 @@ class _NewMeetingButton extends StatelessWidget {
 
     return MenuAnchor(
       style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(colors.onPrimary),
+        backgroundColor: WidgetStatePropertyAll(colors.background),
       ),
       menuChildren: [
         MenuItemButton(

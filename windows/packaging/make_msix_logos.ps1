@@ -13,9 +13,13 @@
 [CmdletBinding()]
 param(
     # A square icon, at least 310 px, so nothing is upscaled.
-    [string]$Source = "macos\Runner\Assets.xcassets\AppIcon.appiconset\app_icon_1024.png",
-    # Fill for the wide tile and splash screen (AppPalette.light.primary).
-    [string]$Background = "#6458F5",
+    # The default is the bell on a transparent background. The macOS icon
+    # has a white rounded plate, which showed as a white square behind the
+    # bell on the taskbar and Start.
+    [string]$Source = "windows\packaging\app_icon_source.png",
+    # Fill for the wide tile and splash screen. Transparent like the other
+    # tiles: the bell is the brand purple, so a purple fill would hide it.
+    [string]$Background = "Transparent",
     [string]$OutDir = "windows\packaging\Assets"
 )
 
