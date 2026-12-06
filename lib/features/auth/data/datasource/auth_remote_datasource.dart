@@ -39,6 +39,9 @@ abstract interface class AuthRemoteDataSource {
     required bool online,
   });
   Future<void> setPresence({required bool online});
+
+  /// Revokes the current access token on the backend.
+  Future<void> logout();
 }
 
 class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
@@ -67,9 +70,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
             kind: ApiFailureKind.client,
           );
         }
-        return LoginResponseModel.fromJson(
-          LoginResponseModel.mockLoginResponse,
-        );
+        return LoginResponseModel.fromJson(mockLoginResponse);
       }
 
       AppLogger.d('POST /auth/login — $email', tag: _tag);
@@ -98,7 +99,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       if (_config.usesMockData) {
         AppLogger.d('Using mock data for GET /profile', tag: _tag);
         return ProfileModel.fromJson(
-          LoginResponseModel.mockLoginResponse['user'] as Map<String, dynamic>,
+          mockLoginResponse['user'] as Map<String, dynamic>,
         );
       }
 
@@ -187,7 +188,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       AppLogger.d('POST /auth/password-reset/verify', tag: _tag);
       await _apiBaseService.post<dynamic>(
         path: '/auth/password-reset/verify',
-        data: {'token': token, 'new_password': newPassword},
+        data: {'email': email, 'token': token, 'new_password': newPassword},
       );
     } on ApiFailure {
       rethrow;
@@ -256,9 +257,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           'Using mock data for POST /auth/magick-link/verify',
           tag: _tag,
         );
-        return LoginResponseModel.fromJson(
-          LoginResponseModel.mockLoginResponse,
-        );
+        return LoginResponseModel.fromJson(mockLoginResponse);
       }
 
       AppLogger.d('POST /auth/magick-link/verify', tag: _tag);
@@ -288,13 +287,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     try {
       if (_config.usesMockData) {
         AppLogger.d('Using mock data for POST /auth/google', tag: _tag);
-        return LoginResponseModel.fromJson(
-          LoginResponseModel.mockLoginResponse,
-        );
+        return LoginResponseModel.fromJson(mockLoginResponse);
       }
 
       AppLogger.d('POST /auth/google', tag: _tag);
-      final data = <String, dynamic>{'grant_code': grantCode};
+      // The code comes from the desktop OAuth client, so the backend must
+      // redeem it with the desktop client credentials and loopback redirect.
+      final data = <String, dynamic>{
+        'grant_code': grantCode,
+        'application_type': 'desktop',
+      };
       if (redirectUri != null) {
         data['redirect_uri'] = redirectUri;
       }
@@ -375,6 +377,24 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       rethrow;
     } catch (error) {
       AppLogger.e('Failed /profile/presence', tag: _tag, error: error);
+      throw ApiFailure.unknown(error);
+    }
+  }
+
+  @override
+  Future<void> logout() async {
+    try {
+      if (_config.usesMockData) {
+        AppLogger.d('Using mock data for POST /auth/logout', tag: _tag);
+        return;
+      }
+
+      AppLogger.d('POST /auth/logout', tag: _tag);
+      await _apiBaseService.post<dynamic>(path: '/auth/logout');
+    } on ApiFailure {
+      rethrow;
+    } catch (error) {
+      AppLogger.e('Failed /auth/logout', tag: _tag, error: error);
       throw ApiFailure.unknown(error);
     }
   }

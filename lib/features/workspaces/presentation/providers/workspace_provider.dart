@@ -1,14 +1,28 @@
+import 'dart:async';
+
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class WorkspaceNotifier extends Notifier<WorkspaceState> {
   static const loadErrorMessage = "Couldn't load your organisations";
+  static const switchErrorMessage =
+      "Couldn't switch organisation. Please try again.";
 
   int _latestSwitchId = 0;
   bool _isSwitchPending = false;
+  Future<void>? _switchInFlight;
+
+  /// The organisation the server's current access token is for, once a switch
+  /// has changed it; null until then.
+  String? _serverOrgId;
+
+  /// Bumped on every build, so a fetch started before a sign-out and sign-in
+  /// can tell its response belongs to an earlier session.
+  int _generation = 0;
 
   @override
   WorkspaceState build() {
+    _generation++;
     Future.microtask(fetchWorkspaces);
     return const WorkspaceState(isLoading: true);
   }
@@ -24,44 +38,24 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
       selectedWorkspace: state.selectedWorkspace,
       isLoading: true,
     );
+    final generation = _generation;
+    bool isStale() => !ref.mounted || generation != _generation;
     try {
-      final api = locator<ApiBaseService>();
-      final response = await api.get<Map<String, dynamic>>(
-        path: '/users/organisations',
-      );
-      final data = response.data['data'] as List<dynamic>? ?? [];
-
-      final List<Workspace> workspaces = [];
-      for (var item in data) {
-        if (item is Map<String, dynamic>) {
-          final rawId = item['id'];
-          final id = rawId is String
-              ? rawId.trim()
-              : (rawId?.toString().trim() ?? '');
-          if (id.isEmpty) {
-            // Without an id the workspace cannot be selected or addressed.
-            // Skipping it is better than collapsing every id-less
-            // organisation onto one shared workspace id.
-            AppLogger.w(
-              'Skipping organisation without an id',
-              tag: 'WorkspaceNotifier',
-            );
-            continue;
-          }
-          workspaces.add(
-            Workspace(
-              id: id,
-              name: item['name'] as String? ?? 'Workspace',
-              avatar: item['logo_url'] as String? ?? '',
-              channelsCount: (item['channels_count'] as num?)?.toInt() ?? 0,
-            ),
-          );
-        }
-      }
+      final workspaces = await ref
+          .read(workspaceRemoteDataSourceProvider)
+          .getOrganisations();
+      if (isStale()) return;
 
       // Keep the current selection if it's still in the list (e.g. an org
-      // created while this request was in flight).
-      final previousId = state.selectedWorkspace?.id;
+      // created while this request was in flight). On the first load, start
+      // on the workspace the session is in (the user's current org): the
+      // access token and every org-scoped call the server reads from it are
+      // for that one, whatever comes first in the list.
+      final previousId =
+          state.selectedWorkspace?.id ??
+          (ref.exists(authNotifierProvider)
+              ? ref.read(authNotifierProvider).user?.currentOrg
+              : null);
       final selected = workspaces.isEmpty
           ? null
           : workspaces.firstWhere(
@@ -74,6 +68,7 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
         selectedWorkspace: selected,
       );
     } catch (e, stackTrace) {
+      if (isStale()) return;
       AppLogger.e(
         'Failed to load organisations',
         tag: 'WorkspaceNotifier',
@@ -97,28 +92,28 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
         name: 'HNG Workspace',
         avatar: '',
         unreadCount: 1351,
-        channelsCount: 1351,
+        membersCount: 1351,
       ),
       const Workspace(
         id: '2',
         name: 'TeamFlow Collective',
         avatar: '',
         unreadCount: 15,
-        channelsCount: 42,
+        membersCount: 42,
       ),
       const Workspace(
         id: '3',
         name: 'Coffee & Code House',
         avatar: '',
         unreadCount: 0,
-        channelsCount: 12,
+        membersCount: 12,
       ),
       const Workspace(
         id: '4',
         name: 'ConnectHub',
         avatar: '',
         unreadCount: 3,
-        channelsCount: 89,
+        membersCount: 89,
       ),
     ];
 
@@ -148,27 +143,74 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
     );
   }
 
-  Future<void> switchWorkspace(Workspace workspace) async {
+  /// Makes [workspace] the current organisation and returns an error message
+  /// when that fails, or null otherwise. The server reads the organisation
+  /// from the access token, so it has to hand out a new token for the switch.
+  Future<String?> switchWorkspace(Workspace workspace) async {
     // The newest selection wins: any switch still waiting below gives up.
     final switchId = ++_latestSwitchId;
 
-    if (state.selectedWorkspace?.id == workspace.id) {
+    // The server revokes the token it is called with, so a second call made
+    // before the first ends would send a token that no longer works.
+    while (_switchInFlight != null) {
+      await _switchInFlight;
+    }
+    if (switchId != _latestSwitchId) return null;
+
+    final serverOrgId = _serverOrgId;
+    if (state.selectedWorkspace?.id == workspace.id &&
+        (serverOrgId == null || serverOrgId == workspace.id)) {
       if (_isSwitchPending) {
         _isSwitchPending = false;
         state = state.copyWith(isLoading: false);
       }
-      return;
+      return null;
     }
 
     _isSwitchPending = true;
     state = state.copyWith(isLoading: true);
+    final inFlight = Completer<void>();
+    _switchInFlight = inFlight.future;
 
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    try {
+      if (locator<AppConfig>().usesMockData) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      } else {
+        final response = await locator<ApiBaseService>()
+            .put<Map<String, dynamic>>(
+              path: '/users/switch-org',
+              data: {'current_org': workspace.id},
+            );
+        final data = response.data['data'];
+        final token = data is Map ? data['access_token'] : null;
+        if (token is! String || token.isEmpty) {
+          throw const FormatException('switch-org returned no access token');
+        }
+        await locator<SecureStorageService>().replaceAccessToken(token);
+      }
+      _serverOrgId = workspace.id;
+      if (switchId != _latestSwitchId) return null;
 
-    if (switchId != _latestSwitchId) return;
-
-    _isSwitchPending = false;
-    state = state.copyWith(selectedWorkspace: workspace, isLoading: false);
+      // Providers that watch the selection reload after this, with the new
+      // token already in place.
+      _isSwitchPending = false;
+      state = state.copyWith(selectedWorkspace: workspace, isLoading: false);
+      return null;
+    } catch (e, stackTrace) {
+      AppLogger.e(
+        'Failed to switch organisation',
+        tag: 'WorkspaceNotifier',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (switchId != _latestSwitchId) return null;
+      _isSwitchPending = false;
+      state = state.copyWith(isLoading: false);
+      return switchErrorMessage;
+    } finally {
+      _switchInFlight = null;
+      inFlight.complete();
+    }
   }
 
   void removeWorkspace(String id) {
@@ -186,19 +228,6 @@ class WorkspaceNotifier extends Notifier<WorkspaceState> {
       selectedWorkspace: nextSelected,
       clearSelectedWorkspace: nextSelected == null,
     );
-  }
-
-  /// A DM belongs to one workspace. When the selected workspace really changes
-  /// (or goes away), the DM that was open there must not stay as the composer's
-  /// target, so the selection is cleared. The first workspace to load, and a
-  /// switch to the workspace that is already open, keep it.
-  @override
-  bool updateShouldNotify(WorkspaceState previous, WorkspaceState next) {
-    final before = previous.selectedWorkspace?.id;
-    if (before != null && before != next.selectedWorkspace?.id) {
-      ref.invalidate(selectedDmProvider);
-    }
-    return super.updateShouldNotify(previous, next);
   }
 }
 

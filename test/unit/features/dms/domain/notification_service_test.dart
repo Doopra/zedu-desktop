@@ -25,6 +25,7 @@ void main() {
         final router = createTestRouter(initialLocation: '/settings');
         final container = ProviderContainer(
           overrides: [
+            currentOrgIdProvider.overrideWithValue('org-test'),
             dmListProvider.overrideWith(
               () => _FakeDmListNotifier([
                 DmConversation(
@@ -91,6 +92,7 @@ void main() {
         final router = createTestRouter(initialLocation: '/settings');
         final container = ProviderContainer(
           overrides: [
+            currentOrgIdProvider.overrideWithValue('org-test'),
             dmListProvider.overrideWith(() => _FakeDmListNotifier([])),
             notificationServiceProvider.overrideWith(
               (ref) => NotificationService(
@@ -143,6 +145,7 @@ void main() {
         final router = createTestRouter(initialLocation: AppRouter.home);
         final container = ProviderContainer(
           overrides: [
+            currentOrgIdProvider.overrideWithValue('org-test'),
             dmListProvider.overrideWith(() => _FakeDmListNotifier([])),
             notificationServiceProvider.overrideWith(
               (ref) => NotificationService(
@@ -209,7 +212,20 @@ class _FakeDmListNotifier extends AsyncNotifier<List<DmConversation>>
   Future<void> loadMore() async {}
 
   @override
+  void replaceStarted(DmConversation started) {}
+
+  @override
   Future<void> refresh() async {
     state = AsyncData(_items);
   }
+
+  @override
+  void recordIncomingMessage(
+    String channelId,
+    Map<String, dynamic> message, {
+    bool countUnread = false,
+  }) {}
+
+  @override
+  void applyRealtimeUpdate(Map<String, dynamic> json) {}
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
@@ -7,6 +9,19 @@ class AuthNotifier extends Notifier<AuthState> {
   late AuthRepository _repository;
   late SecureStorageService _storage;
   late AuthInterceptor _interceptor;
+
+  /// How long [loginWithGoogle] waits for the browser redirect before giving
+  /// up and clearing the loading state.
+  Duration googleSignInWait = const Duration(minutes: 5);
+
+  /// How long [logout] waits for the backend to revoke the session before
+  /// signing out locally anyway, so sign-out never hangs while offline.
+  Duration logoutRequestTimeout = const Duration(seconds: 5);
+
+  /// True while [logout] is asking the backend to revoke the session. A 401
+  /// from that request means the token was already dead; the user is signing
+  /// out on purpose, so it must not be reported as an expired session.
+  bool _loggingOut = false;
 
   /// Guards against overlapping presence-toggle requests (rapid clicks,
   /// reopening the menu while a request is pending).
@@ -105,6 +120,39 @@ class AuthNotifier extends Notifier<AuthState> {
   static const sessionExpiredMessage =
       'Your session has expired. Please sign in again.';
 
+  /// Shown when an email+password login attempt is rejected. One generic
+  /// message that does not reveal which credential was wrong and does not
+  /// claim the session expired: a rejected attempt is not an expired session.
+  static const invalidCredentialsMessage =
+      'Invalid email or password. Please check your credentials and try again.';
+
+  /// Matches server rejection wording for bad credentials, e.g. "Invalid
+  /// email and password supplied", "Incorrect password", "credentials not
+  /// valid". Other 4xx login answers (rate limit, validation) stay untouched.
+  static final _credentialRejectionPattern = RegExp(
+    r'(invalid|incorrect|wrong|bad|mismatch)\s+.{0,40}?(email|password|credential)'
+    r'|(email|password)\s+.{0,40}?(invalid|incorrect|wrong|bad|mismatch)'
+    r'|credential',
+    caseSensitive: false,
+  );
+
+  /// Message the login screen shows for a failed email+password attempt.
+  /// Wrong credentials may arrive as a 4xx carrying per-credential wording
+  /// ("Invalid email and password supplied") or as a 401; both are wrong
+  /// credentials on this route, so both get [invalidCredentialsMessage].
+  /// Network, timeout, rate limit and server problems keep their real
+  /// messages, so the screen never hides an unrelated failure cause.
+  static String loginFailureMessage(ApiFailure failure) {
+    if (failure.kind == ApiFailureKind.unauthorized) {
+      return AuthNotifier.invalidCredentialsMessage;
+    }
+    if (failure.kind == ApiFailureKind.client &&
+        _credentialRejectionPattern.hasMatch(failure.message)) {
+      return AuthNotifier.invalidCredentialsMessage;
+    }
+    return failure.friendlyMessage;
+  }
+
   @override
   AuthState build() {
     _repository = ref.read(authRepositoryProvider);
@@ -112,6 +160,7 @@ class AuthNotifier extends Notifier<AuthState> {
     _interceptor = locator<AuthInterceptor>();
     ref.onDispose(() {
       _disposed = true;
+      _interceptor.onUnauthorized = null;
       _statusExpiryTimer?.cancel();
     });
     // Whenever the user (or their status) changes, re-arm the "Clear after" timer.
@@ -129,6 +178,8 @@ class AuthNotifier extends Notifier<AuthState> {
     });
 
     _interceptor.onUnauthorized = () {
+      if (_disposed || !ref.mounted) return;
+      if (_loggingOut) return;
       AppLogger.w('Unauthorized — clearing session', tag: _tag);
       // Only a session that was signed in expired: a 401 from a login attempt
       // or a session restore is not one, and further 401s from requests that
@@ -304,6 +355,28 @@ class AuthNotifier extends Notifier<AuthState> {
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 
+  /// Saves the token from a successful sign-in. If the keychain write fails
+  /// (locked keychain, missing entitlement, broken keyring) the sign-in still
+  /// completes: the token is kept in memory for this run, as when Remember me
+  /// is off, instead of the error escaping and leaving the sign-in spinner
+  /// running forever (Ziki #3485).
+  Future<void> _saveSessionToken(String token, {bool persist = true}) async {
+    try {
+      await _storage.saveAccessToken(token, persist: persist);
+    } catch (error) {
+      AppLogger.w(
+        'Could not save the session token; keeping it for this run only '
+        '- $error',
+        tag: _tag,
+      );
+      try {
+        // Sets the in-memory token before touching the keychain, so the
+        // session works even if this keychain call fails as well.
+        await _storage.saveAccessToken(token, persist: false);
+      } catch (_) {}
+    }
+  }
+
   /// With [rememberMe] false the session lasts until the app closes.
   Future<void> login({
     required String email,
@@ -316,15 +389,12 @@ class AuthNotifier extends Notifier<AuthState> {
     final result = await _repository.login(email: email, password: password);
     switch (result) {
       case Success<AuthSession>():
-        AppLogger.i(
-          rememberMe
-              ? 'Login succeeded — token persisted'
-              : 'Login succeeded — token kept for this run only',
-          tag: _tag,
-        );
-        await _storage.saveAccessToken(
-          result.value.accessToken,
-          persist: rememberMe,
+        AppLogger.i('Login succeeded — saving token', tag: _tag);
+        await _saveSessionToken(result.value.accessToken, persist: rememberMe);
+        state = AuthState(
+          status: AuthStatus.authenticated,
+          user: result.value.user,
+          isLoading: false,
         );
         _bumpSession();
         _adoptSessionUser(result.value.user);
@@ -332,9 +402,49 @@ class AuthNotifier extends Notifier<AuthState> {
         AppLogger.w('Login rejected — ${result.error.message}', tag: _tag);
         state = state.copyWith(
           isLoading: false,
-          error: result.error.friendlyMessage,
+          error: loginFailureMessage(result.error),
         );
     }
+  }
+
+  /// Storage key for the Remember-me choice made when a magic link was
+  /// requested. Not a secret: it only says whether to keep the session.
+  static const magicLinkRememberMeKey = 'magic_link_remember_me';
+
+  /// The Remember-me choice for the magic link requested in this run.
+  bool? _magicLinkRememberMe;
+
+  /// Records the login form's Remember-me choice when a magic link is
+  /// requested. The link comes back later through a deep link, possibly after
+  /// a restart, so the choice is also kept in storage until it is used.
+  Future<void> rememberMagicLinkChoice(bool rememberMe) async {
+    _magicLinkRememberMe = rememberMe;
+    try {
+      await _storage.writeData(magicLinkRememberMeKey, rememberMe.toString());
+    } catch (error) {
+      AppLogger.w(
+        'Could not store the magic link Remember-me choice - $error',
+        tag: _tag,
+      );
+    }
+  }
+
+  /// Returns the Remember-me choice for the magic link being verified and
+  /// clears it. Without a recorded choice the token is persisted, as before.
+  Future<bool> _takeMagicLinkRememberMe() async {
+    var rememberMe = _magicLinkRememberMe;
+    _magicLinkRememberMe = null;
+    try {
+      final stored = await _storage.readData(magicLinkRememberMeKey);
+      rememberMe ??= stored == null ? null : stored != 'false';
+      await _storage.deleteValue(magicLinkRememberMeKey);
+    } catch (error) {
+      AppLogger.w(
+        'Could not read the magic link Remember-me choice - $error',
+        tag: _tag,
+      );
+    }
+    return rememberMe ?? true;
   }
 
   Future<void> verifyMagicLink({required String token}) async {
@@ -345,10 +455,13 @@ class AuthNotifier extends Notifier<AuthState> {
     switch (result) {
       case Success<AuthSession>():
         AppLogger.i(
-          'Magic link verification succeeded — token persisted',
+          'Magic link verification succeeded — saving token',
           tag: _tag,
         );
-        await _storage.saveAccessToken(result.value.accessToken);
+        await _saveSessionToken(
+          result.value.accessToken,
+          persist: await _takeMagicLinkRememberMe(),
+        );
         _bumpSession();
         _adoptSessionUser(result.value.user);
       case Failure<AuthSession>():
@@ -365,6 +478,9 @@ class AuthNotifier extends Notifier<AuthState> {
 
   Future<void> logout() async {
     AppLogger.i('Logout — clearing session', tag: _tag);
+    // Revoke the token on the backend first: the auth interceptor needs it
+    // to authenticate the request, so it must still be stored.
+    await _revokeBackendSession();
     // Unsent DM drafts are private: don't leave them on a shared computer.
     final userId = state.user?.id;
     if (userId != null && userId.isNotEmpty) {
@@ -373,11 +489,46 @@ class AuthNotifier extends Notifier<AuthState> {
       } catch (error) {
         AppLogger.w('Could not remove drafts on logout - $error', tag: _tag);
       }
+      // So are the stored messages.
+      MessageCache.deleteForUser(userId);
     }
     await _storage.deleteAccessToken();
     _bumpSession();
     ref.read(userMenuStateProvider.notifier).reset();
     state = const AuthState(status: AuthStatus.unauthenticated);
+  }
+
+  /// Asks the backend to revoke the current session, so a copied token stops
+  /// working. Best effort: a failure, an error or a slow network is logged and
+  /// the local sign-out goes ahead regardless.
+  Future<void> _revokeBackendSession() async {
+    String? token;
+    try {
+      token = await _storage.getAccessToken();
+    } catch (error) {
+      AppLogger.w('Could not read the token on logout - $error', tag: _tag);
+    }
+    if (token == null || token.isEmpty) return;
+
+    _loggingOut = true;
+    try {
+      final result = await _repository.logout().timeout(logoutRequestTimeout);
+      if (result case Failure(:final error)) {
+        AppLogger.w(
+          'Backend logout failed, signing out locally - ${error.message}',
+          tag: _tag,
+        );
+      }
+    } on TimeoutException {
+      AppLogger.w('Backend logout timed out, signing out locally', tag: _tag);
+    } catch (error) {
+      AppLogger.w(
+        'Backend logout failed, signing out locally - $error',
+        tag: _tag,
+      );
+    } finally {
+      _loggingOut = false;
+    }
   }
 
   Future<void> signUp({
@@ -550,15 +701,22 @@ class AuthNotifier extends Notifier<AuthState> {
           // org: keep the locally newer status and take only the fresh profile fields.
           adopted = fresh._withStatus(current.status);
         } else {
-          // On a same-organisation refresh, the profile response supplies
-          // presence but not custom-status fields. Preserve those locally
-          // confirmed fields while adopting the server's latest presence.
-          // Do not carry them into a different organisation.
-          adopted = orgChanged
-              ? fresh
-              : fresh._withStatus(
-                  current.status.copyWith(online: fresh.status.online),
-                );
+          // If the server's fresh profile contains custom status, adopt it.
+          // Otherwise preserve locally confirmed status while adopting the
+          // server's latest presence. Do not carry them into a different organisation.
+          final UserStatus resolvedStatus;
+          if (orgChanged) {
+            resolvedStatus = fresh.status;
+          } else if (fresh.status.hasCustomStatus) {
+            resolvedStatus = fresh.status;
+          } else if (current.status.hasCustomStatus) {
+            resolvedStatus = current.status.copyWith(
+              online: fresh.status.online,
+            );
+          } else {
+            resolvedStatus = fresh.status;
+          }
+          adopted = orgChanged ? fresh : fresh._withStatus(resolvedStatus);
           _setConfirmedOnline(
             online: fresh.status.online,
             sessionGeneration: sessionGeneration,
@@ -589,28 +747,54 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  Future<void> loginWithGoogle() async {
+  static String _newOAuthState() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    return base64UrlEncode(bytes).replaceAll('=', '');
+  }
+
+  /// Whether [request] is Google's redirect for the attempt that sent
+  /// [expectedState]: a GET to the root path carrying the same state.
+  static bool _isGoogleCallback(HttpRequest request, String expectedState) {
+    return request.method == 'GET' &&
+        request.uri.path == '/' &&
+        request.uri.queryParameters['state'] == expectedState;
+  }
+
+  Future<void> loginWithGoogle({bool rememberMe = true}) async {
     AppLogger.d('Google Sign-In attempt', tag: _tag);
     state = state.copyWith(isLoading: true, clearError: true);
 
     HttpServer? server;
+    Timer? deadline;
     try {
       final config = locator<AppConfig>();
-      const port = 8000; // Standard redirect port for desktop
 
-      // 1. Bind to localhost port to intercept the redirect
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+      // 1. Bind to a localhost port to intercept the redirect. Prefer the
+      // conventional port; when another app holds it, fall back to a port the
+      // OS assigns (Google accepts any port on a loopback redirect URI).
+      late final HttpServer bound;
+      try {
+        bound = await HttpServer.bind(InternetAddress.loopbackIPv4, 8000);
+      } on SocketException {
+        bound = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      }
+      server = bound;
+      final port = bound.port;
       AppLogger.d('Local loopback server listening on port $port', tag: _tag);
 
       final redirectUri = 'http://127.0.0.1:$port'; // Desktop Loopback URI
+      // A fresh, unguessable state per attempt ties the browser callback to
+      // this attempt; any other request to the loopback port is ignored.
+      final oauthState = _newOAuthState();
       final authUrl = Uri.https('accounts.google.com', '/o/oauth2/v2/auth', {
         'client_id': config.googleClientId,
+        'state': oauthState,
         'response_type': 'code',
         'redirect_uri': redirectUri,
         'scope': 'openid profile email',
         'access_type': 'offline',
         'prompt': 'consent',
-        'application_type': 'desktop',
       });
 
       AppLogger.d('Launching Google Auth URL in browser', tag: _tag);
@@ -618,15 +802,50 @@ class AuthNotifier extends Notifier<AuthState> {
 
       // 3. Wait for Google's redirect containing the authorization code
       String? grantCode;
+      String? callbackError;
+      // server.timeout only fires on an established idle connection: a closed
+      // browser tab or a redirect that never arrives leaves no connection, so
+      // cap the whole wait with a deadline that ends the stream and lets the
+      // null-code path below clear isLoading.
+      deadline = Timer(googleSignInWait, () {
+        server?.close(force: true);
+      });
       await for (final request in server.timeout(
         const Duration(seconds: 60),
         onTimeout: (sink) {
           sink.addError(TimeoutException('Google Sign-In redirect timed out'));
         },
       )) {
+        if (!_isGoogleCallback(request, oauthState)) {
+          request.response.statusCode = HttpStatus.notFound;
+          await request.response.close();
+          continue;
+        }
+        final oauthError = request.uri.queryParameters['error'];
         grantCode = request.uri.queryParameters['code'];
+        if (oauthError != null ||
+            grantCode == null ||
+            grantCode.trim().isEmpty) {
+          grantCode = null;
+          callbackError = oauthError == 'access_denied'
+              ? 'Google sign-in was cancelled.'
+              : 'Google sign-in failed. Please try again.';
+        }
+        // The backend has not checked the code yet, so the page must not
+        // claim success; the app reports the outcome.
+        final title = callbackError == null
+            ? 'Return to Zedu'
+            : 'Authentication Unsuccessful';
+        final heading = callbackError == null
+            ? 'Return to Zedu'
+            : oauthError == 'access_denied'
+            ? 'Sign In Cancelled'
+            : 'Sign In Failed';
+        final message = callbackError == null
+            ? 'You can close this tab and return to Zedu to finish signing in.'
+            : '$callbackError You can close this tab and return to Zedu to try again.';
 
-        // Return a clean success page to the user in their browser
+        // Render fixed messages rather than reflecting OAuth query values.
         request.response
           ..statusCode = HttpStatus.ok
           ..headers.contentType = ContentType.html
@@ -634,18 +853,18 @@ class AuthNotifier extends Notifier<AuthState> {
             <!DOCTYPE html>
             <html>
             <head>
-              <title>Authentication Successful</title>
+              <title>$title</title>
               <style>
                 body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; text-align: center; padding: 50px; background-color: #f9f9f9; }
                 .card { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); display: inline-block; max-width: 400px; }
-                h1 { color: #4CAF50; margin-top: 0; }
+                h1 { margin-top: 0; }
                 p { color: #666; font-size: 16px; }
               </style>
             </head>
             <body>
               <div class="card">
-                <h1>Sign In Successful!</h1>
-                <p>You have successfully authenticated with Zedu. You can now close this tab and return to the application.</p>
+                <h1>$heading</h1>
+                <p>$message</p>
               </div>
             </body>
             </html>
@@ -653,13 +872,17 @@ class AuthNotifier extends Notifier<AuthState> {
         await request.response.close();
         break;
       }
+      deadline.cancel();
 
       await server.close();
       server = null;
 
       if (grantCode == null) {
         AppLogger.w('Google Sign-In aborted or code not found', tag: _tag);
-        state = state.copyWith(isLoading: false);
+        state = state.copyWith(
+          isLoading: false,
+          error: callbackError ?? 'Google sign-in failed. Please try again.',
+        );
         return;
       }
 
@@ -674,8 +897,16 @@ class AuthNotifier extends Notifier<AuthState> {
       );
       switch (result) {
         case Success<AuthSession>():
-          AppLogger.i('Google Sign-In succeeded — token persisted', tag: _tag);
-          await _storage.saveAccessToken(result.value.accessToken);
+          AppLogger.i(
+            rememberMe
+                ? 'Google Sign-In succeeded · token persisted'
+                : 'Google Sign-In succeeded · token kept for this run only',
+            tag: _tag,
+          );
+          await _saveSessionToken(
+            result.value.accessToken,
+            persist: rememberMe,
+          );
           _bumpSession();
           _adoptSessionUser(result.value.user);
         case Failure<AuthSession>():
@@ -698,6 +929,7 @@ class AuthNotifier extends Notifier<AuthState> {
       AppLogger.e('Google Sign-In failed', tag: _tag, error: e);
       state = state.copyWith(isLoading: false, error: 'Google Sign-In failed');
     } finally {
+      deadline?.cancel();
       await server?.close();
     }
   }

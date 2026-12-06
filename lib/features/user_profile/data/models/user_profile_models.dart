@@ -1,3 +1,4 @@
+import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
 class ProfileAccountModel extends ProfileAccount {
@@ -206,7 +207,7 @@ class OrganizationProfileModel extends OrganizationProfile {
           json['nature_of_business'] as String? ??
           json['type'] as String? ??
           '',
-      country: json['country'] as String? ?? '',
+      country: countryDisplayName(json['country'] as String? ?? ''),
     );
   }
 
@@ -225,16 +226,99 @@ class SecuritySessionModel extends SecuritySession {
     required super.date,
     required super.lastActive,
     required super.status,
+    super.id,
+    super.isLive,
   });
 
+  /// Reads a session from `GET /users/{id}/sessions` (`id`, `created_at`,
+  /// `updated_at`, `is_live`) or from the mock data (display strings). The
+  /// API gives no device or location, so those show [unknown] rather than
+  /// made-up values.
   factory SecuritySessionModel.fromJson(Map<String, dynamic> json) {
+    final isLive = json['is_live'];
+    final status = _text(json['status']);
     return SecuritySessionModel(
-      device: json['device'] as String? ?? 'Chrome',
-      location: json['location'] as String? ?? 'Lagos',
-      date: json['date'] as String? ?? 'May 8, 2026 1:07 PM',
-      lastActive: json['last_active'] as String? ?? 'May 8, 2026 3:07 PM',
-      status: json['status'] as String? ?? 'Active',
+      id: _text(json['id']) ?? '',
+      isLive: isLive is bool ? isLive : status == 'Active',
+      device: _text(json['device']) ?? unknown,
+      location: _text(json['location']) ?? unknown,
+      date: _text(json['date']) ?? _formatTime(json['created_at']) ?? unknown,
+      lastActive:
+          _text(json['last_active']) ??
+          _formatTime(json['updated_at']) ??
+          unknown,
+      status:
+          status ??
+          (isLive is bool ? (isLive ? 'Active' : 'Signed out') : unknown),
     );
+  }
+
+  /// Shown for a detail the server doesn't send.
+  static const unknown = '—';
+
+  static String? _text(Object? value) =>
+      value is String && value.trim().isNotEmpty ? value : null;
+
+  static const _months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+
+  /// "May 8, 2026 1:07 PM" in local time, or null when [value] isn't a time.
+  static String? _formatTime(Object? value) {
+    final parsed = value is String ? DateTime.tryParse(value) : null;
+    if (parsed == null) return null;
+    final t = parsed.toLocal();
+    final hour = t.hour % 12 == 0 ? 12 : t.hour % 12;
+    final minute = t.minute.toString().padLeft(2, '0');
+    final period = t.hour < 12 ? 'AM' : 'PM';
+    return '${_months[t.month - 1]} ${t.day}, ${t.year} $hour:$minute $period';
+  }
+}
+
+class LoginAuditEntryModel extends LoginAuditEntry {
+  const LoginAuditEntryModel({
+    required super.id,
+    required super.device,
+    required super.location,
+    required super.ipAddress,
+    required super.loginAt,
+    required super.createdAt,
+    required super.isLive,
+  });
+
+  /// Reads a `LoginActivity` row from `GET /users/{id}/login-audit`. Missing
+  /// or oddly typed values become empty strings, null times or `false`.
+  factory LoginAuditEntryModel.fromJson(Map<String, dynamic> json) {
+    return LoginAuditEntryModel(
+      id: _text(json['id']),
+      device: _text(json['device']),
+      location: _text(json['location']),
+      ipAddress: _text(json['ip_address']),
+      loginAt: _time(json['login_at']),
+      createdAt: _time(json['created_at']),
+      isLive: _bool(json['is_live']),
+    );
+  }
+
+  static String _text(Object? value) {
+    if (value is String) return value.trim();
+    if (value is num) return '$value';
+    return '';
+  }
+
+  static DateTime? _time(Object? value) {
+    final parsed = value is String ? DateTime.tryParse(value) : null;
+    // Go sends its zero time (0001-01-01) for a login time it never set.
+    if (parsed == null || parsed.year <= 1) return null;
+    return parsed;
+  }
+
+  static bool _bool(Object? value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) return value.toLowerCase() == 'true' || value == '1';
+    return false;
   }
 }
 
@@ -255,14 +339,19 @@ class TeamMemberModel extends TeamMember {
       email: json['email'] as String? ?? 'anonymoususer@gmail.com',
       role: json['role'] as String? ?? 'Administrator',
       dateJoined: json['date_joined'] as String? ?? 'May 3, 2026',
-      status: _statusFromJson(json['status'] as String?),
+      status: statusFromJson(json),
       name: json['name'] as String?,
       avatarUrl: json['avatar_url'] as String?,
     );
   }
 
-  static TeamMemberStatus _statusFromJson(String? value) {
-    return switch (value) {
+  /// Reads a member's status from an API record: `status` ("pending",
+  /// "inactive", any case), and `is_deactivated: true` counts as inactive.
+  /// Anything else is active.
+  static TeamMemberStatus statusFromJson(Map<String, dynamic> json) {
+    if (json['is_deactivated'] == true) return TeamMemberStatus.inactive;
+    final value = json['status'];
+    return switch (value is String ? value.trim().toLowerCase() : null) {
       'pending' => TeamMemberStatus.pending,
       'inactive' => TeamMemberStatus.inactive,
       _ => TeamMemberStatus.active,
@@ -277,13 +366,42 @@ class RolePermissionModel extends RolePermission {
     required super.permissions,
   });
 
+  /// Reads a role from `GET /organisations/{orgId}/roles`, shaped like
+  /// `{"name": "Admin", "description": "...", "permissions":
+  /// {"permission_list": {"can_manage_channels": true, ...}}}`.
+  /// The older `{"role": ..., "permissions": ["..."]}` shape (mock data)
+  /// still reads.
   factory RolePermissionModel.fromJson(Map<String, dynamic> json) {
+    final name = json['name'] ?? json['role'];
     return RolePermissionModel(
-      role: json['role'] as String? ?? 'User',
+      role: name is String && name.trim().isNotEmpty ? name : 'User',
       description: json['description'] as String? ?? '',
-      permissions:
-          (json['permissions'] as List<dynamic>?)?.cast<String>() ?? const [],
+      permissions: _readPermissions(json['permissions']),
     );
+  }
+
+  static List<String> _readPermissions(Object? raw) {
+    if (raw is List) {
+      return raw.whereType<String>().toList();
+    }
+    if (raw is Map) {
+      final list = raw['permission_list'];
+      final flags = list is Map ? list : raw;
+      return [
+        for (final entry in flags.entries)
+          if (entry.value == true) _permissionLabel(entry.key.toString()),
+      ];
+    }
+    return const [];
+  }
+
+  /// `can_manage_channels` -> `Manage channels`.
+  static String _permissionLabel(String key) {
+    final words = key.replaceFirst(RegExp('^can_'), '').split('_')
+      ..removeWhere((w) => w.isEmpty);
+    if (words.isEmpty) return key;
+    final text = words.join(' ');
+    return text[0].toUpperCase() + text.substring(1);
   }
 }
 
@@ -307,6 +425,30 @@ class BillingInfoModel extends BillingInfo {
           const [],
     );
   }
+
+  /// A workspace on no paid plan.
+  factory BillingInfoModel.free() {
+    final free = BillingInfo.empty();
+    return BillingInfoModel(plan: free.plan, description: free.description);
+  }
+
+  /// Builds the billing view from zedu-be's subscription endpoints:
+  /// [current] is `/subscriptions/current/{org}`'s plan (null when there is
+  /// none) and [payments] `/subscriptions/list/{org}`'s plans.
+  factory BillingInfoModel.fromSubscriptions({
+    required Map<String, dynamic>? current,
+    required List<dynamic> payments,
+  }) {
+    final name = (current?['name'] as String?)?.trim() ?? '';
+    return BillingInfoModel(
+      plan: 'Zedu ${name.isEmpty ? 'Free' : name}',
+      description: BillingInfo.empty().description,
+      paymentHistory: [
+        for (final payment in payments.whereType<Map<String, dynamic>>())
+          PaymentRecordModel.fromSubscription(payment),
+      ],
+    );
+  }
 }
 
 class PaymentRecordModel extends PaymentRecord {
@@ -325,6 +467,23 @@ class PaymentRecordModel extends PaymentRecord {
       amount: json['amount'] as String? ?? '',
       date: json['date'] as String? ?? '',
       status: json['status'] as String? ?? '',
+    );
+  }
+
+  /// One plan from `/subscriptions/list/{org}`.
+  factory PaymentRecordModel.fromSubscription(Map<String, dynamic> json) {
+    final name = (json['name'] as String?)?.trim() ?? '';
+    final fee = json['fee'];
+    final start = DateTime.tryParse(json['start_date']?.toString() ?? '');
+    return PaymentRecordModel(
+      id: (json['id'] ?? json['session_id'] ?? '').toString(),
+      description: name.isEmpty ? 'Subscription Payment' : 'Zedu $name',
+      amount: fee is num ? '\$${fee.toStringAsFixed(2)}' : '',
+      date: start == null
+          ? ''
+          : '${start.year}-${start.month.toString().padLeft(2, '0')}-'
+                '${start.day.toString().padLeft(2, '0')}',
+      status: (json['status'] as String?) ?? '',
     );
   }
 }

@@ -71,6 +71,10 @@ GoRouter _router({required bool withTextField}) => GoRouter(
       builder: (_, _) => const Scaffold(body: Text('home screen')),
     ),
     GoRoute(
+      path: AppRouter.profile,
+      builder: (_, _) => const Scaffold(body: Text('profile screen')),
+    ),
+    GoRoute(
       path: '/settings',
       builder: (_, _) => Scaffold(
         body: withTextField
@@ -97,6 +101,7 @@ Future<ProviderContainer> _pump(
   final router = _router(withTextField: withTextField);
   final container = ProviderContainer(
     overrides: [
+      currentOrgIdProvider.overrideWithValue('org-test'),
       authNotifierProvider.overrideWith(() => _Auth(status)),
       channelProvider.overrideWith(
         pendingChannels != null
@@ -137,6 +142,17 @@ Future<void> _pressCtrlSlash(WidgetTester tester) async {
   await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
   await tester.sendKeyEvent(LogicalKeyboardKey.slash);
   await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+  await tester.pumpAndSettle();
+}
+
+Future<void> _pressRailDigit(
+  WidgetTester tester,
+  LogicalKeyboardKey digit, {
+  LogicalKeyboardKey modifier = LogicalKeyboardKey.controlLeft,
+}) async {
+  await tester.sendKeyDownEvent(modifier);
+  await tester.sendKeyEvent(digit);
+  await tester.sendKeyUpEvent(modifier);
   await tester.pumpAndSettle();
 }
 
@@ -297,6 +313,35 @@ void main() {
     });
   });
 
+  group('Quick switcher actions', () {
+    testWidgets('Open Settings goes to the settings page', (tester) async {
+      await _pump(tester, withTextField: false);
+
+      await _pressCtrlK(tester);
+      await tester.enterText(find.byType(TextField), 'open settings');
+      await tester.pump();
+      await tester.tap(find.text('Open Settings'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('profile screen'), findsOneWidget);
+    });
+
+    testWidgets('Show keyboard shortcuts opens the shortcuts list', (
+      tester,
+    ) async {
+      await _pump(tester, withTextField: false);
+
+      await _pressCtrlK(tester);
+      await tester.enterText(find.byType(TextField), 'shortcuts');
+      await tester.pump();
+      await tester.tap(find.text('Show keyboard shortcuts'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Keyboard shortcuts'), findsOneWidget);
+      expect(find.text('Bold'), findsOneWidget);
+    });
+  });
+
   group('QuickSwitcherShortcut', () {
     testWidgets(
       'Ctrl+K opens the switcher with channels and DMs, not archived channels',
@@ -442,6 +487,82 @@ void main() {
       await _pump(tester, withTextField: false);
       // No text field or other control holds focus, only the page itself.
       expect(FocusManager.instance.primaryFocus, isA<FocusScopeNode>());
+
+      await _pressCtrlK(tester);
+
+      expect(find.byType(QuickSwitcherDialog), findsOneWidget);
+    });
+  });
+
+  group('Ctrl+1 to Ctrl+4 (rail destinations)', () {
+    const digits = [
+      LogicalKeyboardKey.digit1,
+      LogicalKeyboardKey.digit2,
+      LogicalKeyboardKey.digit3,
+      LogicalKeyboardKey.digit4,
+    ];
+    const destinations = [
+      HomeSidebarType.home,
+      HomeSidebarType.dms,
+      HomeSidebarType.people,
+      HomeSidebarType.files,
+    ];
+
+    testWidgets('Ctrl+1 to Ctrl+4 open Home, DMs, People and Files, even '
+        'with a text field focused', (tester) async {
+      final container = await _pump(tester);
+
+      for (var i = 0; i < digits.length; i++) {
+        await _pressRailDigit(tester, digits[i]);
+        expect(container.read(homeSidebarProvider), destinations[i]);
+      }
+    });
+
+    testWidgets('Cmd+1 to Cmd+4 open them too', (tester) async {
+      final container = await _pump(tester);
+
+      for (var i = 0; i < digits.length; i++) {
+        await _pressRailDigit(
+          tester,
+          digits[i],
+          modifier: LogicalKeyboardKey.metaLeft,
+        );
+        expect(container.read(homeSidebarProvider), destinations[i]);
+      }
+    });
+
+    testWidgets('from another screen they go to Home first', (tester) async {
+      final container = await _pump(tester);
+      expect(find.text('home screen'), findsNothing);
+
+      await _pressRailDigit(tester, LogicalKeyboardKey.digit2);
+
+      expect(container.read(homeSidebarProvider), HomeSidebarType.dms);
+      expect(find.text('home screen'), findsOneWidget);
+    });
+
+    testWidgets('Ctrl+5 and a bare digit do nothing', (tester) async {
+      final container = await _pump(tester);
+
+      await _pressRailDigit(tester, LogicalKeyboardKey.digit5);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.pumpAndSettle();
+
+      expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+      expect(find.text('home screen'), findsNothing);
+    });
+
+    testWidgets('do nothing when signed out', (tester) async {
+      final container = await _pump(tester, status: AuthStatus.unauthenticated);
+
+      await _pressRailDigit(tester, LogicalKeyboardKey.digit2);
+
+      expect(container.read(homeSidebarProvider), HomeSidebarType.home);
+      expect(find.text('home screen'), findsNothing);
+    });
+
+    testWidgets('Ctrl+K still opens the switcher', (tester) async {
+      await _pump(tester);
 
       await _pressCtrlK(tester);
 

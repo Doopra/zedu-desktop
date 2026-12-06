@@ -70,7 +70,8 @@ void main() {
     final colors = tester.element(find.byType(DmMessageComposer)).colors;
     expect(
       tester.widget<Icon>(find.byIcon(Icons.send_rounded)).color,
-      active ? colors.primary : colors.textHint.withValues(alpha: 0.55),
+      // Enabled: a white glyph on the primary-filled send button.
+      active ? colors.onPrimary : colors.textHint.withValues(alpha: 0.55),
     );
   }
 
@@ -187,6 +188,8 @@ void main() {
   composerTest('completed voice note activates the icon until removed', (
     tester,
   ) async {
+    await tester.tap(find.byTooltip('More actions'));
+    await tester.pump();
     await tester.tap(find.byTooltip('Voice message'));
     await tester.pumpAndSettle();
     expect(find.text('Recording...'), findsOneWidget);
@@ -198,6 +201,43 @@ void main() {
     await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
     expectActive(tester, false);
+  });
+
+  GestureDetector sendControl(WidgetTester tester) {
+    // The send affordance is the GestureDetector wrapping the button box
+    // around the icon. (The surrounding Tooltip adds its own internal
+    // detector further up.)
+    final match = find.byWidgetPredicate((widget) {
+      if (widget is! GestureDetector) return false;
+      final box = widget.child;
+      if (box is! Container) return false;
+      final icon = box.child;
+      return icon is Icon && icon.icon == Icons.send_rounded;
+    });
+    expect(match, findsOneWidget);
+    return tester.widget<GestureDetector>(match);
+  }
+
+  composerTest('send control is disabled when empty, enabled with text', (
+    tester,
+  ) async {
+    expect(find.byTooltip('Send message'), findsOneWidget);
+    expect(sendControl(tester).onTap, isNull);
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.pump();
+    expectActive(tester, true);
+    expect(sendControl(tester).onTap, isNotNull);
+    await tester.enterText(find.byType(TextField), '   ');
+    await tester.pump();
+    expectActive(tester, false);
+    expect(sendControl(tester).onTap, isNull);
+  });
+
+  composerTest('tapping the disabled send does not send', (tester) async {
+    expect(sendControl(tester).onTap, isNull);
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump();
+    verifyNever(() => history.sendMessage(any(), media: any(named: 'media')));
   });
 
   composerTest('attachments do not activate an empty edit', (tester) async {

@@ -5,6 +5,8 @@ class AppRouter {
   const AppRouter._();
 
   static const home = '/home';
+  static const threads = '/threads';
+  static const later = '/later';
   static const login = '/login';
   static const magicLinkRequest = '/magic-link';
   static const magicLinkSent = '/magic-link/sent';
@@ -15,6 +17,30 @@ class AppRouter {
   static const profile = '/profile';
   static const createOrganization = '/create-organization';
   static const buyCredits = '/credits/buy';
+  static const welcome = '/welcome';
+
+  /// Set once Get Started is pressed on the welcome screen.
+  static const welcomeSeenKey = 'welcome_seen';
+
+  /// Where the app opens. [main] sets it with [resolveStartLocation] before
+  /// the router is first used.
+  static String startLocation = login;
+
+  /// The welcome screen on a first launch (no saved session and the welcome
+  /// screen never dismissed), otherwise the usual login route, from which a
+  /// saved session still goes on to Home. Any storage error falls back to
+  /// login, so startup never depends on this.
+  static Future<String> resolveStartLocation(
+    SecureStorageService storage,
+  ) async {
+    try {
+      final token = await storage.getAccessToken();
+      final seen = await storage.readData(welcomeSeenKey);
+      return token == null && seen == null ? welcome : login;
+    } catch (_) {
+      return login;
+    }
+  }
 
   /// The root Navigator. Widgets mounted from [App]'s `builder` sit above the
   /// Navigator, so they reach the Overlay and the router through this key
@@ -28,6 +54,7 @@ class AppRouter {
   /// Routes that stay reachable while signed out. Change password is part of
   /// the signed-out reset flow ("Use current password").
   static const publicPaths = {
+    welcome,
     login,
     magicLinkRequest,
     magicLinkSent,
@@ -37,24 +64,49 @@ class AppRouter {
     changePassword,
   };
 
-  /// Sends a signed-out user on a signed-in route to the login page, for
-  /// example after a 401 ends the session. Nothing redirects while the status
-  /// is still [AuthStatus.unknown] (the saved session is being restored).
+  /// Auth entry routes that an authenticated user is redirected away from to [home].
+  static const authEntryPaths = {
+    login,
+    magicLinkRequest,
+    magicLinkSent,
+    signup,
+    forgotPassword,
+    resetPassword,
+  };
+
+  /// Sends a signed-out user on a protected route to the login page, and an
+  /// authenticated user on an entry auth route to the home page.
+  /// Nothing redirects while the status is still [AuthStatus.unknown] (the saved
+  /// session is being restored).
   static String? redirectSignedOut(GoRouterState state) {
-    if (authStatus.value != AuthStatus.unauthenticated) return null;
-    return publicPaths.contains(state.uri.path) ? null : login;
+    final status = authStatus.value;
+    final path = state.uri.path;
+
+    if (status == AuthStatus.unauthenticated) {
+      return publicPaths.contains(path) ? null : login;
+    }
+
+    if (status == AuthStatus.authenticated && authEntryPaths.contains(path)) {
+      return home;
+    }
+
+    return null;
   }
 
   static final router = GoRouter(
-    initialLocation: login,
+    initialLocation: startLocation,
     navigatorKey: navigatorKey,
     refreshListenable: authStatus,
     redirect: (context, state) => redirectSignedOut(state),
     routes: [
+      GoRoute(path: welcome, builder: (context, state) => const WelcomeView()),
       GoRoute(path: login, builder: (context, state) => const LoginView()),
       GoRoute(
         path: magicLinkRequest,
-        builder: (context, state) => const MagicLinkRequestView(),
+        // The login form passes its Remember-me choice as `extra`.
+        builder: (context, state) => MagicLinkRequestView(
+          rememberMe: state.extra is bool ? state.extra! as bool : true,
+        ),
       ),
       GoRoute(
         path: magicLinkSent,
@@ -69,6 +121,16 @@ class AppRouter {
       ),
 
       GoRoute(path: home, builder: (context, state) => const HomeView()),
+      GoRoute(
+        path: threads,
+        builder: (context, state) =>
+            const HomeView(initialTab: HomeSidebarType.threads),
+      ),
+      GoRoute(
+        path: later,
+        builder: (context, state) =>
+            const HomeView(initialTab: HomeSidebarType.later),
+      ),
       GoRoute(path: signup, builder: (context, state) => const SignUpView()),
       GoRoute(
         path: forgotPassword,
