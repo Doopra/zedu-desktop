@@ -702,7 +702,7 @@ class HomeChatArea extends ConsumerWidget {
             ),
           ),
           if (channel?.hasAccess != false) ...[
-            _HeaderAction(icon: Icons.headphones_outlined, label: 'Start Buzz'),
+            const _StartBuzzButton(),
             const SizedBox(width: AppSpacing.s12),
           ],
           // The same count the channel directory shows, so the two agree.
@@ -1095,26 +1095,96 @@ class _ChannelHeaderMenu extends ConsumerWidget {
   }
 }
 
+/// Starts a Buzz meeting from the channel header and opens it in the browser,
+/// as Start now on the Buzz page does (Ziki #3054).
+class _StartBuzzButton extends ConsumerWidget {
+  const _StartBuzzButton();
+
+  static const openErrorMessage = "Couldn't open the meeting in your browser.";
+
+  Future<void> _start(BuildContext context, WidgetRef ref) async {
+    final result = await ref
+        .read(buzzMeetingsProvider.notifier)
+        .create(startNow: true);
+    if (!context.mounted) return;
+    switch (result) {
+      case Success<Uri>(:final value):
+        final opened = await canLaunchUrl(value) && await launchUrl(value);
+        if (!opened && context.mounted) {
+          AppToastService.show(
+            context,
+            type: AppToastType.error,
+            message: openErrorMessage,
+          );
+        }
+      case Failure<Uri>(:final error):
+        AppToastService.show(
+          context,
+          type: AppToastType.error,
+          message: error.message,
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isStarting =
+        ref.watch(buzzMeetingsProvider) != BuzzMeetingAction.none;
+
+    return _HeaderAction(
+      key: const ValueKey('channel_header_start_buzz'),
+      icon: Icons.headphones_outlined,
+      label: isStarting ? 'Starting…' : 'Start Buzz',
+      onTap: isStarting ? null : () => _start(context, ref),
+    );
+  }
+}
+
 class _HeaderAction extends StatelessWidget {
   final IconData icon;
   final String label;
 
-  const _HeaderAction({required this.icon, required this.label});
+  /// Null while the action can't run: the control is shown disabled.
+  final VoidCallback? onTap;
+
+  const _HeaderAction({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final enabled = onTap != null;
 
     // Icon only, as Slack's header actions are; the label is the tooltip.
     return Tooltip(
       message: label,
       child: Semantics(
         label: label,
+        button: true,
+        enabled: enabled,
         excludeSemantics: true,
-        child: SizedBox.square(
-          dimension: AppSizes.hit28,
-          child: Center(
-            child: Icon(icon, size: AppSizes.icon20, color: colors.textPrimary),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AppRadii.r6),
+            mouseCursor: enabled
+                ? SystemMouseCursors.click
+                : SystemMouseCursors.basic,
+            child: SizedBox.square(
+              dimension: AppSizes.hit28,
+              child: Center(
+                child: Icon(
+                  icon,
+                  size: AppSizes.icon20,
+                  color: enabled ? colors.textPrimary : colors.textHint,
+                ),
+              ),
+            ),
           ),
         ),
       ),
