@@ -3,14 +3,16 @@ import 'package:zedu/features/features.dart';
 
 import '../../../../../helpers/helpers.dart';
 
-Channel _channel(String name, {String? topic}) => Channel(
-  id: 'channel-$name',
-  name: name,
-  description: '',
-  organisationId: 'org-1',
-  ownerId: 'user-1',
-  topic: topic,
-);
+Channel _channel(String name, {String? topic, bool hasAccess = true}) =>
+    Channel(
+      id: 'channel-$name',
+      name: name,
+      description: '',
+      organisationId: 'org-1',
+      ownerId: 'user-1',
+      topic: topic,
+      hasAccess: hasAccess,
+    );
 
 class _TopicChannelNotifier extends ChannelNotifier {
   @override
@@ -68,6 +70,16 @@ class _FakeNotificationService extends Fake
   @override
   Future<ChannelNotificationPreference> load(String channelId) async =>
       const ChannelNotificationPreference();
+}
+
+class _JoiningChannelRepository extends _EmptyChannelRepository {
+  final joined = <String>[];
+
+  @override
+  Future<Result<void>> joinChannel(String channelId) async {
+    joined.add(channelId);
+    return const Success<void>(null);
+  }
 }
 
 class _LeavingChannelRepository extends _EmptyChannelRepository {
@@ -170,6 +182,22 @@ class _FakeChannelNotifier extends ChannelNotifier {
   ];
 }
 
+class _PreviewChannelNotifier extends ChannelNotifier {
+  @override
+  Future<List<Channel>> build() async => [
+    _channel('general'),
+    _channel('random', hasAccess: false),
+  ];
+}
+
+class _PrivatePreviewChannelNotifier extends ChannelNotifier {
+  @override
+  Future<List<Channel>> build() async => [
+    _channel('general'),
+    _channel('random', hasAccess: false).copyWith(isPrivate: true),
+  ];
+}
+
 class _CaseChannelNotifier extends ChannelNotifier {
   @override
   Future<List<Channel>> build() async => [
@@ -255,6 +283,64 @@ void main() {
 
       expect(find.text('# general'), findsOneWidget);
       expect(find.text('Welcome to #general'), findsOneWidget);
+    });
+
+    testWidgets('an unjoined channel is read-only until Join is pressed', (
+      tester,
+    ) async {
+      final repository = _JoiningChannelRepository();
+      await pumpSidebarAndChat(
+        tester,
+        channels: _PreviewChannelNotifier.new,
+        repository: repository,
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeChatArea)),
+      );
+
+      container
+          .read(activeChatProvider.notifier)
+          .selectChannel('random', channelId: 'channel-random');
+      await tester.pumpAndSettle();
+
+      expect(find.text('# random'), findsOneWidget);
+      expect(
+        find.text('#random is a preview. Join to post messages.'),
+        findsOneWidget,
+      );
+      expect(find.byType(DmMessageComposer), findsNothing);
+      expect(repository.joined, isEmpty);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Join'));
+      await tester.pumpAndSettle();
+
+      expect(repository.joined, ['channel-random']);
+      expect(find.byType(DmMessageComposer), findsOneWidget);
+      expect(find.textContaining('is a preview'), findsNothing);
+    });
+
+    testWidgets('a private preview does not open history or offer Join', (
+      tester,
+    ) async {
+      final repository = _JoiningChannelRepository();
+      await pumpSidebarAndChat(
+        tester,
+        channels: _PrivatePreviewChannelNotifier.new,
+        repository: repository,
+      );
+      final container = ProviderScope.containerOf(
+        tester.element(find.byType(HomeChatArea)),
+      );
+      container
+          .read(activeChatProvider.notifier)
+          .selectChannel('random', channelId: 'channel-random');
+      await tester.pumpAndSettle();
+
+      expect(find.text('This channel is private.'), findsOneWidget);
+      expect(find.byType(ChannelMessageList), findsNothing);
+      expect(find.byType(DmMessageComposer), findsNothing);
+      expect(find.text('Join'), findsNothing);
+      expect(repository.joined, isEmpty);
     });
 
     testWidgets('shows the channel topic in the header when set (#2852)', (

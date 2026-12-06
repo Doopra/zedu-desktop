@@ -291,10 +291,29 @@ class ChannelNotifier extends AsyncNotifier<List<Channel>> {
 
   /// Joins the channel and, on success, marks it as joined in the list.
   Future<Result<void>> joinChannel(String channelId) async {
+    final workspaceId = ref.read(currentOrgIdProvider);
+    final eligible =
+        !state.isLoading &&
+        !state.hasError &&
+        (state.value ?? const <Channel>[]).any(
+          (channel) =>
+              channel.id == channelId &&
+              (channel.organisationId.isEmpty ||
+                  channel.organisationId == workspaceId) &&
+              !channel.hasAccess &&
+              !channel.isPrivate &&
+              !channel.archived,
+        );
+    if (workspaceId.isEmpty || !eligible) {
+      return const Failure<void>(
+        ApiFailure(message: 'Channel is unavailable.'),
+      );
+    }
     final result = await ref
         .read(channelRepositoryProvider)
         .joinChannel(channelId);
-    if (result is Success<void>) {
+    if (result is Success<void> &&
+        ref.read(currentOrgIdProvider) == workspaceId) {
       state = AsyncData([
         for (final c in state.value ?? const <Channel>[])
           if (c.id == channelId) c.copyWith(hasAccess: true) else c,
