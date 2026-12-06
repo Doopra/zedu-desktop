@@ -1,29 +1,245 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
+/// A direct message. A DM with someone you haven't messaged yet has no
+/// channel, so it is created first (as the web does) and then opened.
 class DmChatArea extends ConsumerStatefulWidget {
   final DmConversation conversation;
 
   const DmChatArea({super.key, required this.conversation});
 
   @override
-  ConsumerState<DmChatArea> createState() => _DmChatAreaState();
+  ConsumerState<DmChatArea> createState() => _DmChatAreaStarterState();
 }
 
-class _DmChatAreaState extends ConsumerState<DmChatArea> {
+class _DmChatAreaStarterState extends ConsumerState<DmChatArea> {
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_startIfNeeded());
+  }
+
+  @override
+  void didUpdateWidget(covariant DmChatArea oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversation.conversationKey !=
+        widget.conversation.conversationKey) {
+      _failed = false;
+      unawaited(_startIfNeeded());
+    }
+  }
+
+  Future<void> _startIfNeeded() async {
+    final conversation = widget.conversation;
+    if (conversation.channelId.isNotEmpty) return;
+    final key = conversation.conversationKey;
+    try {
+      final orgId = ref.read(currentOrgIdProvider);
+      if (orgId.isEmpty || conversation.participantId.isEmpty) {
+        throw StateError('No organisation or participant to start the DM');
+      }
+      final opened = await ref
+          .read(dmRepositoryProvider)
+          .openConversation(
+            orgId: orgId,
+            participantId: conversation.participantId,
+          );
+      if (!mounted || widget.conversation.conversationKey != key) return;
+      final started = conversation.withChannel(opened.channelId);
+      ref.read(dmListProvider.notifier).replaceStarted(started);
+      ref.read(selectedDmProvider.notifier).select(started);
+      if (ref.read(activeChatProvider).type == ActiveChatType.directMessage) {
+        ref
+            .read(activeChatProvider.notifier)
+            .selectDirectMessage(opened.channelId);
+      }
+    } catch (error, stackTrace) {
+      AppLogger.e(
+        'Failed to start the direct message',
+        tag: 'DmChatArea',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted && widget.conversation.conversationKey == key) {
+        setState(() => _failed = true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.conversation.channelId.isNotEmpty) {
+      return _DmConversationView(
+        key: ValueKey(widget.conversation.channelId),
+        conversation: widget.conversation,
+      );
+    }
+    final colors = context.colors;
+    return ColoredBox(
+      key: const Key('dm_starting'),
+      color: colors.background,
+      child: Center(
+        child: _failed
+            ? _HistoryLoadError(
+                message: "Couldn't start this conversation.",
+                onRetry: () {
+                  setState(() => _failed = false);
+                  unawaited(_startIfNeeded());
+                },
+              )
+            : const SizedBox.square(
+                dimension: AppSizes.icon20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+      ),
+    );
+  }
+}
+
+class _DmConversationView extends ConsumerStatefulWidget {
+  final DmConversation conversation;
+
+  const _DmConversationView({super.key, required this.conversation});
+
+  @override
+  ConsumerState<_DmConversationView> createState() => _DmChatAreaState();
+}
+
+class _DmChatAreaState extends ConsumerState<_DmConversationView> {
   bool _isDragging = false;
+  bool _searchOpen = false;
   final _composerKey = GlobalKey<DmMessageComposerState>();
+  final _scrollController = ScrollController();
+  final _days = DayPinController();
+  final _jumpTargetKey = GlobalKey();
+  int _searchSequence = 0;
+  int _scrollSequence = 0;
+  String? _highlightedId;
+  Timer? _highlightTimer;
 
-  String get _recipientHandle {
-    final parts = widget.conversation.displayName
-        .trim()
-        .split(RegExp(r'\s+'))
-        .where((part) => part.isNotEmpty)
-        .toList();
+  // A conversation opened with this many unread messages offers "Jump to
+  // first unread".
+  static const _jumpToUnreadThreshold = 10;
 
-    if (parts.isEmpty) return '@user';
-    if (parts.length == 1) return '@${parts.first}';
-    return '@${parts.first}_${parts.last}';
+  /// When the user last read this conversation, while the "Jump to first
+  /// unread" button is offered; null once it is used or dismissed.
+  DateTime? _unreadSince;
+
+  @override
+  void initState() {
+    super.initState();
+    _unreadSince = _unreadSinceFor(widget.conversation);
+    ref.listenManual(messageSearchTargetProvider, (_, target) {
+      if (target == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted &&
+            ref
+                .read(messageSearchTargetProvider.notifier)
+                .take(target, widget.conversation.channelId)) {
+          unawaited(
+            _jumpToSearchHit(
+              ConversationSearchHit(
+                messageId: target.messageId,
+                text: '',
+                userName: '',
+              ),
+            ),
+          );
+        }
+      });
+    }, fireImmediately: true);
+  }
+
+  @override
+  void didUpdateWidget(covariant _DmConversationView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.conversation.channelId != widget.conversation.channelId) {
+      _unreadSince = _unreadSinceFor(widget.conversation);
+      _searchSequence++;
+      _scrollSequence++;
+      _highlightTimer?.cancel();
+      _highlightedId = null;
+    }
+  }
+
+  static DateTime? _unreadSinceFor(DmConversation conversation) =>
+      conversation.unreadCount >= _jumpToUnreadThreshold
+      ? conversation.lastReadAt
+      : null;
+
+  @override
+  void dispose() {
+    _highlightTimer?.cancel();
+    _scrollController.dispose();
+    _days.dispose();
+    super.dispose();
+  }
+
+  final _searchPanelKey = GlobalKey<SearchPanelState>();
+
+  /// The other person's real `@username`, or null when their participant
+  /// record has not loaded. Mentions match `DmParticipant.username`, so a
+  /// handle built from the display name would mention nobody.
+  String? get _recipientUsernameHandle {
+    final conversation = widget.conversation;
+    for (final participant in conversation.participants) {
+      if (participant.userId != conversation.participantId) continue;
+      final username = participant.username.trim();
+      return username.isEmpty ? null : '@$username';
+    }
+    return null;
+  }
+
+  String get _recipientHandle =>
+      _recipientUsernameHandle ?? widget.conversation.displayName;
+
+  bool get _isOwnSpace {
+    final userId = ref.read(authNotifierProvider).user?.id;
+    return widget.conversation.isOwnSpaceFor(userId);
+  }
+
+  bool _isOwnSpaceSystemEvent(Map<String, dynamic> message) {
+    final type =
+        (message['type'] ??
+                message['message_type'] ??
+                message['event_type'] ??
+                '')
+            .toString()
+            .toLowerCase();
+    final isSystemEvent =
+        message['is_system'] == true ||
+        const {'system', 'event', 'notification'}.contains(type);
+    final content = (message['content'] ?? '').toString();
+    return isSystemEvent &&
+        RegExp(
+          r'\bstarted a conversation with yourself\b',
+          caseSensitive: false,
+        ).hasMatch(content);
+  }
+
+  Future<void> _editOwnProfile() async {
+    final notifier = ref.read(userProfileNotifierProvider.notifier);
+    if (ref.read(userProfileNotifierProvider).account == null) {
+      await notifier.load();
+    }
+    if (!mounted) return;
+
+    final account = ref.read(userProfileNotifierProvider).account;
+    if (account == null) {
+      _showActionNotice('Could not load your profile. Try again.');
+      return;
+    }
+
+    await showEditProfileDialog(context, account, (updated) async {
+      await notifier.updateAccount(updated);
+      // updateAccount clears the error when it starts and sets it on failure.
+      return ref.read(userProfileNotifierProvider).error;
+    }, onSaveAvatar: notifier.updateAvatar);
   }
 
   Future<void> _handleMenuAction(String action) async {
@@ -32,23 +248,9 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
       case 'view_profile':
         await showDialog<void>(
           context: context,
-          builder: (context) => AlertDialog(
-            title: Text(conversation.displayName),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (conversation.participantEmail?.isNotEmpty == true)
-                  Text(conversation.participantEmail!),
-                Text('User ID: ${conversation.participantId}'),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
-              ),
-            ],
+          builder: (context) => _ParticipantProfileDialog(
+            conversation: conversation,
+            handle: _recipientUsernameHandle,
           ),
         );
       case 'mute_notifications':
@@ -63,23 +265,44 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
         ref
             .read(dmConversationActionsProvider.notifier)
             .togglePinned(conversation.channelId);
+      case 'pinned_messages':
+        await _showPinnedMessages();
+      case 'saved_items':
+        await _showSavedItems();
       case 'search_in_conversation':
         await _showConversationSearch();
       case 'view_files':
         await _showConversationFiles();
+
+      case 'export_transcript':
+        await _showExportTranscript();
+
+      case 'view_links':
+        await _showConversationLinks();
+
       case 'clear_history':
         final confirmed = await _confirmConversationAction(
           title: 'Clear history?',
           message:
-              'Clear the loaded message history for ${conversation.displayName}?',
+              'Clear the message history with ${conversation.displayName} on '
+              'this device? ${conversation.displayName} can still see it, and '
+              'new messages will still appear.',
           confirmLabel: 'Clear history',
         );
         if (confirmed && mounted) {
           ref
               .read(chatHistoryProvider(conversation.channelId))
               .clearLocalHistory();
-          _showActionNotice('Loaded history cleared locally.');
+          _showActionNotice('History cleared on this device.');
         }
+      case 'report_user':
+        await reportContent(
+          context,
+          subject: 'Report: ${conversation.displayName}',
+          details:
+              'Reported user: ${conversation.displayName}\n'
+              'User ID: ${conversation.participantId}',
+        );
       case 'delete_conversation':
         final confirmed = await _confirmConversationAction(
           title: 'Delete conversation?',
@@ -129,56 +352,135 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
         false;
   }
 
-  Future<void> _showConversationSearch() async {
+  Future<void> _showPinnedMessages() async {
     final history = ref.read(
       chatHistoryProvider(widget.conversation.channelId),
     );
-    await showDialog<void>(
-      context: context,
-      builder: (context) => _ConversationSearchDialog(
-        displayName: widget.conversation.displayName,
-        messages: history.messages,
-      ),
-    );
-  }
-
-  Future<void> _showConversationFiles() async {
-    final history = ref.read(
-      chatHistoryProvider(widget.conversation.channelId),
-    );
-    final files = history.messages
-        .expand((message) => (message['media'] as List<dynamic>?) ?? const [])
+    final pinned = history.messages
+        .where(
+          (message) =>
+              message['is_pinned'] == true || message['pinned'] == true,
+        )
         .toList();
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('${widget.conversation.displayName} files'),
+        title: Text('${widget.conversation.displayName} pinned messages'),
         content: SizedBox(
           width: 420,
-          child: files.isEmpty
-              ? const Text('No files in the loaded conversation history.')
+          child: pinned.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 24),
+                  child: Center(
+                    child: Text('Pinned messages are not available yet'),
+                  ),
+                )
               : ListView.builder(
                   shrinkWrap: true,
-                  itemCount: files.length,
+                  itemCount: pinned.length,
                   itemBuilder: (context, index) {
-                    final file = files[index] as Map;
+                    final msg = pinned[index];
                     return ListTile(
-                      leading: const Icon(Icons.insert_drive_file_outlined),
-                      title: Text(
-                        file['file_name']?.toString() ?? 'Attachment',
-                      ),
-                      subtitle: Text(file['file_type']?.toString() ?? ''),
+                      title: Text(msg['content']?.toString() ?? ''),
                     );
                   },
                 ),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(context),
+            onPressed: () => Navigator.of(context).pop(),
             child: const Text('Close'),
           ),
         ],
       ),
+    );
+  }
+
+  Future<void> _showConversationSearch() async {
+    setState(() => _searchOpen = true);
+  }
+
+  /// Cmd/Ctrl+F: opens the search panel, or puts the cursor back in its
+  /// field when it is already open (Ziki #3441).
+  void _findInConversation() {
+    if (!_searchOpen) {
+      setState(() => _searchOpen = true);
+      // The field's autofocus is skipped while the message box holds focus,
+      // so move the cursor once the panel is built.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _searchPanelKey.currentState?.focusField(),
+      );
+      return;
+    }
+    _searchPanelKey.currentState?.focusField();
+  }
+
+  void _closeConversationSearch() {
+    setState(() => _searchOpen = false);
+    _composerKey.currentState?.focusInput();
+  }
+
+  Future<void> _showConversationFiles() async {
+    final history = ref.read(
+      chatHistoryProvider(widget.conversation.channelId),
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (context) => ConversationFilesDialog(
+        title: '${widget.conversation.displayName} files',
+        history: history,
+      ),
+    );
+  }
+
+  Future<void> _showConversationLinks() async {
+    final history = ref.read(
+      chatHistoryProvider(widget.conversation.channelId),
+    );
+    List<ConversationLinkSource> sources() => [
+      for (final message in history.messages)
+        ConversationLinkSource(
+          content: message['content']?.toString() ?? '',
+          author: history.isMyMessage(message)
+              ? history.currentUserName
+              : (message['sender_name'] ??
+                        message['username'] ??
+                        widget.conversation.displayName)
+                    .toString(),
+          sharedAt: DateTime.tryParse(message['created_at']?.toString() ?? ''),
+        ),
+    ];
+
+    await showDialog<void>(
+      context: context,
+      builder: (context) => ConversationLinksDialog(
+        title: '${widget.conversation.displayName} links',
+        messages: sources(),
+        loadMessages: () async {
+          await history.loadAll();
+          return sources();
+        },
+      ),
+    );
+  }
+
+  Future<void> _showExportTranscript() async {
+    final history = ref.read(
+      chatHistoryProvider(widget.conversation.channelId),
+    );
+    await showDialog<void>(
+      context: context,
+      builder: (context) => ExportTranscriptDialog(
+        conversationName: widget.conversation.displayName,
+        history: history,
+      ),
+    );
+  }
+
+  Future<void> _showSavedItems() async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => const SavedItemsDialog(),
     );
   }
 
@@ -188,8 +490,148 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
+  List<Map<String, dynamic>> _visibleMessages(List<Map<String, dynamic>> all) {
+    if (!_isOwnSpace) return all;
+    return all.where((message) => !_isOwnSpaceSystemEvent(message)).toList();
+  }
+
+  /// Opens a search hit: loads back to its message, scrolls to it and
+  /// highlights it for a moment.
+  Future<void> _jumpToSearchHit(ConversationSearchHit hit) async {
+    final sequence = ++_searchSequence;
+    final history = ref.read(
+      chatHistoryProvider(widget.conversation.channelId),
+    );
+    final loaded = await history.loadUntilMessage(hit.messageId);
+    if (!mounted || sequence != _searchSequence) return;
+
+    final index = _visibleMessages(
+      history.messages,
+    ).indexWhere((message) => message['id']?.toString() == hit.messageId);
+    if (!loaded || index < 0) {
+      _showActionNotice("Couldn't find that message in this conversation.");
+      return;
+    }
+
+    unawaited(_highlightAndScrollTo(hit.messageId));
+  }
+
+  /// Loads back to the first message that arrived since the user last read
+  /// this conversation, scrolls to it and highlights it for a moment.
+  Future<void> _jumpToFirstUnread() async {
+    final since = _unreadSince;
+    if (since == null) return;
+    setState(() => _unreadSince = null);
+
+    final channelId = widget.conversation.channelId;
+    final history = ref.read(chatHistoryProvider(channelId));
+    final messageId = await history.loadUntilFirstUnread(since);
+    if (!mounted || widget.conversation.channelId != channelId) return;
+
+    final index = messageId == null
+        ? -1
+        : _visibleMessages(
+            history.messages,
+          ).indexWhere((message) => message['id']?.toString() == messageId);
+    if (index < 0) {
+      _showActionNotice("Couldn't find the first unread message.");
+      return;
+    }
+
+    unawaited(_highlightAndScrollTo(messageId!));
+  }
+
+  Future<void> _highlightAndScrollTo(String messageId) async {
+    final sequence = ++_scrollSequence;
+    bool isCurrent() => mounted && sequence == _scrollSequence;
+    _highlightTimer?.cancel();
+    setState(() => _highlightedId = messageId);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!isCurrent() || !_scrollController.hasClients) return;
+    _scrollController.jumpTo(_scrollController.position.minScrollExtent);
+    await WidgetsBinding.instance.endOfFrame;
+    while (isCurrent() &&
+        _scrollController.hasClients &&
+        _jumpTargetKey.currentContext == null) {
+      final position = _scrollController.position;
+      final next = math.min(
+        position.pixels + position.viewportDimension,
+        position.maxScrollExtent,
+      );
+      if (next <= position.pixels) break;
+      _scrollController.jumpTo(next);
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    if (!isCurrent()) return;
+    final target = _jumpTargetKey.currentContext;
+    if (target != null && target.mounted) {
+      await Scrollable.ensureVisible(
+        target,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 250),
+      );
+    }
+    if (!isCurrent()) return;
+    _highlightTimer = Timer(const Duration(seconds: 2), () {
+      if (isCurrent()) setState(() => _highlightedId = null);
+    });
+  }
+
+  /// Floats the "Jump to first unread" button over the message list while it
+  /// is offered. The Stack stays either way so the list keeps its scroll.
+  /// The local time a message was sent, or null when it has none.
+  static DateTime? _messageDay(Map<String, dynamic> message) =>
+      DateTime.tryParse(message['created_at']?.toString() ?? '')?.toLocal();
+
+  Widget _withJumpToUnread(Widget list) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        list,
+        // The day being read stays pinned at the top while its divider is
+        // scrolled away, as in Slack. The jump button takes its place.
+        if (_unreadSince == null)
+          Positioned(
+            top: AppSpacing.s8,
+            left: 0,
+            right: 0,
+            child: PinnedDayLabel(controller: _days),
+          ),
+        if (_unreadSince != null)
+          Positioned(
+            top: 12,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: _JumpToUnreadButton(
+                onJump: _jumpToFirstUnread,
+                onDismiss: () => setState(() => _unreadSince = null),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final selected = widget.conversation;
+    final conversation =
+        selected.isGroupConversation && selected.channelId.isNotEmpty
+        ? ref.watch(
+                dmListProvider.select(
+                  (state) => state.value
+                      ?.where(
+                        (item) =>
+                            item.channelId == selected.channelId &&
+                            item.isGroupConversation,
+                      )
+                      .firstOrNull,
+                ),
+              ) ??
+              selected
+        : selected;
+
     final colors = context.colors;
     final isMuted = ref.watch(
       notificationSettingsProvider.select(
@@ -202,323 +644,617 @@ class _DmChatAreaState extends ConsumerState<DmChatArea> {
       ),
     );
 
-    return DropTarget(
-      onDragDone: (detail) {
-        _composerKey.currentState?.addFiles(detail.files);
-        setState(() => _isDragging = false);
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyF, meta: true):
+            _findInConversation,
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+            _findInConversation,
       },
-      onDragEntered: (detail) {
-        setState(() => _isDragging = true);
-      },
-      onDragExited: (detail) {
-        setState(() => _isDragging = false);
-      },
-      child: Container(
-        color: colors.onPrimary,
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                _DmChatHeader(
-                  conversation: widget.conversation,
-                  isMuted: isMuted,
-                  isPinned: isPinned,
-                  onMenuAction: _handleMenuAction,
-                ),
-                Expanded(
-                  child: Consumer(
-                    builder: (context, ref, child) {
-                      final historyState = ref.watch(
-                        chatHistoryProvider(widget.conversation.channelId),
-                      );
-                      final messages = historyState.messages;
-
-                      return NotificationListener<ScrollNotification>(
-                        onNotification: (ScrollNotification scrollInfo) {
-                          if (!historyState.isLoading &&
-                              historyState.hasMore &&
-                              scrollInfo.metrics.pixels >=
-                                  scrollInfo.metrics.maxScrollExtent * 0.8) {
-                            ref
-                                .read(
+      child: DropTarget(
+        onDragDone: (detail) {
+          _composerKey.currentState?.addFiles(detail.files);
+          setState(() => _isDragging = false);
+        },
+        onDragEntered: (detail) {
+          setState(() => _isDragging = true);
+        },
+        onDragExited: (detail) {
+          setState(() => _isDragging = false);
+        },
+        child: Container(
+          color: colors.background,
+          child: Stack(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _DmChatHeader(
+                          conversation: conversation,
+                          isOwnSpace: _isOwnSpace,
+                          isMuted: isMuted,
+                          isPinned: isPinned,
+                          onMenuAction: _handleMenuAction,
+                        ),
+                        Expanded(
+                          child: _withJumpToUnread(
+                            Consumer(
+                              builder: (context, ref, child) {
+                                final historyState = ref.watch(
                                   chatHistoryProvider(
                                     widget.conversation.channelId,
                                   ),
-                                )
-                                .loadMore();
-                          }
-                          return false;
-                        },
-                        child: CustomScrollView(
-                          reverse: true,
-                          slivers: [
-                            SliverPadding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 16,
-                              ),
-                              sliver: SliverList(
-                                delegate: SliverChildBuilderDelegate((
-                                  context,
-                                  index,
-                                ) {
-                                  final msg = messages[index];
-                                  return _MessageBubble(
-                                    message: msg,
-                                    conversation: widget.conversation,
-                                    channelId: widget.conversation.channelId,
-                                    onEdit: (id, text) => _composerKey
-                                        .currentState
-                                        ?.enterEditMode(id, text),
-                                  );
-                                }, childCount: messages.length),
-                              ),
-                            ),
-                            if (historyState.isLoading)
-                              const SliverToBoxAdapter(
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 16),
-                                  child: Center(
-                                    child: CircularProgressIndicator(),
-                                  ),
-                                ),
-                              ),
-                            if (!historyState.hasMore)
-                              SliverToBoxAdapter(
-                                child: DmProfileCard(
-                                  conversation: widget.conversation,
-                                ),
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                DmMessageComposer(
-                  key: _composerKey,
-                  recipientName: _recipientHandle,
-                  channelId: widget.conversation.channelId,
-                  participants: widget.conversation.participants,
-                ),
-              ],
-            ),
+                                );
+                                final isOwnSpace = _isOwnSpace;
+                                final messages = _visibleMessages(
+                                  historyState.messages,
+                                );
 
-            // FULL PAGE MODE INJECTION
-            Consumer(
-              builder: (context, ref, child) {
-                final activeCall = ref.watch(activeCallProvider);
-                if (activeCall.state.status == CallStatus.active &&
-                    activeCall.state.isFullPage) {
-                  return const Positioned.fill(child: BuzzMeetingView());
-                }
-                return const SizedBox.shrink();
-              },
-            ),
-
-            // FLOATING / PIP INJECTION
-            Consumer(
-              builder: (context, ref, child) {
-                final activeCall = ref.watch(activeCallProvider);
-                if (activeCall.state.status == CallStatus.active &&
-                    !activeCall.state.isFullPage) {
-                  return const BuzzMeetingView();
-                }
-                return const SizedBox.shrink();
-              },
-            ),
-
-            // INCOMING CALL MODAL
-            const IncomingCallModal(),
-
-            // RINGING STATE OVERLAY (Caller)
-            Consumer(
-              builder: (context, ref, child) {
-                final activeCall = ref.watch(activeCallProvider);
-                if (activeCall.state.status == CallStatus.calling) {
-                  return Positioned(
-                    top: 24,
-                    right: 24,
-                    child: Material(
-                      color: Colors.transparent,
-                      elevation: 8,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: 320,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: colors.background,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: colors.divider),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 16,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            const CircularProgressIndicator(),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'Calling...',
-                                    style: TextStyle(
-                                      color: colors.textHint,
-                                      fontSize: 12,
+                                return NotificationListener<ScrollNotification>(
+                                  onNotification:
+                                      (ScrollNotification scrollInfo) {
+                                        _days.scheduleUpdate();
+                                        if (!historyState.isLoading &&
+                                            historyState.hasMore &&
+                                            !historyState.loadFailed &&
+                                            !historyState.loadMoreFailed &&
+                                            scrollInfo.metrics.pixels >=
+                                                scrollInfo
+                                                        .metrics
+                                                        .maxScrollExtent *
+                                                    0.8) {
+                                          ref
+                                              .read(
+                                                chatHistoryProvider(
+                                                  widget.conversation.channelId,
+                                                ),
+                                              )
+                                              .loadMore();
+                                        }
+                                        return false;
+                                      },
+                                  // Drag selects text across bubbles and Ctrl/Cmd+C
+                                  // copies it. No selection toolbar: a right-click
+                                  // on a bubble opens its message menu instead.
+                                  child: SelectionArea(
+                                    contextMenuBuilder: null,
+                                    child: CustomScrollView(
+                                      key: _days.viewportKey,
+                                      controller: _scrollController,
+                                      reverse: true,
+                                      slivers: [
+                                        SliverPadding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.s20,
+                                            vertical: AppSpacing.s8,
+                                          ),
+                                          sliver: SliverList(
+                                            delegate: SliverChildBuilderDelegate((
+                                              context,
+                                              index,
+                                            ) {
+                                              final msg = messages[index];
+                                              // Newest first: the next item is the older one. A day
+                                              // starts at the oldest message or after another day's.
+                                              final day = _messageDay(msg);
+                                              final olderDay =
+                                                  index + 1 < messages.length
+                                                  ? _messageDay(
+                                                      messages[index + 1],
+                                                    )
+                                                  : null;
+                                              final startsDay =
+                                                  day != null &&
+                                                  (index + 1 ==
+                                                          messages.length ||
+                                                      (olderDay != null &&
+                                                          !DateUtils.isSameDay(
+                                                            day,
+                                                            olderDay,
+                                                          )));
+                                              final isTarget =
+                                                  _highlightedId != null &&
+                                                  msg['id']?.toString() ==
+                                                      _highlightedId;
+                                              final bubble = Container(
+                                                key: isTarget
+                                                    ? _jumpTargetKey
+                                                    : null,
+                                                color: isTarget
+                                                    ? context.colors.primary
+                                                          .withValues(
+                                                            alpha: 0.12,
+                                                          )
+                                                    : null,
+                                                child: _MessageBubble(
+                                                  compact:
+                                                      index + 1 <
+                                                          messages.length &&
+                                                      dmMessagesGroup(
+                                                        messages[index + 1],
+                                                        msg,
+                                                        isMine: ref
+                                                            .read(
+                                                              chatHistoryProvider(
+                                                                widget
+                                                                    .conversation
+                                                                    .channelId,
+                                                              ),
+                                                            )
+                                                            .isMyMessage,
+                                                      ),
+                                                  message: msg,
+                                                  conversation:
+                                                      widget.conversation,
+                                                  channelId: widget
+                                                      .conversation
+                                                      .channelId,
+                                                  onEdit: (id, text) =>
+                                                      _composerKey.currentState
+                                                          ?.enterEditMode(
+                                                            id,
+                                                            text,
+                                                          ),
+                                                ),
+                                              );
+                                              return DayTrackedItem(
+                                                controller: _days,
+                                                label: day == null
+                                                    ? null
+                                                    : channelDayLabel(day),
+                                                startsDay: startsDay,
+                                                child: startsDay
+                                                    ? Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .stretch,
+                                                        mainAxisSize:
+                                                            MainAxisSize.min,
+                                                        children: [
+                                                          ChannelDayDivider(
+                                                            label:
+                                                                channelDayLabel(
+                                                                  day,
+                                                                ),
+                                                          ),
+                                                          bubble,
+                                                        ],
+                                                      )
+                                                    : bubble,
+                                              );
+                                            }, childCount: messages.length),
+                                          ),
+                                        ),
+                                        if (historyState.isLoading)
+                                          const SliverToBoxAdapter(
+                                            child: Padding(
+                                              padding: EdgeInsets.symmetric(
+                                                vertical: 16,
+                                              ),
+                                              child: Center(
+                                                child:
+                                                    CircularProgressIndicator(),
+                                              ),
+                                            ),
+                                          ),
+                                        if (!historyState.isLoading &&
+                                            historyState.loadFailed)
+                                          SliverToBoxAdapter(
+                                            child: _HistoryLoadError(
+                                              message:
+                                                  "Couldn't load messages.",
+                                              onRetry: historyState.retryLoad,
+                                            ),
+                                          )
+                                        else if (!historyState.isLoading &&
+                                            historyState.loadMoreFailed)
+                                          SliverToBoxAdapter(
+                                            child: _HistoryLoadError(
+                                              message:
+                                                  "Couldn't load older messages.",
+                                              onRetry: historyState.loadMore,
+                                            ),
+                                          ),
+                                        if (!historyState.hasMore)
+                                          SliverToBoxAdapter(
+                                            child: historyState.historyCleared
+                                                ? const _HistoryClearedNote()
+                                                : isOwnSpace
+                                                ? OwnSpaceIntro(
+                                                    conversation:
+                                                        widget.conversation,
+                                                    onEditProfile:
+                                                        _editOwnProfile,
+                                                  )
+                                                : DmProfileCard(
+                                                    conversation:
+                                                        widget.conversation,
+                                                    onViewProfile: () =>
+                                                        _handleMenuAction(
+                                                          'view_profile',
+                                                        ),
+                                                  ),
+                                          ),
+                                      ],
                                     ),
                                   ),
-                                  Text(
-                                    activeCall.state.remoteUserName ??
-                                        'Unknown',
-                                    style: TextStyle(
-                                      color: colors.textPrimary,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 16,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.call_end),
-                              color: Colors.red,
-                              onPressed: () {
-                                ref
-                                    .read(activeCallProvider.notifier)
-                                    .cancelCall();
+                                );
                               },
                             ),
-                          ],
+                          ),
                         ),
+                        DmMessageComposer(
+                          key: _composerKey,
+                          recipientName: _recipientHandle,
+                          hintText: _isOwnSpace
+                              ? 'Write a note to yourself'
+                              : null,
+                          channelId: widget.conversation.channelId,
+                          draftKey: widget.conversation.conversationKey,
+                          participants: conversation.participants,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_searchOpen)
+                    KeyedSubtree(
+                      key: ValueKey(widget.conversation.channelId),
+                      child: SearchPanel(
+                        key: _searchPanelKey,
+                        channelId: widget.conversation.channelId,
+                        onClose: _closeConversationSearch,
+                        onResultSelected: _jumpToSearchHit,
                       ),
                     ),
-                  );
-                }
-                return const SizedBox.shrink();
-              },
-            ),
+                ],
+              ),
 
-            if (_isDragging)
-              Positioned.fill(
-                child: Container(
-                  color: colors.primary.withValues(alpha: 0.2),
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 12,
+              // FULL PAGE MODE INJECTION
+              Consumer(
+                builder: (context, ref, child) {
+                  final activeCall = ref.watch(activeCallProvider);
+                  if (activeCall.state.status == CallStatus.active &&
+                      activeCall.state.isFullPage) {
+                    return const Positioned.fill(child: BuzzMeetingView());
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+
+              // FLOATING / PIP INJECTION
+              Consumer(
+                builder: (context, ref, child) {
+                  final activeCall = ref.watch(activeCallProvider);
+                  if (activeCall.state.status == CallStatus.active &&
+                      !activeCall.state.isFullPage) {
+                    return const BuzzMeetingView();
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+
+              // INCOMING CALL MODAL
+              const IncomingCallModal(),
+
+              // RINGING STATE OVERLAY (Caller)
+              Consumer(
+                builder: (context, ref, child) {
+                  final activeCall = ref.watch(activeCallProvider);
+                  if (activeCall.state.status == CallStatus.calling) {
+                    return Positioned(
+                      top: 24,
+                      right: 24,
+                      child: Material(
+                        color: Colors.transparent,
+                        elevation: 8,
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          width: 320,
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: colors.background,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: colors.divider),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              const CircularProgressIndicator(),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Calling...',
+                                      style: TextStyle(
+                                        color: colors.textHint,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                    Text(
+                                      activeCall.state.remoteUserName ??
+                                          'Unknown',
+                                      style: TextStyle(
+                                        color: colors.textPrimary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.call_end),
+                                tooltip: 'Cancel call',
+                                color: Colors.red,
+                                onPressed: () {
+                                  ref
+                                      .read(activeCallProvider.notifier)
+                                      .cancelCall();
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: colors.primary,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Text(
-                        'Drop files to attach',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
+                    );
+                  }
+                  return const SizedBox.shrink();
+                },
+              ),
+
+              if (_isDragging)
+                Positioned.fill(
+                  child: Container(
+                    color: colors.primary.withValues(alpha: 0.2),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Drop files to attach',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _ConversationSearchDialog extends StatefulWidget {
-  final String displayName;
-  final List<Map<String, dynamic>> messages;
+/// Shown at the top of a cleared conversation instead of [DmProfileCard],
+/// which is meant for the real start of a conversation.
+class _JumpToUnreadButton extends StatelessWidget {
+  const _JumpToUnreadButton({required this.onJump, required this.onDismiss});
 
-  const _ConversationSearchDialog({
-    required this.displayName,
-    required this.messages,
-  });
-
-  @override
-  State<_ConversationSearchDialog> createState() =>
-      _ConversationSearchDialogState();
-}
-
-class _ConversationSearchDialogState extends State<_ConversationSearchDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  final VoidCallback onJump;
+  final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
-    final query = _controller.text.toLowerCase();
-    final results = widget.messages.where(
-      (message) =>
-          (message['content']?.toString() ?? '').toLowerCase().contains(query),
-    );
-    return AlertDialog(
-      title: Text('Search ${widget.displayName}'),
-      content: SizedBox(
-        width: 420,
-        height: 360,
-        child: Column(
-          mainAxisSize: MainAxisSize.max,
-          children: [
-            TextField(
-              controller: _controller,
-              autofocus: true,
-              decoration: const InputDecoration(hintText: 'Search messages'),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 12),
-            Flexible(
-              child: ListView(
-                shrinkWrap: true,
-                children: query.isEmpty
-                    ? const [Text('Enter a search term')]
-                    : results
-                          .map(
-                            (message) => ListTile(
-                              dense: true,
-                              title: Text(message['content']?.toString() ?? ''),
-                            ),
-                          )
-                          .toList(),
+    final colors = context.colors;
+    final radius = BorderRadius.circular(20);
+    return Material(
+      color: colors.primary,
+      borderRadius: radius,
+      elevation: 2,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: onJump,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.arrow_upward, size: 16, color: colors.onPrimary),
+                  const SizedBox(width: 6),
+                  Text(
+                    'Jump to first unread',
+                    style: TextStyle(
+                      color: colors.onPrimary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
+          IconButton(
+            tooltip: 'Dismiss',
+            onPressed: onDismiss,
+            visualDensity: VisualDensity.compact,
+            icon: Icon(Icons.close, size: 16, color: colors.onPrimary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HistoryClearedNote extends StatelessWidget {
+  const _HistoryClearedNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Center(
+        child: Text(
+          'History cleared on this device',
+          style: TextStyle(color: context.colors.textHint, fontSize: 12),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
+    );
+  }
+}
+
+/// Shown when message history fails to load, with a way to try again.
+class _HistoryLoadError extends StatelessWidget {
+  final String message;
+  final VoidCallback onRetry;
+
+  const _HistoryLoadError({required this.message, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Column(
+        children: [
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: context.textTheme.bodyMedium?.copyWith(
+              color: colors.textHint,
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(onPressed: onRetry, child: const Text('Retry')),
+        ],
+      ),
+    );
+  }
+}
+
+/// The other person's profile, opened from the header's "View profile".
+class _ParticipantProfileDialog extends StatelessWidget {
+  final DmConversation conversation;
+  final String? handle;
+
+  const _ParticipantProfileDialog({
+    required this.conversation,
+    required this.handle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final textTheme = context.textTheme;
+    final name = conversation.displayName.trim();
+    final avatarUrl = conversation.effectiveAvatarUrl;
+    final email = conversation.participantEmail?.trim() ?? '';
+
+    return Dialog(
+      backgroundColor: colors.background,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      child: SizedBox(
+        width: 360,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 36,
+                backgroundColor: colors.primary,
+                backgroundImage: avatarUrl != null
+                    ? NetworkImage(avatarUrl)
+                    : null,
+                child: avatarUrl == null
+                    ? Text(
+                        avatarInitial(name),
+                        style: textTheme.headlineSmall?.copyWith(
+                          color: colors.onPrimary,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      )
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                conversation.displayName,
+                textAlign: TextAlign.center,
+                style: textTheme.titleMedium?.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (handle case final handle?) ...[
+                const SizedBox(height: 4),
+                Text(
+                  handle,
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
+              if (email.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Divider(height: 1, color: colors.divider),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Icon(Icons.mail_outline, size: 18, color: colors.textHint),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SelectableText(
+                        email,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Close'),
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
+      ),
     );
   }
 }
 
 class _DmChatHeader extends StatelessWidget {
   final DmConversation conversation;
+  final bool isOwnSpace;
   final bool isMuted;
   final bool isPinned;
   final ValueChanged<String> onMenuAction;
 
   const _DmChatHeader({
     required this.conversation,
+    required this.isOwnSpace,
     required this.isMuted,
     required this.isPinned,
     required this.onMenuAction,
@@ -527,45 +1263,176 @@ class _DmChatHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final participantInitial = conversation.displayName.trim().isEmpty
-        ? '?'
-        : conversation.displayName.trim()[0].toUpperCase();
+    final menuTextStyle = AppTypography.textTheme.bodyLarge!.copyWith(
+      color: colors.textPrimary,
+    );
+    PopupMenuItem<String> menuItem(
+      String value,
+      String label, {
+      bool destructive = false,
+    }) => PopupMenuItem<String>(
+      value: value,
+      height: 48,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Text(
+        label,
+        style: destructive
+            ? menuTextStyle.copyWith(color: colors.error)
+            : menuTextStyle,
+      ),
+    );
+
+    final participantInitial = avatarInitial(conversation.displayName);
 
     return Container(
-      height: 58,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      height: AppSizes.conversationHeader,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s20),
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.divider)),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: colors.primary,
-            backgroundImage: conversation.effectiveAvatarUrl != null
-                ? NetworkImage(conversation.effectiveAvatarUrl!)
-                : null,
-            child: conversation.effectiveAvatarUrl == null
-                ? Text(
-                    participantInitial,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              AppAvatar(
+                size: AppSizes.avatar24,
+                initials: participantInitial,
+                imageUrl: conversation.effectiveAvatarUrl,
+              ),
+              if (!isOwnSpace &&
+                  !conversation.isGroupConversation &&
+                  !conversation.participantDeactivated)
+                Positioned(
+                  right: -3,
+                  bottom: -3,
+                  child: PresenceDot(
+                    online: conversation.participantOnline,
+                    size: 10,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isOwnSpace)
+                  RichText(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: AppTextStyles.titleView.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                      children: [
+                        TextSpan(text: conversation.displayName),
+                        TextSpan(
+                          text: ' (you)',
+                          style: TextStyle(
+                            color: colors.textHint,
+                            fontWeight: FontWeight.w400,
+                          ),
+                        ),
+                      ],
                     ),
                   )
-                : null,
-          ),
-          const SizedBox(width: 12),
-          Text(
-            conversation.displayName,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: colors.textPrimary,
+                else
+                  Text(
+                    conversation.displayName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.titleView.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                if (conversation.isGroupConversation)
+                  Text(
+                    '${conversation.memberCount} ${conversation.memberCount == 1 ? 'member' : 'members'}',
+                    style: AppTextStyles.meta.copyWith(
+                      color: colors.textSecondary.withValues(alpha: 0.7),
+                    ),
+                  )
+                else if (!isOwnSpace)
+                  Text(
+                    conversation.participantDeactivated
+                        ? 'Deactivated'
+                        : conversation.participantOnline
+                        ? 'Active'
+                        : 'Inactive',
+                    style: AppTextStyles.meta.copyWith(
+                      color:
+                          conversation.participantOnline &&
+                              !conversation.participantDeactivated
+                          ? colors.presenceActive
+                          : colors.textSecondary.withValues(alpha: 0.7),
+                    ),
+                  ),
+              ],
             ),
           ),
-          const Spacer(),
+          const SizedBox(width: 8),
+          if (conversation.isGroupConversation) ...[
+            IconButton(
+              tooltip: 'Group members',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(
+                width: AppSizes.hit28,
+                height: AppSizes.hit28,
+              ),
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: Icon(
+                Icons.group_outlined,
+                size: AppSizes.icon16,
+                color: colors.textPrimary,
+              ),
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Group members'),
+                  content: SizedBox(
+                    width: 360,
+                    child: conversation.participants.isEmpty
+                        ? const Text('No member information available.')
+                        : ListView(
+                            shrinkWrap: true,
+                            children: [
+                              for (final member in conversation.participants)
+                                ListTile(
+                                  title: Text(
+                                    member.username.isNotEmpty
+                                        ? member.username
+                                        : member.email.isNotEmpty
+                                        ? member.email
+                                        : 'Unknown member',
+                                  ),
+                                  subtitle: Text(
+                                    member.deactivated
+                                        ? 'Deactivated'
+                                        : member.online
+                                        ? 'Active'
+                                        : 'Inactive',
+                                  ),
+                                ),
+                            ],
+                          ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+          ],
           Consumer(
             builder: (context, ref, child) {
               return InkWell(
@@ -581,15 +1448,15 @@ class _DmChatHeader extends StatelessWidget {
                 },
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
-                  width: 34,
-                  height: 34,
+                  width: AppSizes.hit28,
+                  height: AppSizes.hit28,
                   decoration: BoxDecoration(
-                    border: Border.all(color: colors.divider),
-                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: colors.borderOutline),
+                    borderRadius: BorderRadius.circular(AppRadii.r8),
                   ),
                   child: Icon(
                     Icons.headphones_outlined,
-                    size: 18,
+                    size: AppSizes.icon16,
                     color: colors.textPrimary,
                   ),
                 ),
@@ -600,58 +1467,51 @@ class _DmChatHeader extends StatelessWidget {
           PopupMenuButton<String>(
             tooltip: 'More options',
             position: PopupMenuPosition.under,
-            icon: Icon(Icons.more_vert, color: colors.textHint),
+            offset: const Offset(0, 8),
+            color: colors.onPrimary,
+            surfaceTintColor: Colors.transparent,
+            elevation: 8,
+            shadowColor: colors.textPrimary.withValues(alpha: 0.16),
+            menuPadding: const EdgeInsets.symmetric(vertical: 4),
+            constraints: const BoxConstraints.tightFor(width: 240),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: BorderSide(color: colors.divider),
+            ),
+            style: IconButton.styleFrom(
+              backgroundColor: colors.background,
+              foregroundColor: colors.textPrimary,
+              fixedSize: const Size(40, 40),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: colors.divider),
+              ),
+            ),
+            icon: const Icon(Icons.more_vert),
             onSelected: onMenuAction,
             itemBuilder: (context) => [
-              PopupMenuItem(
-                value: 'view_profile',
-                child: Text(
-                  'View profile',
-                  style: TextStyle(color: colors.textPrimary),
-                ),
+              menuItem('view_profile', 'View profile'),
+              menuItem(
+                'mute_notifications',
+                isMuted ? 'Unmute notifications' : 'Mute notifications',
               ),
-              PopupMenuItem(
-                value: 'mute_notifications',
-                child: Text(
-                  isMuted ? 'Unmute notifications' : 'Mute notifications',
-                  style: TextStyle(color: colors.textPrimary),
-                ),
+              menuItem(
+                'pin_conversation',
+                isPinned ? 'Unpin conversation' : 'Pin conversation',
               ),
-              PopupMenuItem(
-                value: 'pin_conversation',
-                child: Text(
-                  isPinned ? 'Unpin conversation' : 'Pin conversation',
-                  style: TextStyle(color: colors.textPrimary),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'search_in_conversation',
-                child: Text(
-                  'Search in conversation',
-                  style: TextStyle(color: colors.textPrimary),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'view_files',
-                child: Text(
-                  'View files',
-                  style: TextStyle(color: colors.textPrimary),
-                ),
-              ),
-              const PopupMenuDivider(),
-              PopupMenuItem(
-                value: 'clear_history',
-                child: Text(
-                  'Clear history',
-                  style: TextStyle(color: colors.textPrimary),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'delete_conversation',
-                child: Text(
-                  'Delete conversation',
-                  style: TextStyle(color: colors.error),
-                ),
+              menuItem('pinned_messages', 'Pinned messages'),
+              menuItem('saved_items', 'Saved items'),
+              menuItem('search_in_conversation', 'Search in conversation'),
+              menuItem('view_links', 'View links'),
+              menuItem('view_files', 'View files'),
+              menuItem('export_transcript', 'Export transcript'),
+              const PopupMenuDivider(height: 1),
+              menuItem('clear_history', 'Clear history'),
+              menuItem('report_user', 'Report ${conversation.displayName}'),
+              menuItem(
+                'delete_conversation',
+                'Delete conversation',
+                destructive: true,
               ),
             ],
           ),
@@ -661,98 +1521,81 @@ class _DmChatHeader extends StatelessWidget {
   }
 }
 
-class _MessageBubble extends ConsumerWidget {
+/// Whether [newer] continues [older]'s group in a DM: the same sender, on
+/// the same day and less than 5 minutes later. A follow-up shows no avatar
+/// or name, as in Slack. The list is newest first, so [older] is the next
+/// item down. [isMine] tells the user's own messages apart, since a message
+/// still sending carries no server user id.
+bool dmMessagesGroup(
+  Map<String, dynamic> older,
+  Map<String, dynamic> newer, {
+  required bool Function(Map<String, dynamic>) isMine,
+}) {
+  final a = DateTime.tryParse(older['created_at']?.toString() ?? '')?.toLocal();
+  final b = DateTime.tryParse(newer['created_at']?.toString() ?? '')?.toLocal();
+  if (a == null || b == null) return false;
+  if (a.year != b.year || a.month != b.month || a.day != b.day) return false;
+  if (b.difference(a).abs() >= const Duration(minutes: 5)) return false;
+  final mine = isMine(older);
+  if (mine != isMine(newer)) return false;
+  if (mine) return true;
+  final olderId = older['user_id'] ?? older['userId'];
+  final newerId = newer['user_id'] ?? newer['userId'];
+  return olderId != null && olderId == newerId;
+}
+
+/// The text of a DM as people read it, without the Markdown marks, for
+/// "Copy text".
+String dmMessagePlainText(String text) =>
+    buildInlineMarkdownSpan(text, const TextStyle()).toPlainText();
+
+class _MessageBubble extends ConsumerStatefulWidget {
   final Map<String, dynamic> message;
   final DmConversation conversation;
   final String channelId;
   final void Function(String messageId, String content) onEdit;
+
+  /// A follow-up from the same sender (see [dmMessagesGroup]): no avatar and
+  /// no name line, as in Slack.
+  final bool compact;
 
   const _MessageBubble({
     required this.message,
     required this.conversation,
     required this.channelId,
     required this.onEdit,
+    this.compact = false,
   });
 
-  TextSpan _parseRichText(String text, TextStyle defaultStyle) {
-    if (text.isEmpty) return TextSpan(style: defaultStyle, text: '');
+  @override
+  ConsumerState<_MessageBubble> createState() => _MessageBubbleState();
+}
 
-    final boldRegex = RegExp(r'\*\*(.*?)\*\*', dotAll: true);
-    final italicRegex = RegExp(r'(?<!\*)\*(.*?)\*(?!\*)', dotAll: true);
-    final strikeRegex = RegExp(r'~~(.*?)~~', dotAll: true);
-    final codeRegex = RegExp(r'`(.*?)`', dotAll: true);
+class _MessageBubbleState extends ConsumerState<_MessageBubble> {
+  final _menuKey = GlobalKey<PopupMenuButtonState<Object>>();
+  bool _hovered = false;
 
-    final allPatterns = [boldRegex, italicRegex, strikeRegex, codeRegex];
-    final combined = RegExp(
-      allPatterns.map((r) => r.pattern).join('|'),
-      dotAll: true,
-    );
+  /// Whether the "…" menu is open. The hover toolbar stays up while it is,
+  /// since the menu's barrier takes the pointer off the message.
+  bool _menuOpen = false;
 
-    final spans = <TextSpan>[];
-    int lastEnd = 0;
+  Map<String, dynamic> get message => widget.message;
+  DmConversation get conversation => widget.conversation;
+  String get channelId => widget.channelId;
+  void Function(String messageId, String content) get onEdit => widget.onEdit;
 
-    for (final match in combined.allMatches(text)) {
-      if (match.start > lastEnd) {
-        spans.add(
-          TextSpan(
-            text: text.substring(lastEnd, match.start),
-            style: defaultStyle,
-          ),
-        );
-      }
-
-      final raw = match.group(0)!;
-      if (boldRegex.hasMatch(raw)) {
-        final inner =
-            match.group(1) ?? boldRegex.firstMatch(raw)?.group(1) ?? raw;
-        spans.add(
-          TextSpan(
-            text: inner,
-            style: defaultStyle.copyWith(fontWeight: FontWeight.bold),
-          ),
-        );
-      } else if (strikeRegex.hasMatch(raw)) {
-        final inner = strikeRegex.firstMatch(raw)?.group(1) ?? raw;
-        spans.add(
-          TextSpan(
-            text: inner,
-            style: defaultStyle.copyWith(
-              decoration: TextDecoration.lineThrough,
-            ),
-          ),
-        );
-      } else if (codeRegex.hasMatch(raw)) {
-        final inner = codeRegex.firstMatch(raw)?.group(1) ?? raw;
-        spans.add(
-          TextSpan(
-            text: inner,
-            style: defaultStyle.copyWith(
-              fontFamily: 'monospace',
-              backgroundColor: const Color(0x1A6458F5),
-              color: const Color(0xFF6458F5),
-            ),
-          ),
-        );
-      } else if (italicRegex.hasMatch(raw)) {
-        final inner = italicRegex.firstMatch(raw)?.group(1) ?? raw;
-        spans.add(
-          TextSpan(
-            text: inner,
-            style: defaultStyle.copyWith(fontStyle: FontStyle.italic),
-          ),
-        );
-      } else {
-        spans.add(TextSpan(text: raw, style: defaultStyle));
-      }
-      lastEnd = match.end;
-    }
-
-    if (lastEnd < text.length) {
-      spans.add(TextSpan(text: text.substring(lastEnd), style: defaultStyle));
-    }
-
-    return TextSpan(style: defaultStyle, children: spans);
-  }
+  TextSpan _parseRichText(
+    String text,
+    TextStyle defaultStyle,
+    MessageLinks links,
+    MentionHighlight mentions,
+  ) => buildInlineMarkdownSpan(
+    text,
+    defaultStyle,
+    plainText: links.span,
+    link: links.link,
+    mentions: mentions,
+  );
 
   /// Splits [text] around Markdown thematic breaks: a line that is exactly
   /// `---` at the start of the message or after a blank line. A `---` right
@@ -775,10 +1618,34 @@ class _MessageBubble extends ConsumerWidget {
     return parts;
   }
 
-  Widget _buildMessageText(String content, TextStyle style) {
+  Widget _buildMessageText(
+    String content,
+    TextStyle style,
+    MentionHighlight mentions,
+  ) {
+    return MessageLinkScope(
+      builder: (context, links) =>
+          _buildLinkedText(context, content, style, links, mentions),
+    );
+  }
+
+  Widget _buildLinkedText(
+    BuildContext context,
+    String content,
+    TextStyle style,
+    MessageLinks links,
+    MentionHighlight mentions,
+  ) {
+    // Registers with the list's SelectionArea so the text can be selected.
+    Widget richText(String text) => RichText(
+      text: _parseRichText(text, style, links, mentions),
+      selectionRegistrar: SelectionContainer.maybeOf(context),
+      selectionColor: DefaultSelectionStyle.of(context).selectionColor,
+    );
+
     final parts = _splitOnDividers(content);
     if (parts.length == 1) {
-      return RichText(text: _parseRichText(content, style));
+      return richText(content);
     }
 
     final divider = Divider(
@@ -797,12 +1664,29 @@ class _MessageBubble extends ConsumerWidget {
           children: [
             for (var i = 0; i < parts.length; i++) ...[
               if (i > 0) divider,
-              if (parts[i].isNotEmpty)
-                RichText(text: _parseRichText(parts[i], style)),
+              if (parts[i].isNotEmpty) richText(parts[i]),
             ],
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _pin(
+    BuildContext context,
+    WidgetRef ref,
+    String messageId,
+  ) async {
+    final overlay = Overlay.of(context, rootOverlay: true);
+    final pinned = await ref
+        .read(chatHistoryProvider(channelId))
+        .pinMessage(messageId);
+    AppToastService.showWith(
+      overlay,
+      type: pinned ? AppToastType.success : AppToastType.error,
+      message: pinned
+          ? 'Message pinned'
+          : "Couldn't pin the message. Try again.",
     );
   }
 
@@ -836,16 +1720,15 @@ class _MessageBubble extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = context.colors;
     final history = ref.watch(chatHistoryProvider(channelId));
     final isMe = history.isMyMessage(message);
-    final rawContent = message['content'] as String? ?? '';
+    // Web and mobile send HTML; show it as the Markdown this bubble renders.
     // A voice note or file sent without text carries an empty paragraph
-    // (`<p></p>`). Show no text bubble for it instead of the literal tags.
-    final content = rawContent.replaceAll(RegExp(r'<[^>]*>'), '').trim().isEmpty
-        ? ''
-        : rawContent;
+    // (`<p></p>`), which becomes no text bubble.
+    final text = htmlMessageToMarkdown(message['content'] as String? ?? '');
+    final content = text.trim().isEmpty ? '' : text;
     final createdAt =
         DateTime.tryParse(message['created_at']?.toString() ?? '')?.toLocal() ??
         DateTime.now();
@@ -857,6 +1740,7 @@ class _MessageBubble extends ConsumerWidget {
         : (createdAt.hour == 0 ? 12 : createdAt.hour);
     final minute = createdAt.minute.toString().padLeft(2, '0');
     final period = createdAt.hour >= 12 ? 'PM' : 'AM';
+    // The day divider above each day's first message carries the date.
     final timeString = '$hour:$minute $period';
 
     final senderName = isMe
@@ -867,169 +1751,313 @@ class _MessageBubble extends ConsumerWidget {
         ? history.currentUserAvatarUrl
         : conversation.effectiveAvatarUrl;
 
-    final senderInitial = senderName.isNotEmpty
-        ? senderName[0].toUpperCase()
-        : '?';
+    final senderInitial = avatarInitial(senderName);
 
     final List<dynamic> media = (message['media'] as List<dynamic>?) ?? [];
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+    void openForward([Map<dynamic, dynamic>? attachment]) {
+      final workspaceId = ref.read(currentOrgIdProvider);
+      final original = ChannelMessage(
+        id: messageId,
+        threadId: message['thread_id']?.toString(),
+        senderName: senderName,
+        text: content,
+        rawContent: message['content']?.toString() ?? '',
+        media: media,
+        mentions: message['mentions'] is List
+            ? message['mentions'] as List<dynamic>
+            : const [],
+      );
+      showDialog<void>(
+        context: context,
+        builder: (_) => ForwardContentDialog(
+          workspaceId: workspaceId,
+          sourceChannelId: channelId,
+          message: original,
+          attachment: attachment,
+        ),
+      );
+    }
+
+    final attachments = media.whereType<Map<dynamic, dynamic>>().toList();
+
+    final savedMessages = ref.watch(savedMessagesStoreProvider);
+    final isSaved = savedMessages.isSaved(channelId, messageId);
+
+    Future<void> toggleSaved() async {
+      await savedMessages.toggle(
+        SavedMessage(
+          messageId: messageId,
+          channelId: channelId,
+          conversationName: conversation.displayName,
+          senderName: senderName,
+          content: content.isNotEmpty ? content : 'Sent an attachment',
+          messageCreatedAt: createdAt,
+          savedAt: DateTime.now(),
+        ),
+      );
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isSaved ? 'Removed from Saved items.' : 'Saved to Saved items.',
+          ),
+        ),
+      );
+    }
+
+    final menuEnabled = messageId.isNotEmpty && status == null;
+    final menu = _MessageMenu(
+      menuKey: _menuKey,
+      onOpenChanged: (open) => setState(() => _menuOpen = open),
+      isSaved: isSaved,
+      onPin: () => _pin(context, ref, messageId),
+      onToggleSave: toggleSaved,
+      onForward: openForward,
+      attachments: attachments,
+      onCopy: content.isEmpty
+          ? null
+          : () => copyMessageText(context, dmMessagePlainText(content)),
+      onEdit: isMe && content.isNotEmpty
+          ? () => onEdit(messageId, content)
+          : null,
+      onDelete: isMe ? () => _confirmDelete(context, ref, messageId) : null,
+      onReport: isMe || content.isEmpty
+          ? null
+          : () => reportContent(
+              context,
+              subject: 'Report: message from $senderName',
+              details: 'Message from $senderName:\n"$content"',
+            ),
+    );
+
+    final header = SizedBox(
+      height: 22,
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: isMe
-            ? MainAxisAlignment.end
-            : MainAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          if (!isMe) ...[
-            CircleAvatar(
-              radius: 15,
-              backgroundColor: colors.primary,
-              backgroundImage:
-                  senderAvatarUrl != null && senderAvatarUrl.isNotEmpty
-                  ? NetworkImage(senderAvatarUrl)
-                  : null,
-              child: senderAvatarUrl == null || senderAvatarUrl.isEmpty
-                  ? Text(
-                      senderInitial,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 12,
+          Text(
+            senderName,
+            style: AppTextStyles.bodyStrong.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(width: AppSpacing.s8),
+          Text(
+            timeString,
+            style: AppTextStyles.meta.copyWith(
+              color: colors.textSecondary.withValues(alpha: 0.7),
+            ),
+          ),
+          if (messageWasEdited(message)) ...[
+            const SizedBox(width: AppSpacing.s4),
+            Text(
+              '(edited)',
+              style: AppTextStyles.meta.copyWith(color: colors.textHint),
+            ),
+          ],
+          if (isSaved) ...[
+            const SizedBox(width: 4),
+            Tooltip(
+              message: 'Saved',
+              child: Icon(Icons.bookmark, size: 12, color: colors.textHint),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    // The avatar column: the avatar on a group's first message; on a
+    // follow-up, its time on hover, without AM/PM so it fits (Slack).
+    final gutter = SizedBox(
+      width: AppSizes.avatar36,
+      child: widget.compact
+          ? (_hovered
+                ? Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.s4),
+                    child: Text(
+                      TimeOfDay.fromDateTime(
+                        createdAt,
+                      ).format(context).replaceAll(RegExp(r'\s?[AP]M$'), ''),
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.visible,
+                      style: AppTextStyles.meta.copyWith(
+                        color: colors.textHint,
+                        fontSize: 10,
                       ),
-                    )
+                    ),
+                  )
+                : null)
+          // Slack's measurements: the name's letters start level with the
+          // avatar's top.
+          : Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: AppAvatar(
+                size: AppSizes.avatar36,
+                initials: senderInitial,
+                imageUrl: senderAvatarUrl,
+              ),
+            ),
+    );
+
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (!widget.compact) ...[header, const SizedBox(height: AppSpacing.s2)],
+        if (content.isNotEmpty)
+          _buildMessageText(
+            content,
+            AppTextStyles.body.copyWith(color: colors.textPrimary),
+            MentionHighlight(
+              colors: colors,
+              // Only a message with an @ needs the user.
+              selfUsername: content.contains('@')
+                  ? ref.watch(authNotifierProvider).user?.username
                   : null,
             ),
-            const SizedBox(width: 12),
-          ],
-          Flexible(
-            child: Column(
-              crossAxisAlignment: isMe
-                  ? CrossAxisAlignment.end
-                  : CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        senderName,
-                        style: TextStyle(
-                          color: colors.textPrimary,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
+          ),
+        // A follow-up has no name line to carry the mark, so it goes under
+        // the text.
+        if (widget.compact && messageWasEdited(message))
+          Text(
+            '(edited)',
+            style: AppTextStyles.meta.copyWith(color: colors.textHint),
+          ),
+        if (media.isNotEmpty)
+          Padding(
+            padding: EdgeInsets.only(top: content.isNotEmpty ? 8 : 0),
+            child: _AttachmentBubbleList(media: media),
+          ),
+        if (isMe && status != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: status == 'failed'
+                ? GestureDetector(
+                    onTap: () {
+                      ref
+                          .read(chatHistoryProvider(channelId))
+                          .retryMessage(messageId);
+                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.error_outline,
+                          size: 13,
+                          color: colors.error,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        timeString,
-                        style: TextStyle(color: colors.textHint, fontSize: 11),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Text(
+                          'Failed – Tap to retry',
+                          style: TextStyle(
+                            color: colors.error,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Text(
+                    status == 'sending' ? 'Sending...' : '',
+                    style: TextStyle(color: colors.textHint, fontSize: 11),
                   ),
-                ),
-                if (content.isNotEmpty)
-                  _OwnMessageMenu(
-                    enabled: isMe && status == null,
-                    onEdit: () => onEdit(messageId, rawContent),
-                    onDelete: () => _confirmDelete(context, ref, messageId),
+          ),
+      ],
+    );
+
+    // Every message is a flat row, the sender's avatar on the left
+    // (docs/STYLE_GUIDE.md 6.5), the user's own included. Its actions sit
+    // in a toolbar floating over the row's top-right corner on hover.
+    final row = Container(
+      color: _hovered ? colors.textPrimary.withValues(alpha: 0.04) : null,
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.s4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          gutter,
+          const SizedBox(width: AppSpacing.s8),
+          Expanded(child: body),
+        ],
+      ),
+    );
+
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onSecondaryTap: menuEnabled
+            ? () => _menuKey.currentState?.showButtonMenu()
+            : null,
+        onLongPress: menuEnabled
+            ? () => _menuKey.currentState?.showButtonMenu()
+            : null,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            row,
+            if (menuEnabled)
+              Positioned(
+                top: -AppSpacing.s8,
+                right: AppSpacing.s8,
+                // Kept in the tree at rest so right-click and long press can
+                // still open the menu; Offstage takes no room.
+                child: Offstage(
+                  offstage: !(_hovered || _menuOpen),
+                  child: Material(
+                    color: colors.background,
+                    elevation: 1,
+                    borderRadius: BorderRadius.circular(AppRadii.r6),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
+                      key: const Key('dm_message_hover_toolbar'),
+                      padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
-                        color: isMe
-                            ? colors.primary
-                            : colors.onPrimary.withValues(alpha: 0.05),
-                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: colors.divider),
+                        borderRadius: BorderRadius.circular(AppRadii.r6),
                       ),
-                      child: _buildMessageText(
-                        content,
-                        TextStyle(
-                          color: isMe ? Colors.white : colors.textPrimary,
-                          fontSize: 14,
-                        ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SaveLaterButton(
+                            channelId: channelId,
+                            threadId:
+                                message['thread_id']?.toString() ?? messageId,
+                          ),
+                          menu,
+                        ],
                       ),
                     ),
                   ),
-                if (media.isNotEmpty)
-                  Padding(
-                    padding: EdgeInsets.only(top: content.isNotEmpty ? 8 : 0),
-                    child: content.isNotEmpty
-                        ? _AttachmentBubbleList(media: media, isMe: isMe)
-                        // No text to hang the menu on, so it goes on the
-                        // attachments (Delete only: there is nothing to edit).
-                        : _OwnMessageMenu(
-                            enabled: isMe && status == null,
-                            onEdit: null,
-                            onDelete: () =>
-                                _confirmDelete(context, ref, messageId),
-                            child: _AttachmentBubbleList(
-                              media: media,
-                              isMe: isMe,
-                            ),
-                          ),
-                  ),
-                if (isMe && status != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: status == 'failed'
-                        ? GestureDetector(
-                            onTap: () {
-                              ref
-                                  .read(chatHistoryProvider(channelId))
-                                  .retryMessage(messageId);
-                            },
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.error_outline,
-                                  size: 13,
-                                  color: colors.error,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  'Failed – Tap to retry',
-                                  style: TextStyle(
-                                    color: colors.error,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : Text(
-                            status == 'sending' ? 'Sending...' : '',
-                            style: TextStyle(
-                              color: colors.textHint,
-                              fontSize: 11,
-                            ),
-                          ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _AttachmentBubbleList extends StatelessWidget {
+typedef _AttachmentBubbleList = MessageAttachmentList;
+
+class MessageAttachmentList extends StatelessWidget {
   final List<dynamic> media;
   final bool isMe;
 
-  const _AttachmentBubbleList({required this.media, required this.isMe});
+  const MessageAttachmentList({
+    super.key,
+    required this.media,
+    this.isMe = false,
+  });
 
-  void _launchUrl(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri);
-    }
+  void _openImage(BuildContext context, String imageUrl, String fileName) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) =>
+            ImageAttachmentViewer(imageUrl: imageUrl, fileName: fileName),
+      ),
+    );
   }
 
   Widget _buildGenericFile(
@@ -1039,8 +2067,11 @@ class _AttachmentBubbleList extends StatelessWidget {
     BuildContext context,
   ) {
     final colors = context.colors;
+    // The sender supplies the link, so only web links open (see
+    // [messageLinkUri]); any other scheme leaves the file not clickable.
+    final canOpen = messageLinkUri(fileLink) != null;
     return GestureDetector(
-      onTap: fileLink.isNotEmpty ? () => _launchUrl(fileLink) : null,
+      onTap: canOpen ? () => openMessageLink(fileLink) : null,
       child: Container(
         width: 120,
         padding: const EdgeInsets.all(8),
@@ -1089,21 +2120,40 @@ class _AttachmentBubbleList extends StatelessWidget {
       runSpacing: 8,
       alignment: isMe ? WrapAlignment.end : WrapAlignment.start,
       children: media.map((item) {
-        final String fileName = (item['file_name'] ?? 'Attachment').toString();
-        final String fileLink = (item['file_link'] ?? '').toString();
+        if (item is! Map) return const SizedBox.shrink();
+        final map = item is Map<String, dynamic>
+            ? item
+            : Map<String, dynamic>.from(item);
+        final String fileName =
+            (map['file_name'] ?? map['name'] ?? map['title'] ?? 'Attachment')
+                .toString();
+        final String fileLink =
+            (map['file_link'] ??
+                    map['url'] ??
+                    map['file_url'] ??
+                    map['link'] ??
+                    '')
+                .toString();
+        String fileType = (map['file_type'] ?? map['type'] ?? '')
+            .toString()
+            .toLowerCase();
+        if (fileType.isEmpty && fileName.contains('.')) {
+          fileType = fileName.split('.').last.toLowerCase();
+        }
         final isImage = [
           'png',
           'jpg',
           'jpeg',
           'gif',
           'webp',
-        ].contains((item['file_type'] ?? '').toString().toLowerCase());
+          'bmp',
+        ].contains(fileType);
 
         if (isImage && fileLink.isNotEmpty) {
           final isNetwork = fileLink.startsWith('http');
 
           return GestureDetector(
-            onTap: () => _launchUrl(fileLink),
+            onTap: () => _openImage(context, fileLink, fileName),
             child: Container(
               width: 250,
               height: 200,
@@ -1148,66 +2198,111 @@ class _AttachmentBubbleList extends StatelessWidget {
 }
 
 /// Shows a "more" button on hover, and a right-click or long-press menu, for
-/// your own messages, with Edit and Delete. The long press is for touch input,
-/// where there is no hover or right click.
-class _OwnMessageMenu extends StatefulWidget {
-  const _OwnMessageMenu({
-    required this.enabled,
+/// a message: Copy text when it has text, Pin and Save on every message, and
+/// Edit and Delete on your own.
+/// The long press is for touch input, where there is no hover or right click.
+///
+/// Your own messages keep a fixed gutter for the button so the bubble never
+/// moves; incoming messages only grow one while hovered so the conversation
+/// keeps its alignment when the pointer is elsewhere.
+/// The "…" button with a message's actions. Its [menuKey] lets a
+/// right-click or long press on the row open the same menu.
+class _MessageMenu extends StatelessWidget {
+  const _MessageMenu({
+    required this.menuKey,
+    required this.onOpenChanged,
+    required this.isSaved,
+    required this.onPin,
+    required this.onToggleSave,
+    required this.onCopy,
     required this.onEdit,
     required this.onDelete,
-    required this.child,
+    this.onReport,
+    required this.onForward,
+    required this.attachments,
   });
 
-  final bool enabled;
+  final GlobalKey<PopupMenuButtonState<Object>> menuKey;
+  final ValueChanged<bool> onOpenChanged;
+  final bool isSaved;
+  final VoidCallback onPin;
+  final VoidCallback onToggleSave;
+
+  /// Null when the message has no text to copy (attachments only).
+  final VoidCallback? onCopy;
+
+  /// Null on other people's messages, which can't be edited or deleted.
   final VoidCallback? onEdit;
-  final VoidCallback onDelete;
-  final Widget child;
+  final VoidCallback? onDelete;
 
-  @override
-  State<_OwnMessageMenu> createState() => _OwnMessageMenuState();
-}
-
-class _OwnMessageMenuState extends State<_OwnMessageMenu> {
-  final _menuKey = GlobalKey<PopupMenuButtonState<String>>();
-  bool _hovered = false;
+  /// Null on your own messages; shown on other people's messages.
+  final VoidCallback? onReport;
+  final void Function([Map<dynamic, dynamic>?]) onForward;
+  final List<Map<dynamic, dynamic>> attachments;
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onSecondaryTap: () => _menuKey.currentState?.showButtonMenu(),
-        onLongPress: () => _menuKey.currentState?.showButtonMenu(),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Opacity(
-              opacity: _hovered ? 1 : 0,
-              child: PopupMenuButton<String>(
-                key: _menuKey,
-                tooltip: 'Message actions',
-                icon: const Icon(Icons.more_horiz, size: 18),
-                onSelected: (value) =>
-                    value == 'edit' ? widget.onEdit?.call() : widget.onDelete(),
-                itemBuilder: (_) => [
-                  if (widget.onEdit != null)
-                    const PopupMenuItem(
-                      value: 'edit',
-                      child: Text('Edit message'),
-                    ),
-                  const PopupMenuItem(
-                    value: 'delete',
-                    child: Text('Delete message'),
-                  ),
-                ],
+    return SizedBox.square(
+      dimension: AppSizes.hit28,
+      child: PopupMenuButton<Object>(
+        key: menuKey,
+        tooltip: 'Message actions',
+        padding: EdgeInsets.zero,
+        iconSize: 18,
+        icon: Icon(
+          Icons.more_horiz,
+          size: 18,
+          color: context.colors.textSecondary,
+        ),
+        onOpened: () => onOpenChanged(true),
+        onCanceled: () => onOpenChanged(false),
+        onSelected: (value) {
+          onOpenChanged(false);
+          switch (value) {
+            case 'copy':
+              onCopy?.call();
+            case 'pin':
+              onPin();
+            case 'edit':
+              onEdit?.call();
+            case 'save':
+              onToggleSave();
+            case 'report':
+              onReport?.call();
+            case 'forward':
+              onForward();
+            case final Map<dynamic, dynamic> attachment:
+              onForward(attachment);
+            case 'delete':
+              onDelete?.call();
+          }
+        },
+        itemBuilder: (_) => [
+          if (onCopy != null)
+            const PopupMenuItem(value: 'copy', child: Text('Copy text')),
+          const PopupMenuItem(value: 'forward', child: Text('Forward message')),
+          for (final attachment in attachments)
+            PopupMenuItem(
+              value: attachment,
+              child: Text(
+                'Forward ${attachment['file_name'] ?? attachment['name'] ?? 'attachment'}',
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-            Flexible(child: widget.child),
-          ],
-        ),
+          const PopupMenuItem(value: 'pin', child: Text('Pin message')),
+          if (onEdit != null)
+            const PopupMenuItem(value: 'edit', child: Text('Edit message')),
+          PopupMenuItem(
+            value: 'save',
+            child: Text(
+              isSaved ? 'Remove from Saved items' : 'Save to Saved items',
+            ),
+          ),
+          if (onDelete != null)
+            const PopupMenuItem(value: 'delete', child: Text('Delete message')),
+          if (onReport != null)
+            const PopupMenuItem(value: 'report', child: Text('Report message')),
+        ],
       ),
     );
   }
