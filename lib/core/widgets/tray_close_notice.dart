@@ -13,8 +13,8 @@ String trayCloseNoticeBody(TargetPlatform platform) =>
 
 /// Whether to show the notice now: only the first time the window is hidden,
 /// and only when a tray icon was actually put up, so it never points at an
-/// icon that is not there (Ziki #167: macOS and Linux have none until the tray
-/// icon is set there too).
+/// icon that is not there (setting it can fail, for example on a Linux
+/// desktop without a tray).
 bool shouldShowTrayCloseNotice({
   required bool trayIconShown,
   required bool alreadyShown,
