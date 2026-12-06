@@ -124,6 +124,28 @@ void main() {
     expect(find.text('#design'), findsOneWidget);
   });
 
+  testWidgets('member results display presence from mixed API flags', (
+    tester,
+  ) async {
+    await _pumpView(
+      tester,
+      members: [
+        OrgMember.fromJson({'id': 'a', 'name': 'Ada', 'is_online': '1'}),
+        OrgMember.fromJson({'id': 'b', 'name': 'Bea', 'active': 0}),
+        OrgMember.fromJson({
+          'id': 'c',
+          'name': 'Cam',
+          'online': true,
+          'deactivated': 1,
+        }),
+      ],
+    );
+
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('Inactive'), findsOneWidget);
+    expect(find.text('Deactivated'), findsOneWidget);
+  });
+
   testWidgets('typing filters both people and channels', (tester) async {
     await _pumpView(tester, members: [alice, bob], channels: [general, design]);
 

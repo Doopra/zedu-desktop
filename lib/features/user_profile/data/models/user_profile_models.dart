@@ -425,6 +425,30 @@ class BillingInfoModel extends BillingInfo {
           const [],
     );
   }
+
+  /// A workspace on no paid plan.
+  factory BillingInfoModel.free() {
+    final free = BillingInfo.empty();
+    return BillingInfoModel(plan: free.plan, description: free.description);
+  }
+
+  /// Builds the billing view from zedu-be's subscription endpoints:
+  /// [current] is `/subscriptions/current/{org}`'s plan (null when there is
+  /// none) and [payments] `/subscriptions/list/{org}`'s plans.
+  factory BillingInfoModel.fromSubscriptions({
+    required Map<String, dynamic>? current,
+    required List<dynamic> payments,
+  }) {
+    final name = (current?['name'] as String?)?.trim() ?? '';
+    return BillingInfoModel(
+      plan: 'Zedu ${name.isEmpty ? 'Free' : name}',
+      description: BillingInfo.empty().description,
+      paymentHistory: [
+        for (final payment in payments.whereType<Map<String, dynamic>>())
+          PaymentRecordModel.fromSubscription(payment),
+      ],
+    );
+  }
 }
 
 class PaymentRecordModel extends PaymentRecord {
@@ -443,6 +467,23 @@ class PaymentRecordModel extends PaymentRecord {
       amount: json['amount'] as String? ?? '',
       date: json['date'] as String? ?? '',
       status: json['status'] as String? ?? '',
+    );
+  }
+
+  /// One plan from `/subscriptions/list/{org}`.
+  factory PaymentRecordModel.fromSubscription(Map<String, dynamic> json) {
+    final name = (json['name'] as String?)?.trim() ?? '';
+    final fee = json['fee'];
+    final start = DateTime.tryParse(json['start_date']?.toString() ?? '');
+    return PaymentRecordModel(
+      id: (json['id'] ?? json['session_id'] ?? '').toString(),
+      description: name.isEmpty ? 'Subscription Payment' : 'Zedu $name',
+      amount: fee is num ? '\$${fee.toStringAsFixed(2)}' : '',
+      date: start == null
+          ? ''
+          : '${start.year}-${start.month.toString().padLeft(2, '0')}-'
+                '${start.day.toString().padLeft(2, '0')}',
+      status: (json['status'] as String?) ?? '',
     );
   }
 }

@@ -1,0 +1,4 @@
+# Reference screenshots stay local; only the SVG redraws are committed.
+*.png
+*.jpg
+*.jpeg

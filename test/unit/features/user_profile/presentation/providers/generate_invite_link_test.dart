@@ -79,7 +79,9 @@ void main() {
         () => repo.getTeamMembers(orgId: any(named: 'orgId')),
       ).thenAnswer((_) => failed());
       when(() => repo.getRolesAndPermissions()).thenAnswer((_) => failed());
-      when(() => repo.getBillingInfo()).thenAnswer((_) => failed());
+      when(
+        () => repo.getBillingInfo(orgId: any(named: 'orgId')),
+      ).thenAnswer((_) => failed());
     });
 
     tearDown(() async => locator.reset());

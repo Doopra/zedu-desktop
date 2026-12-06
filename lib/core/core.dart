@@ -4,6 +4,7 @@ export 'locator/locator.dart';
 export 'navigator/navigator.dart';
 export 'network/network.dart';
 export 'secure_storage/secure_storage.dart';
+export 'message_store/message_store.dart';
 export 'utils/utils.dart';
 export 'theme/theme.dart';
 export 'widgets/widgets.dart';

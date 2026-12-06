@@ -102,4 +102,50 @@ void main() {
       container.dispose();
     },
   );
+  testWidgets(
+    'while realtime is connected, polls every 60 seconds and leaves the '
+    'notification to the realtime event',
+    (tester) async {
+      final repo = _MockDmRepository();
+      final notifications = _MockNotificationService();
+      var page = [_message('m1')];
+      when(
+        () => repo.getMessages(any(), page: any(named: 'page')),
+      ).thenAnswer((_) async => page);
+      when(
+        () => notifications.handleIncomingMessage(any(), any(), any()),
+      ).thenAnswer((_) async {});
+
+      final container = ProviderContainer(
+        overrides: [
+          dmRepositoryProvider.overrideWithValue(repo),
+          authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+          dmListProvider.overrideWith(_FakeDmListNotifier.new),
+          notificationServiceProvider.overrideWithValue(notifications),
+        ],
+      );
+      final listSub = container.listen(dmListProvider, (_, _) {});
+      final sub = container.listen(dmNotificationPollerProvider, (_, _) {});
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+      verify(() => repo.getMessages('ch-1', page: 1)).called(1);
+
+      container.read(realtimeConnectedProvider.notifier).set(true);
+      await tester.pump();
+      page = [_message('m2'), ...page];
+
+      await tester.pump(const Duration(seconds: 50));
+      verifyNever(() => repo.getMessages(any(), page: any(named: 'page')));
+
+      await tester.pump(const Duration(seconds: 10));
+      verify(() => repo.getMessages('ch-1', page: 1)).called(1);
+      verifyNever(
+        () => notifications.handleIncomingMessage(any(), any(), any()),
+      );
+
+      sub.close();
+      listSub.close();
+      container.dispose();
+    },
+  );
 }
