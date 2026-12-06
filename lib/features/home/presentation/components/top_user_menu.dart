@@ -11,6 +11,7 @@ class TopUserMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
     final balance = ref.watch(orgCreditBalanceProvider);
+    final highlight = colors.menuHighlight;
 
     return PopupMenuButton<String>(
       offset: const Offset(0, 40),
@@ -51,113 +52,95 @@ class TopUserMenu extends ConsumerWidget {
       itemBuilder: (context) => [
         PopupMenuItem(
           enabled: false,
-          child: Row(
-            children: [
-              Icon(Icons.auto_awesome, size: 20, color: colors.primary),
-              const SizedBox(width: 8),
-              Text(
-                'AI Credits: $balance',
-                style: TextStyle(
-                  color: colors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          child: _ProfilePopupRow(
+            keyName: 'ai_credits',
+            icon: Icons.auto_awesome,
+            label: 'AI Credits: $balance',
+            iconColor: colors.primary,
+            textColor: colors.textPrimary,
+            fontWeight: FontWeight.w600,
+            highlightColor: highlight,
           ),
         ),
         PopupMenuItem(
           value: 'buy_credits',
-          child: Row(
-            children: [
-              Icon(
-                Icons.shopping_cart_outlined,
-                size: 20,
-                color: colors.primary,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Buy AI credits',
-                style: TextStyle(
-                  color: colors.primary,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+          child: _ProfilePopupRow(
+            keyName: 'buy_credits',
+            icon: Icons.shopping_cart_outlined,
+            label: 'Buy AI credits',
+            iconColor: colors.primary,
+            textColor: colors.primary,
+            fontWeight: FontWeight.w500,
+            highlightColor: highlight,
           ),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'profile',
-          child: Row(
-            children: [
-              Icon(Icons.person_outline, size: 20, color: colors.textPrimary),
-              const SizedBox(width: 8),
-              const Text('Profile'),
-            ],
+          child: _ProfilePopupRow(
+            keyName: 'profile',
+            icon: Icons.person_outline,
+            label: 'Profile',
+            iconColor: colors.textPrimary,
+            textColor: colors.textPrimary,
+            highlightColor: highlight,
           ),
         ),
         PopupMenuItem(
           value: 'preferences',
-          child: Row(
-            children: [
-              Icon(
-                Icons.settings_outlined,
-                size: 20,
-                color: colors.textPrimary,
-              ),
-              const SizedBox(width: 8),
-              const Text('Preferences'),
-            ],
+          child: _ProfilePopupRow(
+            keyName: 'preferences',
+            icon: Icons.settings_outlined,
+            label: 'Preferences',
+            iconColor: colors.textPrimary,
+            textColor: colors.textPrimary,
+            highlightColor: highlight,
           ),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'report',
-          child: Row(
-            children: [
-              Icon(Icons.flag_outlined, size: 20, color: colors.textPrimary),
-              const SizedBox(width: 8),
-              const Text('Report a problem'),
-            ],
+          child: _ProfilePopupRow(
+            keyName: 'report',
+            icon: Icons.flag_outlined,
+            label: 'Report a problem',
+            iconColor: colors.textPrimary,
+            textColor: colors.textPrimary,
+            highlightColor: highlight,
           ),
         ),
         PopupMenuItem(
           value: 'terms',
-          child: Row(
-            children: [
-              Icon(
-                Icons.description_outlined,
-                size: 20,
-                color: colors.textPrimary,
-              ),
-              const SizedBox(width: 8),
-              const Text('Terms of Service'),
-            ],
+          child: _ProfilePopupRow(
+            keyName: 'terms',
+            icon: Icons.description_outlined,
+            label: 'Terms of Service',
+            iconColor: colors.textPrimary,
+            textColor: colors.textPrimary,
+            highlightColor: highlight,
           ),
         ),
         PopupMenuItem(
           value: 'privacy',
-          child: Row(
-            children: [
-              Icon(
-                Icons.privacy_tip_outlined,
-                size: 20,
-                color: colors.textPrimary,
-              ),
-              const SizedBox(width: 8),
-              const Text('Privacy Policy'),
-            ],
+          child: _ProfilePopupRow(
+            keyName: 'privacy',
+            icon: Icons.privacy_tip_outlined,
+            label: 'Privacy Policy',
+            iconColor: colors.textPrimary,
+            textColor: colors.textPrimary,
+            highlightColor: highlight,
           ),
         ),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'logout',
-          child: Row(
-            children: [
-              Icon(Icons.logout_rounded, size: 20, color: colors.error),
-              const SizedBox(width: 8),
-              Text('Logout', style: TextStyle(color: colors.error)),
-            ],
+          child: _ProfilePopupRow(
+            keyName: 'logout',
+            icon: Icons.logout_rounded,
+            label: 'Logout',
+            iconColor: colors.error,
+            textColor: colors.error,
+            highlightColor: highlight,
           ),
         ),
       ],
@@ -205,6 +188,73 @@ class TopUserMenu extends ConsumerWidget {
               size: 18,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfilePopupRow extends StatefulWidget {
+  const _ProfilePopupRow({
+    required this.keyName,
+    required this.icon,
+    required this.label,
+    required this.iconColor,
+    required this.textColor,
+    required this.highlightColor,
+    this.fontWeight = FontWeight.normal,
+  });
+
+  final String keyName;
+  final IconData icon;
+  final String label;
+  final Color iconColor;
+  final Color textColor;
+  final Color highlightColor;
+  final FontWeight fontWeight;
+
+  @override
+  State<_ProfilePopupRow> createState() => _ProfilePopupRowState();
+}
+
+class _ProfilePopupRowState extends State<_ProfilePopupRow> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPrimary = context.colors.onPrimary;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: AnimatedContainer(
+        key: ValueKey('profile_menu_row_${widget.keyName}'),
+        duration: const Duration(milliseconds: 120),
+        decoration: BoxDecoration(
+          color: _hovered ? widget.highlightColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                widget.icon,
+                size: 20,
+                color: _hovered ? onPrimary : widget.iconColor,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  widget.label,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _hovered ? onPrimary : widget.textColor,
+                    fontWeight: widget.fontWeight,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

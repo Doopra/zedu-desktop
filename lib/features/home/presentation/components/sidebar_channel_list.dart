@@ -5,7 +5,11 @@ import 'package:zedu/features/features.dart';
 /// Private channels are listed apart, under a "Private" heading that can be
 /// collapsed.
 class SidebarChannelList extends ConsumerStatefulWidget {
-  const SidebarChannelList({super.key});
+  const SidebarChannelList({super.key, this.embedded = false, this.onNavigate});
+
+  /// Let the surrounding sidebar scroll these rows along with its other items.
+  final bool embedded;
+  final VoidCallback? onNavigate;
 
   @override
   ConsumerState<SidebarChannelList> createState() => _SidebarChannelListState();
@@ -44,53 +48,63 @@ class _SidebarChannelListState extends ConsumerState<SidebarChannelList> {
       unreadCount: channel.unreadCount,
       isPrivate: channel.isPrivate,
       selected:
+          !widget.embedded &&
           activeChat.type == ActiveChatType.channel &&
           (activeChat.channelId == channel.id ||
               (activeChat.channelId == null && activeChat.id == channel.name)),
-      onTap: () => ref
-          .read(activeChatProvider.notifier)
-          .selectChannel(channel.name, channelId: channel.id),
+      onTap: () {
+        ref
+            .read(activeChatProvider.notifier)
+            .selectChannel(channel.name, channelId: channel.id);
+        widget.onNavigate?.call();
+      },
       onSecondaryTap: (position) =>
           showChannelRowMenu(context, ref, channel, position),
     );
 
+    final rows = <Widget>[
+      if (channelState.hasError)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Unable to load channels.',
+                  style: TextStyle(color: colors.error, fontSize: 13),
+                ),
+              ),
+              TextButton(
+                onPressed: channelState.isLoading
+                    ? null
+                    : () => ref.read(channelProvider.notifier).retryLoad(),
+                child: const Text('Retry'),
+              ),
+            ],
+          ),
+        ),
+      for (final channel in channels)
+        if (!channel.isPrivate) item(channel),
+      if (privateChannels.isNotEmpty) ...[
+        _PrivateHeading(
+          expanded: _privateExpanded,
+          onToggle: () => setState(() => _privateExpanded = !_privateExpanded),
+        ),
+        if (_privateExpanded) ...privateChannels.map(item),
+      ],
+    ];
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(maxHeight: 240),
       child: ListView(
         shrinkWrap: true,
         padding: EdgeInsets.zero,
-        children: [
-          if (channelState.hasError)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Unable to load channels.',
-                      style: TextStyle(color: colors.error, fontSize: 13),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: channelState.isLoading
-                        ? null
-                        : () => ref.read(channelProvider.notifier).retryLoad(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          for (final channel in channels)
-            if (!channel.isPrivate) item(channel),
-          if (privateChannels.isNotEmpty) ...[
-            _PrivateHeading(
-              expanded: _privateExpanded,
-              onToggle: () =>
-                  setState(() => _privateExpanded = !_privateExpanded),
-            ),
-            if (_privateExpanded) ...privateChannels.map(item),
-          ],
-        ],
+        children: rows,
       ),
     );
   }
@@ -116,24 +130,32 @@ class _PrivateHeading extends StatelessWidget {
       child: InkWell(
         onTap: onToggle,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-          child: Row(
-            children: [
-              Icon(
-                expanded ? Icons.arrow_drop_down : Icons.arrow_right,
-                color: colors.onPrimary,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'Private',
-                style: TextStyle(
-                  color: colors.onPrimary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
+          padding: const EdgeInsets.only(
+            left: AppSpacing.s8 + 6,
+            right: AppSpacing.s16,
+            top: AppSpacing.s12,
+          ),
+          child: SizedBox(
+            height: AppSizes.sidebarRow,
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: AppSizes.icon20,
+                  child: Icon(
+                    expanded ? Icons.arrow_drop_down : Icons.arrow_right,
+                    color: colors.onPrimary.withValues(alpha: 0.7),
+                    size: AppSizes.icon20,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 6),
+                Text(
+                  'Private',
+                  style: AppTextStyles.body.copyWith(
+                    color: colors.onPrimary.withValues(alpha: 0.7),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -163,113 +185,79 @@ class _SidebarChannelItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final borderRadius = BorderRadius.circular(6);
+    final borderRadius = BorderRadius.circular(AppRadii.r6);
     // The open channel is being read, so it never shows a badge.
     final hasUnread = unreadCount > 0 && !selected;
-
-    final markColor = selected
-        ? colors.accent
-        : colors.onPrimary.withValues(alpha: 0.54);
+    final emphasised = selected || hasUnread;
+    final foreground = colors.onPrimary.withValues(alpha: emphasised ? 1 : 0.7);
+    final labelStyle =
+        (emphasised ? AppTextStyles.bodyStrong : AppTextStyles.body).copyWith(
+          color: foreground,
+        );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s8),
       child: Ink(
+        height: AppSizes.sidebarRow,
         decoration: BoxDecoration(
-          color: selected
-              ? colors.onPrimary.withValues(alpha: 0.16)
-              : Colors.transparent,
+          color: selected ? colors.primary : Colors.transparent,
           borderRadius: borderRadius,
         ),
         child: InkWell(
           borderRadius: borderRadius,
-          hoverColor: colors.onPrimary.withValues(alpha: 0.06),
+          hoverColor: colors.onPrimary.withValues(alpha: 0.1),
           onTap: onTap,
           onSecondaryTapUp: (details) => onSecondaryTap(details.globalPosition),
-          child: Stack(
-            children: [
-              if (selected)
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  width: 3,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.accent,
-                      borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(6),
-                      ),
+          child: Padding(
+            // Slack's measurements: badge 6 px from the row's right edge.
+            padding: const EdgeInsets.only(
+              left: AppSizes.sidebarRowLead,
+              right: 6,
+            ),
+            child: Row(
+              children: [
+                SizedBox.square(
+                  dimension: AppSizes.sidebarIconBox,
+                  child: Center(
+                    child: Icon(
+                      isPrivate ? Icons.lock_outline : Icons.tag,
+                      semanticLabel: isPrivate ? 'Private channel' : null,
+                      color: foreground,
+                      size: AppSizes.sidebarIconBox,
                     ),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  children: [
-                    if (isPrivate)
-                      Icon(
-                        Icons.lock_outline,
-                        semanticLabel: 'Private channel',
-                        color: markColor,
-                        size: 16,
-                      )
-                    else
-                      Text(
-                        '#',
-                        style: TextStyle(
-                          color: markColor,
-                          fontSize: 18,
-                          fontWeight: selected
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                        ),
-                      ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: colors.onPrimary,
-                          fontSize: 15,
-                          fontWeight: selected || hasUnread
-                              ? FontWeight.w600
-                              : null,
-                        ),
+                const SizedBox(width: AppSizes.sidebarIconGap),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: labelStyle,
+                  ),
+                ),
+                if (hasUnread) ...[
+                  const SizedBox(width: AppSpacing.s8),
+                  Container(
+                    key: const Key('sidebar-channel-unread-badge'),
+                    height: AppSizes.badge,
+                    constraints: const BoxConstraints(minWidth: AppSizes.badge),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    decoration: BoxDecoration(
+                      color: colors.accent,
+                      borderRadius: BorderRadius.circular(AppSizes.badge / 2),
+                    ),
+                    child: Text(
+                      unreadCount.unreadBadgeText,
+                      style: AppTextStyles.badge.copyWith(
+                        color: colors.textPrimary,
                       ),
                     ),
-                    if (hasUnread) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        key: const Key('sidebar-channel-unread-badge'),
-                        constraints: const BoxConstraints(
-                          minWidth: 20,
-                          minHeight: 20,
-                        ),
-                        alignment: Alignment.center,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: colors.accent,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          unreadCount.unreadBadgeText,
-                          style: TextStyle(
-                            color: colors.textPrimary,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),

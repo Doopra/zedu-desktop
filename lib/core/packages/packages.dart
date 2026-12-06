@@ -31,3 +31,7 @@ export 'package:window_manager/window_manager.dart';
 export 'package:tray_manager/tray_manager.dart';
 export 'package:file_picker/file_picker.dart';
 export 'package:package_info_plus/package_info_plus.dart';
+export 'package:flutter_riverpod/misc.dart' show ProviderListenable;
+export 'package:sqlite3/sqlite3.dart' show sqlite3, Database;
+export 'package:path_provider/path_provider.dart'
+    show getApplicationSupportDirectory;

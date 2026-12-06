@@ -69,6 +69,23 @@ class ChannelNotificationService {
         : const ChannelNotificationPreference();
   }
 
+  /// The ids of the channels the user muted on this device in a workspace.
+  /// Read-only, unlike [load], which saves a default choice for the channel
+  /// when it has none.
+  Future<Set<String>> loadMutedChannelIds(String orgId) async {
+    final response = await _api.get<Map<String, dynamic>>(
+      path: '/organisations/$orgId/channels/notification-preference',
+      queryParameters: {'device_type': deviceType},
+    );
+    final data = response.data['data'];
+    return {
+      if (data is List)
+        for (final entry in data)
+          if (entry is Map && entry['muted'] == true)
+            entry['channels_id']?.toString() ?? '',
+    }..remove('');
+  }
+
   Future<void> save(
     String channelId,
     ChannelNotificationPreference preference,

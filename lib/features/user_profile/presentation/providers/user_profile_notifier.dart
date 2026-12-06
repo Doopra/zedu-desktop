@@ -101,6 +101,12 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
           ? 'Profile photo removed.'
           : 'Profile photo updated.',
     );
+    // The sidebar button, profile menu and top bar read the signed-in user
+    // from auth, so refresh it too. Without this the new photo only appeared
+    // after the next profile save (Ziki #34232).
+    if (ref.exists(authNotifierProvider)) {
+      await ref.read(authNotifierProvider.notifier).refreshCurrentUser();
+    }
     return null;
   }
 
@@ -853,7 +859,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
       _repository.getOrganization(orgId: orgId),
       _repository.getTeamMembers(orgId: orgId),
       _repository.getRolesAndPermissions(orgId: orgId),
-      _repository.getBillingInfo(),
+      _repository.getBillingInfo(orgId: orgId),
     ]);
 
     // A newer load started, or the workspace changed, while this was loading:

@@ -447,4 +447,54 @@ void main() {
       ]);
     });
   });
+
+  group('ChannelNotifier.applyUnreadCount', () {
+    late ProviderContainer container;
+
+    setUp(() {
+      final repository = MockChannelRepository();
+      when(() => repository.fetchChannels(any())).thenAnswer(
+        (_) async =>
+            Success<List<Channel>>([_channel('general'), _channel('random')]),
+      );
+      container = ProviderContainer(
+        overrides: [
+          channelRepositoryProvider.overrideWithValue(repository),
+          workspaceProvider.overrideWith(FakeWorkspaceNotifier.new),
+          authNotifierProvider.overrideWith(FakeAuthNotifier.new),
+        ],
+      );
+      addTearDown(container.dispose);
+    });
+
+    int unread(String name) => container
+        .read(channelProvider)
+        .value!
+        .firstWhere((c) => c.name == name)
+        .unreadCount;
+
+    test('sets the count of that channel only', () async {
+      await container.read(channelProvider.future);
+
+      container
+          .read(channelProvider.notifier)
+          .applyUnreadCount('channel-random', 3);
+
+      expect(unread('random'), 3);
+      expect(unread('general'), 0);
+    });
+
+    test('keeps the open channel at zero', () async {
+      await container.read(channelProvider.future);
+      container
+          .read(activeChatProvider.notifier)
+          .selectChannel('random', channelId: 'channel-random');
+
+      container
+          .read(channelProvider.notifier)
+          .applyUnreadCount('channel-random', 3);
+
+      expect(unread('random'), 0);
+    });
+  });
 }

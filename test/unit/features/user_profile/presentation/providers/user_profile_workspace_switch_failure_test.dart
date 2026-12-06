@@ -35,7 +35,9 @@ void main() {
     when(
       () => repo.getRolesAndPermissions(orgId: any(named: 'orgId')),
     ).thenAnswer((_) => failed());
-    when(() => repo.getBillingInfo()).thenAnswer((_) => failed());
+    when(
+      () => repo.getBillingInfo(orgId: any(named: 'orgId')),
+    ).thenAnswer((_) => failed());
     when(
       () => repo.getTeamMembers(orgId: any(named: 'orgId')),
     ).thenAnswer((_) => failed());

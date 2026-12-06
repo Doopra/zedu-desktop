@@ -7,17 +7,13 @@ class AppSidebarRail extends ConsumerStatefulWidget {
     required this.activeType,
     this.onTypeSelected,
     this.settingsSelected = false,
-    this.threadsSelected = false,
-    this.laterSelected = false,
   });
 
-  static const double width = 50;
+  static const double width = 70;
 
   final HomeSidebarType? activeType;
   final ValueChanged<HomeSidebarType>? onTypeSelected;
   final bool settingsSelected;
-  final bool threadsSelected;
-  final bool laterSelected;
 
   @override
   ConsumerState<AppSidebarRail> createState() => _AppSidebarRailState();
@@ -67,11 +63,14 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
     final deletedConversationIds = ref.watch(
       dmConversationActionsProvider.select((state) => state.deletedIds),
     );
-    final hasUnreadDms = conversations.any(
+    final unreadDms = conversations.where(
       (conversation) =>
           conversation.unreadCount > 0 &&
           !deletedConversationIds.contains(conversation.channelId),
     );
+    final hasUnreadDms = unreadDms.isNotEmpty;
+    // Slack counts the conversations with something unread.
+    final unreadDmCount = unreadDms.length;
     return Container(
       width: AppSidebarRail.width,
       decoration: BoxDecoration(
@@ -89,7 +88,9 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
             child: SingleChildScrollView(
               child: Column(
                 children: [
-                  const SizedBox(height: 10),
+                  // Slack's measurements: the first tile 13 px below the
+                  // rail's top (6 + the item's 7 px padding).
+                  const SizedBox(height: 6),
                   _RailNavItem(
                     icon: Icons.home_filled,
                     label: 'Home',
@@ -99,6 +100,7 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
                   _RailNavItem(
                     icon: Icons.chat_bubble_outline,
                     label: 'DMs',
+                    badge: unreadDmCount,
                     popoutType: HomeSidebarType.dms,
                     positionKey: dmsTargetKey,
                     isActive: activeType == HomeSidebarType.dms,
@@ -115,14 +117,14 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
                   _RailNavItem(
                     icon: Icons.forum_outlined,
                     label: 'Threads',
-                    isActive: widget.threadsSelected,
-                    onTap: () => context.go(AppRouter.threads),
+                    isActive: activeType == HomeSidebarType.threads,
+                    onTap: () => select(HomeSidebarType.threads),
                   ),
                   _RailNavItem(
                     icon: Icons.bookmark_border,
                     label: 'Later',
-                    isActive: widget.laterSelected,
-                    onTap: () => context.go(AppRouter.later),
+                    isActive: activeType == HomeSidebarType.later,
+                    onTap: () => select(HomeSidebarType.later),
                   ),
                   _RailNavItem(
                     icon: Icons.folder_open_outlined,
@@ -155,17 +157,8 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
               ),
             ),
           ),
-          _RailBottomIcon(
-            icon: Icons.inbox_outlined,
-            tooltip: 'Inbox',
-            onTap: () {
-              showDialog<void>(
-                context: context,
-                barrierColor: Colors.black.withValues(alpha: 0.3),
-                builder: (context) => const InboxDialog(),
-              );
-            },
-          ),
+          // Keeps the last nav label clear of the bottom group.
+          const SizedBox(height: AppSpacing.s8),
           NotificationBellButton(hasUnread: hasUnreadDms),
           _RailBottomIcon(
             icon: Icons.settings_outlined,
@@ -176,7 +169,11 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
             },
           ),
           const Padding(
-            padding: EdgeInsets.only(bottom: 16, top: 8),
+            // Slack's measurements: the avatar 20 px above the bottom.
+            padding: EdgeInsets.only(
+              bottom: AppSpacing.s20,
+              top: AppSpacing.s8,
+            ),
             child: UserMenuButton(),
           ),
         ],
@@ -229,10 +226,14 @@ class _RailNavItem extends StatefulWidget {
     this.isActive = false,
     this.positionKey,
     this.onTap,
+    this.badge = 0,
   });
 
   final IconData icon;
   final String label;
+
+  /// An unread count on the tile's top-right corner, as on Slack's rail.
+  final int badge;
   final HomeSidebarType? popoutType;
   final bool isActive;
   final GlobalKey? positionKey;
@@ -260,31 +261,75 @@ class _RailNavItemState extends State<_RailNavItem> {
             ? null
             : (hovered) => popouts.onRailHover(widget.popoutType!, hovered),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+          // 7 + 36 tile + 4 + 14 label + 7 = the guide's 68 px pitch.
+          padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
           child: Column(
             children: [
               MouseRegion(
                 onEnter: (_) => setState(() => _hovered = true),
                 onExit: (_) => setState(() => _hovered = false),
-                child: Container(
-                  key: widget.positionKey,
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: (widget.isActive || _hovered)
-                        ? colors.primary.withValues(alpha: 0.95)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(7),
-                  ),
-                  child: Icon(widget.icon, color: colors.onPrimary, size: 20),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      key: widget.positionKey,
+                      width: AppSizes.hit36,
+                      height: AppSizes.hit36,
+                      decoration: BoxDecoration(
+                        color: widget.isActive
+                            ? colors.onPrimary.withValues(alpha: 0.2)
+                            : _hovered
+                            ? colors.onPrimary.withValues(alpha: 0.1)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadii.r6),
+                      ),
+                      child: Icon(
+                        widget.icon,
+                        color: colors.onPrimary,
+                        size: AppSizes.icon20,
+                      ),
+                    ),
+                    if (widget.badge > 0)
+                      // Slack's measurements: the badge overhangs the
+                      // tile's top-right corner by 6 px.
+                      Positioned(
+                        top: -6,
+                        right: -6,
+                        child: Container(
+                          key: Key('rail_badge_${widget.label}'),
+                          height: AppSizes.badge,
+                          constraints: const BoxConstraints(
+                            minWidth: AppSizes.badge,
+                          ),
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: colors.accent,
+                            borderRadius: BorderRadius.circular(
+                              AppSizes.badge / 2,
+                            ),
+                            border: Border.all(color: colors.sidebar, width: 2),
+                          ),
+                          child: Text(
+                            widget.badge.unreadBadgeText,
+                            style: AppTextStyles.badge.copyWith(
+                              color: colors.textPrimary,
+                              fontSize: 10,
+                              height: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: AppSpacing.s4),
               Text(
                 widget.label,
-                style: context.textTheme.labelSmall?.copyWith(
-                  color: colors.onPrimary.withValues(alpha: 0.92),
-                  fontWeight: FontWeight.w500,
+                style: AppTextStyles.rail.copyWith(
+                  color: colors.onPrimary.withValues(
+                    alpha: widget.isActive ? 1 : 0.8,
+                  ),
                 ),
               ),
             ],
@@ -314,22 +359,21 @@ class _RailBottomIcon extends StatelessWidget {
 
     final button = InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(7),
+      customBorder: const CircleBorder(),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        // Slack's rail: 36 px circles on a 52 px pitch.
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.s8),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: AppSizes.hit36,
+              height: AppSizes.hit36,
               decoration: BoxDecoration(
-                color: selected
-                    ? colors.primary.withValues(alpha: 0.95)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(7),
+                color: colors.onPrimary.withValues(alpha: selected ? 0.2 : 0.1),
+                shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: colors.onPrimary, size: 20),
+              child: Icon(icon, color: colors.onPrimary, size: AppSizes.icon20),
             ),
           ],
         ),

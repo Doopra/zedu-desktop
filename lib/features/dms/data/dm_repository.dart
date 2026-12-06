@@ -136,12 +136,17 @@ class DmRepository {
     );
 
     final threads = response.data['data'];
-    if (threads is! List) return const [];
+    if (threads == null && response.data.containsKey('data')) return const [];
+    if (threads is! List) {
+      throw const FormatException('Invalid DM threads response.');
+    }
 
-    return threads
-        .whereType<Map<dynamic, dynamic>>()
-        .map((thread) => threadToMessage(Map<String, dynamic>.from(thread)))
-        .toList();
+    return threads.map((thread) {
+      if (thread is! Map) {
+        throw const FormatException('Invalid DM thread in response.');
+      }
+      return threadToMessage(Map<String, dynamic>.from(thread));
+    }).toList();
   }
 
   /// Maps a DM thread to the message shape the chat reads: the thread's
@@ -175,6 +180,43 @@ class DmRepository {
     return (channelId: channelId, participantId: openedParticipantId);
   }
 
+  Future<void> forwardMessage({
+    required String sourceChannelId,
+    required String destinationId,
+    required String threadId,
+    required String content,
+    required List<dynamic> media,
+    required List<dynamic> mentions,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: '/channels/$sourceChannelId/thread/forward',
+      data: {
+        'thread_id': threadId,
+        'forwarded_to_channel_id': destinationId,
+        'content': content,
+        'media': media,
+        'mentions': mentions,
+      },
+    );
+  }
+
+  Future<void> forwardAttachment({
+    required String destinationId,
+    required Map<dynamic, dynamic> attachment,
+    required bool isChannel,
+  }) async {
+    await _apiClient.post<Map<String, dynamic>>(
+      path: isChannel
+          ? '/threads/$destinationId'
+          : '/dms/channels/$destinationId/threads',
+      data: {
+        'content': '<p></p>',
+        'thread_id': _newUuidV7(),
+        'media': [attachment],
+      },
+    );
+  }
+
   /// Sends a message and returns the thread id it was created with, which the
   /// delete endpoint needs.
   Future<String> sendMessage(
@@ -187,7 +229,7 @@ class DmRepository {
     // Files are uploaded first (same as the web app); the message then
     // carries the file details the server returns, not a local file path.
     final uploaded = media != null && media.isNotEmpty
-        ? await _uploadFiles(media)
+        ? await uploadFiles(media)
         : const <Map<String, dynamic>>[];
 
     // The server requires a thread_id; like the web app, a new message
@@ -231,7 +273,9 @@ class DmRepository {
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  Future<List<Map<String, dynamic>>> _uploadFiles(List<XFile> files) async {
+  /// Uploads [files] and returns the file details the server gives back,
+  /// which a message's `media` carries.
+  Future<List<Map<String, dynamic>>> uploadFiles(List<XFile> files) async {
     final formData = FormData();
     for (final file in files) {
       final mime = file.mimeType;
@@ -300,8 +344,12 @@ class DmRepository {
     );
   }
 
-  /// `PUT /dms/messages/:channelId`: zedu-be takes the conversation in the
-  /// path and the edited message as `thread_id` in the body.
+  /// Edits a DM message. With its [threadId] this is
+  /// `PUT /dms/thread/:threadId/channels/:channelId`, as Zedu web edits a DM.
+  /// The older `PUT /dms/messages/:channelId` needs the message row's own id
+  /// (`message_id`), which the DM history doesn't carry, so zedu-be rejects
+  /// it ("Validation failed", then "message not found"). That route is only
+  /// used without a thread id.
   Future<void> editMessage(
     String channelId, {
     required String content,
@@ -309,11 +357,17 @@ class DmRepository {
     List<Map<String, dynamic>>? media,
     List<Map<String, dynamic>>? mentions,
   }) async {
+    if (threadId != null && threadId.isNotEmpty) {
+      await _apiClient.put<Map<String, dynamic>>(
+        path: '/dms/thread/$threadId/channels/$channelId',
+        data: {'content': content},
+      );
+      return;
+    }
     await _apiClient.put<Map<String, dynamic>>(
       path: '/dms/messages/$channelId',
       data: {
         'content': content,
-        ...?(threadId != null ? {'thread_id': threadId} : null),
         ...?(media != null ? {'media': media} : null),
         ...?(mentions != null ? {'mentions': mentions} : null),
       },

@@ -154,8 +154,8 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
-  Future<Result<BillingInfo>> getBillingInfo() {
-    return _guard(_remote.getBillingInfo);
+  Future<Result<BillingInfo>> getBillingInfo({String? orgId}) {
+    return _guard(() => _remote.getBillingInfo(orgId: orgId));
   }
 
   Future<Result<T>> _guard<T>(Future<T> Function() operation) async {

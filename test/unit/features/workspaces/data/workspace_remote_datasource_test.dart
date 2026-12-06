@@ -20,8 +20,27 @@ void main() {
     ).thenAnswer((_) async => ApiResponseModel(data: body, statusCode: 200));
   }
 
+  void stubMemberCount(String orgId, int count) {
+    when(
+      () => api.get<Map<String, dynamic>>(
+        path: '/organisations/$orgId/users',
+        queryParameters: const {'page': 1, 'limit': 1},
+      ),
+    ).thenAnswer(
+      (_) async => ApiResponseModel(
+        data: {
+          'data': const <Map<String, dynamic>>[],
+          'pagination': {'total_items': count},
+        },
+        statusCode: 200,
+      ),
+    );
+  }
+
   group('WorkspaceRemoteDataSourceImpl.getOrganisations', () {
     test('reads GET /users/organisations into workspaces', () async {
+      stubMemberCount('org-1', 3);
+      stubMemberCount('42', 0);
       stubResponse({
         'data': [
           {
@@ -55,6 +74,7 @@ void main() {
     });
 
     test('skips organisations without an id and non-map items', () async {
+      stubMemberCount('org-2', 0);
       stubResponse({
         'data': [
           {'id': '', 'name': 'Blank'},
@@ -82,6 +102,36 @@ void main() {
 
       expect(datasource.getOrganisations(), throwsA(isA<TypeError>()));
     });
+
+    test(
+      'a failed member count falls back to the embedded Users list',
+      () async {
+        when(
+          () => api.get<Map<String, dynamic>>(
+            path: '/organisations/org-1/users',
+            queryParameters: const {'page': 1, 'limit': 1},
+          ),
+        ).thenThrow(const ApiFailure(message: 'down'));
+        stubMemberCount('org-2', 5);
+        stubResponse({
+          'data': [
+            {
+              'id': 'org-1',
+              'name': 'HNG',
+              'Users': [
+                {'id': 'a'},
+                {'id': 'b'},
+              ],
+            },
+            {'id': 'org-2', 'name': 'Zedu'},
+          ],
+        });
+
+        final workspaces = await datasource.getOrganisations();
+
+        expect(workspaces.map((w) => w.membersCount), [2, 5]);
+      },
+    );
 
     test('a failed request is passed on', () async {
       when(

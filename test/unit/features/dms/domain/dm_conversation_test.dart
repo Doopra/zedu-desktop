@@ -10,6 +10,156 @@ Map<String, dynamic> _json({String? lastReadAt}) => {
 };
 
 void main() {
+  group('DmConversation presence', () {
+    test('parses top-level participant presence fields', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'participant_online': true,
+        'participant_is_deactivated': false,
+      });
+
+      expect(conversation.participantOnline, isTrue);
+      expect(conversation.participantDeactivated, isFalse);
+    });
+
+    test('parses presence from matching participants', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'participants': [
+          {'user_id': 'someone-else', 'username': 'Other', 'is_online': true},
+          {
+            'user_id': 'user-1',
+            'username': 'Ada',
+            'is_online': false,
+            'is_deactivated': true,
+          },
+        ],
+      });
+
+      expect(conversation.participantOnline, isFalse);
+      expect(conversation.participantDeactivated, isTrue);
+    });
+
+    test('omitted or null participant flags fall back to top-level values', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'participant_online': '1',
+        'participant_deactivated': 1,
+        'participants': [
+          {'user_id': 'someone-else', 'online': false},
+          {'user_id': 'user-1', 'is_online': null},
+        ],
+      });
+
+      expect(conversation.participantOnline, isTrue);
+      expect(conversation.participantDeactivated, isTrue);
+    });
+
+    test('an explicit false overrides a top-level true for that flag only', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'participant_online': true,
+        'participant_is_deactivated': true,
+        'participants': [
+          {'user_id': 'user-1', 'is_online': '0'},
+        ],
+      });
+
+      expect(conversation.participantOnline, isFalse);
+      expect(conversation.participantDeactivated, isTrue);
+    });
+
+    test('preserves presence when creating a latest-message copy', () {
+      final conversation = DmConversation(
+        channelId: 'dm-1',
+        username: 'Ada',
+        participantId: 'user-1',
+        participantOnline: true,
+        participantDeactivated: false,
+        previewMessage: 'old',
+        unreadCount: 0,
+      );
+
+      final updated = conversation.withLatestMessage(
+        DmPreviewThread(
+          threadId: 'thread-1',
+          message: 'new',
+          userId: 'user-1',
+          username: 'Ada',
+          createdAt: DateTime(2026),
+        ),
+      );
+
+      expect(updated.participantOnline, isTrue);
+      expect(updated.participantDeactivated, isFalse);
+    });
+  });
+
+  group('DmConversation member count', () {
+    test('counts participants only for group conversations', () {
+      final group = DmConversation.fromJson({
+        ..._json(),
+        'channel_type': 'group_dm',
+        'participants': [
+          {'user_id': '1', 'username': 'Ada'},
+          {'user_id': '2', 'username': 'Grace'},
+          {'user_id': '3', 'username': 'Alan'},
+        ],
+      });
+      final directMessage = DmConversation.fromJson({
+        ..._json(),
+        'channel_type': 'dm',
+        'participants': [
+          {'user_id': '1', 'username': 'Ada'},
+          {'user_id': '2', 'username': 'Grace'},
+        ],
+      });
+
+      expect(group.isGroupConversation, isTrue);
+      expect(group.memberCount, 3);
+      expect(directMessage.isGroupConversation, isFalse);
+      expect(directMessage.memberCount, 0);
+    });
+
+    test('ignores duplicate user IDs and placeholders', () {
+      final group = DmConversation.fromJson({
+        ..._json(),
+        'channel_type': 'group_dm',
+        'participants': [
+          {'user_id': '1'},
+          {'user_id': '1', 'username': 'Duplicate'},
+          {'user_id': '2'},
+          {'username': 'Placeholder'},
+          {'user_id': '  '},
+        ],
+      });
+      expect(group.memberCount, 2);
+    });
+
+    test('uses the latest participants after a conversation refresh', () {
+      final conversation = DmConversation.fromJson({
+        ..._json(),
+        'channel_type': 'group_dm',
+        'participants': [
+          {'user_id': '1', 'username': 'Ada'},
+          {'user_id': '2', 'username': 'Grace'},
+          {'user_id': '3', 'username': 'Alan'},
+        ],
+      });
+      final refreshedConversation = DmConversation.fromJson({
+        ..._json(),
+        'channel_type': 'group_dm',
+        'participants': [
+          {'user_id': '1', 'username': 'Ada'},
+          {'user_id': '2', 'username': 'Grace'},
+        ],
+      });
+
+      expect(conversation.memberCount, 3);
+      expect(refreshedConversation.memberCount, 2);
+    });
+  });
+
   group('DmConversation.lastReadAt', () {
     test('treats the Go zero timestamp as no activity', () {
       final conversation = DmConversation.fromJson(
