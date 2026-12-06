@@ -207,6 +207,33 @@ void main() {
       await receive('ch-2', orgId: 'org-2');
       expect(focusChecks, 1);
     });
+
+    test('a channel message with no sender id stays quiet', () async {
+      await container
+          .read(notificationServiceProvider)
+          .handleIncomingChannelMessage(
+            {'content': 'joined the channel'},
+            channelId: 'ch-1',
+            channelName: 'general',
+            senderName: 'Someone',
+          );
+      expect(focusChecks, 0);
+    });
+
+    test(
+      'a DM with no sender id stays quiet; one with a sender goes on',
+      () async {
+        final service = container.read(notificationServiceProvider);
+        await service.handleIncomingMessage(
+          {'content': 'system event'},
+          'dm-1',
+          'Someone',
+        );
+        expect(focusChecks, 0);
+        await service.handleIncomingMessage(_message(), 'dm-1', 'Ada');
+        expect(focusChecks, 1);
+      },
+    );
   });
 
   testWidgets('clicking a channel notification opens the channel', (

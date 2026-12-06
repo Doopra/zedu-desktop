@@ -214,7 +214,8 @@ class NotificationService {
     required String senderName,
     String? orgId,
   }) async {
-    final senderId = (message['user_id'] ?? message['userId']).toString();
+    final senderId = senderIdOf(message);
+    if (senderId == null) return;
     final currentUserId = _ref.read(authNotifierProvider).user?.id ?? '';
     if (senderId == currentUserId || senderId == 'me') return;
     if (_ref.read(notificationSettingsProvider).isDndActive) return;

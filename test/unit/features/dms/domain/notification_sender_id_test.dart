@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zedu/features/dms/domain/notification_service.dart';
+import 'package:zedu/features/features.dart';
 
 void main() {
   group('NotificationService.senderIdOf', () {
