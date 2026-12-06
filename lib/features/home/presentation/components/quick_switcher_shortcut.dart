@@ -187,6 +187,10 @@ class _QuickSwitcherShortcutState extends ConsumerState<QuickSwitcherShortcut> {
           SingleActivator(_railDigitKeys[i], meta: true): () =>
               _openDestination(_railDestinations[i]),
         },
+        // On layouts where / needs Shift (Shift+7 on German keyboards), the
+        // key bindings above never match, so match the character as well.
+        const CharacterActivator('/', control: true): _showShortcuts,
+        const CharacterActivator('/', meta: true): _showShortcuts,
       },
       child: widget.child,
     );
