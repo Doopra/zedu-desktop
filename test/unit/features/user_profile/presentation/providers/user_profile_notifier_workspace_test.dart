@@ -80,7 +80,9 @@ void main() {
       when(
         () => repo.getRolesAndPermissions(orgId: any(named: 'orgId')),
       ).thenAnswer((_) => _failed());
-      when(() => repo.getBillingInfo()).thenAnswer((_) => _failed());
+      when(
+        () => repo.getBillingInfo(orgId: any(named: 'orgId')),
+      ).thenAnswer((_) => _failed());
       when(
         () => repo.getNotificationPreferences(orgId: any(named: 'orgId')),
       ).thenAnswer((_) => _failed());
@@ -319,7 +321,9 @@ void main() {
       when(
         () => repo.getRolesAndPermissions(orgId: any(named: 'orgId')),
       ).thenAnswer((_) => _failed());
-      when(() => repo.getBillingInfo()).thenAnswer((_) => _failed());
+      when(
+        () => repo.getBillingInfo(orgId: any(named: 'orgId')),
+      ).thenAnswer((_) => _failed());
       when(
         () => repo.getNotificationPreferences(orgId: any(named: 'orgId')),
       ).thenAnswer((_) => _failed());

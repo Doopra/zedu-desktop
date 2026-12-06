@@ -159,3 +159,34 @@ final messageSearchProvider =
     NotifierProvider.autoDispose<MessageSearchNotifier, MessageSearchState>(
       MessageSearchNotifier.new,
     );
+
+/// A pending jump from workspace search. Each selection is a new request,
+/// even when the same result is picked twice.
+class MessageSearchTarget {
+  MessageSearchTarget(this.channelId, this.messageId);
+
+  final String channelId;
+  final String messageId;
+}
+
+class MessageSearchTargetNotifier extends Notifier<MessageSearchTarget?> {
+  @override
+  MessageSearchTarget? build() => null;
+
+  void open(String channelId, String messageId) {
+    state = MessageSearchTarget(channelId, messageId);
+  }
+
+  bool take(MessageSearchTarget target, String channelId) {
+    if (!identical(state, target) || target.channelId != channelId) {
+      return false;
+    }
+    state = null;
+    return true;
+  }
+}
+
+final messageSearchTargetProvider =
+    NotifierProvider<MessageSearchTargetNotifier, MessageSearchTarget?>(
+      MessageSearchTargetNotifier.new,
+    );

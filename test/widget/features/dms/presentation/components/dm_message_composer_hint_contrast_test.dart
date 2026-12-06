@@ -52,7 +52,7 @@ void main() {
     final field = tester.widget<TextField>(find.byType(TextField));
     final hint = field.decoration!.hintStyle!.color!;
 
-    expect(hint, AppPalette.dark.textHint);
+    expect(hint.a, 1, reason: 'contrast is only defined for opaque colours');
     expect(
       _contrast(hint, AppPalette.dark.background),
       greaterThanOrEqualTo(4.5),

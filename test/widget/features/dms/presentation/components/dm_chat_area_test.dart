@@ -36,6 +36,15 @@ class FakeSignedInAuthNotifier extends AuthNotifier {
   );
 }
 
+class _RefreshingDmList extends DmListNotifier {
+  @override
+  Future<List<DmConversation>> build() async => [];
+
+  void replace(List<DmConversation> conversations) {
+    state = AsyncData(conversations);
+  }
+}
+
 void main() {
   // The widgets reach the auth and workspace providers, which read AppConfig.
   setUp(() {
@@ -48,6 +57,178 @@ void main() {
   tearDown(() {
     if (locator.isRegistered<AppConfig>()) locator.unregister<AppConfig>();
   });
+
+  testWidgets('chat header distinguishes active and inactive participants', (
+    tester,
+  ) async {
+    final repository = MockDmRepository();
+    when(
+      () => repository.getMessages(any(), page: any(named: 'page')),
+    ).thenAnswer((_) async => []);
+    final storage = MockSecureStorageService();
+    when(() => storage.readData(any())).thenAnswer((_) async => null);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(FakeSignedInAuthNotifier.new),
+          dmRepositoryProvider.overrideWithValue(repository),
+          dmDraftStoreProvider.overrideWith(
+            (ref) => DmDraftStore(storage, userId: 'user-1', orgId: 'org-1'),
+          ),
+        ],
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: DmChatArea(
+              conversation: DmConversation.fromJson({
+                'channel_id': 'channel-1',
+                'username': 'Ada',
+                'participant_id': 'user-2',
+                'participant_online': 1,
+                'participants': [
+                  {'user_id': 'user-2', 'online': null},
+                ],
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Active'), findsOneWidget);
+    expect(find.byType(PresenceDot), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(FakeSignedInAuthNotifier.new),
+          dmRepositoryProvider.overrideWithValue(repository),
+          dmDraftStoreProvider.overrideWith(
+            (ref) => DmDraftStore(storage, userId: 'user-1', orgId: 'org-1'),
+          ),
+        ],
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: DmChatArea(
+              conversation: DmConversation(
+                channelId: 'channel-1',
+                username: 'Ada',
+                participantId: 'user-2',
+                participantOnline: false,
+                previewMessage: '',
+                unreadCount: 0,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inactive'), findsOneWidget);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authNotifierProvider.overrideWith(FakeSignedInAuthNotifier.new),
+          dmRepositoryProvider.overrideWithValue(repository),
+          dmDraftStoreProvider.overrideWith(
+            (ref) => DmDraftStore(storage, userId: 'user-1', orgId: 'org-1'),
+          ),
+        ],
+        child: buildTestMaterialApp(
+          Scaffold(
+            body: DmChatArea(
+              conversation: DmConversation.fromJson({
+                'channel_id': 'channel-1',
+                'username': 'Design team',
+                'channel_type': 'group_dm',
+                'participants': [
+                  {'user_id': 'a', 'username': 'Ada', 'is_online': '1'},
+                  {'user_id': 'b', 'username': 'Bea', 'online': false},
+                  {'user_id': 'c', 'username': 'Cam', 'deactivated': 1},
+                ],
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Inactive'), findsNothing);
+    expect(find.byType(PresenceDot), findsNothing);
+    await tester.tap(find.byTooltip('Group members'));
+    await tester.pumpAndSettle();
+    for (final (name, status) in [
+      ('Ada', 'Active'),
+      ('Bea', 'Inactive'),
+      ('Cam', 'Deactivated'),
+    ]) {
+      expect(
+        find.descendant(
+          of: find.widgetWithText(ListTile, name),
+          matching: find.text(status),
+        ),
+        findsOneWidget,
+      );
+    }
+  });
+  testWidgets(
+    'open group header uses refreshed list membership without reselection',
+    (tester) async {
+      final repository = MockDmRepository();
+      when(
+        () => repository.getMessages(any(), page: any(named: 'page')),
+      ).thenAnswer((_) => Completer<List<Map<String, dynamic>>>().future);
+      final storage = MockSecureStorageService();
+      when(() => storage.readData(any())).thenAnswer((_) async => null);
+      final list = _RefreshingDmList();
+
+      DmConversation group(List<String> ids, {String channelId = 'group-1'}) =>
+          DmConversation.fromJson({
+            'channel_id': channelId,
+            'channel_type': 'group_dm',
+            'username': 'Project team',
+            'participants': [
+              for (final id in ids) {'user_id': id},
+            ],
+          });
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authNotifierProvider.overrideWith(FakeAuthNotifier.new),
+            dmRepositoryProvider.overrideWithValue(repository),
+            dmListProvider.overrideWith(() => list),
+            dmDraftStoreProvider.overrideWith(
+              (ref) => DmDraftStore(storage, userId: 'u', orgId: 'o'),
+            ),
+          ],
+          child: buildTestMaterialApp(
+            Scaffold(body: DmChatArea(conversation: group(['1', '2', '3']))),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('3 members'), findsOneWidget);
+
+      list.replace([
+        group(['other'], channelId: 'group-2'),
+        group(['1', '2', '2', '']),
+      ]);
+      await tester.pump();
+      expect(find.text('3 members'), findsNothing);
+      expect(find.text('2 members'), findsOneWidget);
+
+      list.replace([
+        group(['1', '2', '3', '4']),
+      ]);
+      await tester.pump();
+      expect(find.text('4 members'), findsOneWidget);
+    },
+  );
 
   testWidgets('DmChatArea header has no test notification button', (
     tester,
@@ -298,7 +479,7 @@ void main() {
       return repository;
     }
 
-    testWidgets('a bubble from another day carries its date (#3057)', (
+    testWidgets('each day starts with a divider naming it (#3057)', (
       tester,
     ) async {
       final now = DateTime.now();
@@ -320,9 +501,33 @@ void main() {
         },
       ]);
 
-      // Today keeps the bare clock; the older bubble names its day.
-      expect(find.text('9:05 AM'), findsOneWidget);
-      expect(find.textContaining(', 9:05 AM'), findsOneWidget);
+      // The dividers name the days, as in Slack, so the times stay bare.
+      expect(find.byType(ChannelDayDivider), findsNWidgets(2));
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text(channelDayLabel(earlier)), findsOneWidget);
+      expect(find.text('9:05 AM'), findsNWidgets(2));
+    });
+
+    testWidgets('messages on one day share a single divider', (tester) async {
+      final now = DateTime.now();
+      final at = DateTime(now.year, now.month, now.day, 9, 5);
+
+      await pumpChat(tester, [
+        {
+          'id': 'm-2',
+          'content': 'second',
+          'user_id': 'u-2',
+          'created_at': at.add(const Duration(hours: 1)).toIso8601String(),
+        },
+        {
+          'id': 'm-1',
+          'content': 'first',
+          'user_id': 'u-2',
+          'created_at': at.toIso8601String(),
+        },
+      ]);
+
+      expect(find.byType(ChannelDayDivider), findsOneWidget);
     });
 
     testWidgets('own space explains privacy and hides its system event', (
@@ -470,7 +675,7 @@ void main() {
             .widget<TextField>(find.byType(TextField).last)
             .decoration!
             .hintText,
-        startsWith('Message Bola '),
+        'Message Bola',
       );
     });
 
@@ -531,7 +736,7 @@ void main() {
           .widget<TextField>(find.byType(TextField).last)
           .decoration!
           .hintText;
-      expect(hint, startsWith('Message @ada '));
+      expect(hint, 'Message @ada');
       expect(hint, isNot(contains('Ada_Lovelace')));
 
       await tester.tap(find.byTooltip('More options'));
@@ -718,6 +923,32 @@ void main() {
       expect(find.text('(edited)'), findsOneWidget);
     });
 
+    // Message avatars only; the conversation header has its own.
+    final messageAvatars = find.byWidgetPredicate(
+      (w) => w is AppAvatar && w.size == AppSizes.avatar36,
+    );
+
+    testWidgets('a follow-up from the same sender shows no second header', (
+      tester,
+    ) async {
+      await pumpChat(tester, [
+        message('m2', 'second line'),
+        message('m1', 'first line'),
+      ]);
+
+      expect(find.text('second line', findRichText: true), findsOneWidget);
+      expect(messageAvatars, findsOneWidget);
+    });
+
+    testWidgets('each sender starts a new group', (tester) async {
+      await pumpChat(tester, [
+        ownMessage('m2', 'my reply'),
+        message('m1', 'their message'),
+      ]);
+
+      expect(messageAvatars, findsNWidgets(2));
+    });
+
     testWidgets('highlights an @mention as its own span', (tester) async {
       await pumpChat(tester, [message('m1', 'thanks @ada for this')]);
 
@@ -872,8 +1103,11 @@ void main() {
       await pumpChat(tester, [message('m1', 'call me on **0801**')]);
 
       final text = find.text('call me on 0801', findRichText: true);
-      final start = tester.getTopLeft(text) + const Offset(1, 4);
-      final end = tester.getTopRight(text) + const Offset(-1, 4);
+      // Drag along the middle of the line: the body style's line height
+      // leaves leading above the glyphs.
+      final middle = tester.getCenter(text).dy;
+      final start = Offset(tester.getTopLeft(text).dx + 1, middle);
+      final end = Offset(tester.getTopRight(text).dx - 1, middle);
       final gesture = await tester.startGesture(
         start,
         kind: PointerDeviceKind.mouse,

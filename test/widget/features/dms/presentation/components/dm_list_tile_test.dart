@@ -52,6 +52,10 @@ DmConversation buildConversation({
   String previewMessage = 'See you at standup',
   int unreadCount = 0,
   String? avatarUrl,
+  bool participantOnline = false,
+  bool participantDeactivated = false,
+  String channelType = 'dm',
+  List<DmParticipant> participants = const [],
 }) {
   return DmConversation(
     channelId: channelId,
@@ -60,6 +64,10 @@ DmConversation buildConversation({
     previewMessage: previewMessage,
     unreadCount: unreadCount,
     avatarUrl: avatarUrl,
+    participantOnline: participantOnline,
+    participantDeactivated: participantDeactivated,
+    channelType: channelType,
+    participants: participants,
   );
 }
 
@@ -99,6 +107,96 @@ TextStyle textStyleOf(WidgetTester tester, String text) {
 void main() {
   final selectedFill = _palette.onPrimary.withValues(alpha: 0.16);
   final hoverFill = _palette.onPrimary.withValues(alpha: 0.06);
+
+  testWidgets('presence dot distinguishes active and inactive users', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildTileUnderTest(
+        DmConversation.fromJson({
+          'channel_id': 'channel-1',
+          'participant_id': 'ada',
+          'participant_online': '1',
+          'participants': [
+            {'user_id': 'ada'},
+          ],
+        }),
+      ),
+    );
+    var dot = tester.widget<PresenceDot>(find.byType(PresenceDot));
+    expect(dot.online, isTrue);
+
+    await tester.pumpWidget(
+      buildTileUnderTest(
+        DmConversation.fromJson({
+          'channel_id': 'channel-1',
+          'participant_id': 'ada',
+          'participant_online': true,
+          'participants': [
+            {'user_id': 'ada', 'is_online': '0'},
+          ],
+        }),
+      ),
+    );
+    dot = tester.widget<PresenceDot>(find.byType(PresenceDot));
+    expect(dot.online, isFalse);
+  });
+
+  testWidgets('group rows do not show personal presence', (tester) async {
+    await tester.pumpWidget(
+      buildTileUnderTest(
+        DmConversation.fromJson({
+          'channel_id': 'group-1',
+          'channel_type': 'group_dm',
+          'username': 'Design team',
+          'online': true,
+        }),
+      ),
+    );
+    expect(find.text('Design team'), findsOneWidget);
+    expect(find.byType(PresenceDot), findsNothing);
+  });
+
+  testWidgets('deactivated users do not show presence', (tester) async {
+    await tester.pumpWidget(
+      buildTileUnderTest(buildConversation(participantDeactivated: true)),
+    );
+    expect(find.byType(PresenceDot), findsNothing);
+  });
+
+  testWidgets('group conversations show their current member count', (
+    tester,
+  ) async {
+    final conversation = buildConversation(
+      channelType: 'group_dm',
+      participants: [
+        DmParticipant(userId: '1', username: 'Ada', email: ''),
+        DmParticipant(userId: '2', username: 'Grace', email: ''),
+        DmParticipant(userId: '3', username: 'Alan', email: ''),
+      ],
+    );
+
+    await tester.pumpWidget(buildTileUnderTest(conversation));
+
+    expect(find.text('3'), findsOneWidget);
+    expect(find.byTooltip('3 members'), findsOneWidget);
+  });
+
+  testWidgets('one-to-one conversations do not show a member count', (
+    tester,
+  ) async {
+    final conversation = buildConversation(
+      channelType: 'dm',
+      participants: [
+        DmParticipant(userId: '1', username: 'Ada', email: ''),
+        DmParticipant(userId: '2', username: 'Grace', email: ''),
+      ],
+    );
+
+    await tester.pumpWidget(buildTileUnderTest(conversation));
+
+    expect(find.byTooltip(RegExp(r'\d+ members?')), findsNothing);
+  });
 
   testWidgets('read and unread rows have distinct emphasis', (tester) async {
     await tester.pumpWidget(buildTileUnderTest(buildConversation()));

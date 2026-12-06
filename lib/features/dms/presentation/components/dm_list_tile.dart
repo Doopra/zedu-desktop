@@ -114,40 +114,89 @@ class DmListTile extends ConsumerWidget {
 
     return Row(
       children: [
-        CircleAvatar(
-          radius: 18,
-          backgroundColor: colors.primary,
-          foregroundImage: conversation.effectiveAvatarUrl != null
-              ? NetworkImage(conversation.effectiveAvatarUrl!)
-              : null,
-          onForegroundImageError: conversation.effectiveAvatarUrl != null
-              ? ignoreAvatarError
-              : null,
-          child: Text(
-            avatarInitial(conversation.displayName),
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: colors.primary,
+              foregroundImage: conversation.effectiveAvatarUrl != null
+                  ? NetworkImage(conversation.effectiveAvatarUrl!)
+                  : null,
+              onForegroundImageError: conversation.effectiveAvatarUrl != null
+                  ? ignoreAvatarError
+                  : null,
+              child: Text(
+                avatarInitial(conversation.displayName),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
             ),
-          ),
+            if (!isOwnSpace &&
+                !conversation.isGroupConversation &&
+                !conversation.participantDeactivated)
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: PresenceDot(
+                  online: conversation.participantOnline,
+                  size: 10,
+                ),
+              ),
+          ],
         ),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                isOwnSpace
-                    ? '${conversation.displayName} (you)'
-                    : conversation.displayName,
-                style: TextStyle(
-                  color: colors.onPrimary,
-                  fontSize: 13,
-                  fontWeight: hasUnread ? FontWeight.w700 : FontWeight.w500,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isOwnSpace
+                          ? '${conversation.displayName} (you)'
+                          : conversation.displayName,
+                      style: TextStyle(
+                        color: colors.onPrimary,
+                        fontSize: 13,
+                        fontWeight: hasUnread
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (conversation.isGroupConversation) ...[
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message:
+                          '${conversation.memberCount} ${conversation.memberCount == 1 ? 'member' : 'members'}',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.onPrimary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                        child: Text(
+                          '${conversation.memberCount}',
+                          style: TextStyle(
+                            color: colors.onPrimary,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               const SizedBox(height: 2),
               if (draftEntry != null)

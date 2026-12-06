@@ -62,5 +62,7 @@ abstract interface class UserProfileRepository {
   });
   Future<Result<void>> removeMember(String memberId);
   Future<Result<List<RolePermission>>> getRolesAndPermissions({String? orgId});
-  Future<Result<BillingInfo>> getBillingInfo();
+
+  /// The workspace's plan and its subscription payments.
+  Future<Result<BillingInfo>> getBillingInfo({String? orgId});
 }

@@ -19,11 +19,28 @@ class DmNotificationPollerNotifier extends Notifier<void> {
   /// Active per-conversation poll timers.
   final Map<String, StreamSubscription<void>> _pollingTimers = {};
 
+  /// How often each conversation is polled. While realtime events arrive,
+  /// polling is only a fallback and does not notify, because the realtime
+  /// event already did.
+  static const pollInterval = Duration(seconds: 10);
+  static const fallbackPollInterval = Duration(seconds: 60);
+
+  bool get _realtimeConnected => ref.read(realtimeConnectedProvider);
+
   @override
   void build() {
     ref.onDispose(() {
       for (final channelId in _pollingTimers.keys.toList()) {
         _stopPoller(channelId);
+      }
+    });
+
+    // Restart every poller at the cadence that matches the connection.
+    ref.listen(realtimeConnectedProvider, (previous, next) {
+      if (previous == next) return;
+      for (final channelId in _pollingTimers.keys.toList()) {
+        _pollingTimers.remove(channelId)?.cancel();
+        _startPoller(channelId, primeImmediately: false);
       }
     });
 
@@ -46,7 +63,7 @@ class DmNotificationPollerNotifier extends Notifier<void> {
     for (final c in conversations) {
       activeIds.add(c.channelId);
       if (!_pollingTimers.containsKey(c.channelId)) {
-        _startPoller(c.channelId);
+        _startPoller(c.channelId, primeImmediately: c.isGroupConversation);
       }
     }
     for (final channelId in _pollingTimers.keys.toList()) {
@@ -56,17 +73,31 @@ class DmNotificationPollerNotifier extends Notifier<void> {
     }
   }
 
-  void _startPoller(String channelId) {
+  void _startPoller(String channelId, {required bool primeImmediately}) {
     _pollingTimers[channelId] =
-        Stream<int>.periodic(const Duration(seconds: 10), (i) => i).listen((_) {
+        Stream<int>.periodic(
+          _realtimeConnected ? fallbackPollInterval : pollInterval,
+          (i) => i,
+        ).listen((_) {
           unawaited(_checkForNewMessages(channelId));
         });
+    if (primeImmediately) {
+      // A group can receive a message before the first periodic tick.
+      unawaited(_checkForNewMessages(channelId));
+    }
   }
 
   void _stopPoller(String channelId) {
     _pollingTimers[channelId]?.cancel();
     _pollingTimers.remove(channelId);
     _seenIds.remove(channelId);
+  }
+
+  /// Records messages a realtime event already announced, so the next poll
+  /// does not notify about them again. A conversation not polled yet takes
+  /// them in with the rest of its history on its first poll.
+  void markDelivered(String channelId, Iterable<String> messageIds) {
+    _seenIds[channelId]?.addAll(messageIds);
   }
 
   Future<void> _checkForNewMessages(String channelId) async {
@@ -87,20 +118,29 @@ class DmNotificationPollerNotifier extends Notifier<void> {
         return;
       }
 
-      for (final msg in fresh) {
+      for (final msg in fresh.reversed) {
         final id = msg['id']?.toString();
         if (id == null || seen.contains(id)) continue;
 
         seen.add(id);
 
-        // Move the conversation up the list, whoever sent the message.
-        ref.read(dmListProvider.notifier).recordIncomingMessage(channelId, msg);
+        final currentUserId = ref.read(authNotifierProvider).user?.id ?? '';
+        final senderId = (msg['user_id'] ?? msg['userId'])?.toString() ?? '';
+        final fromSomeoneElse =
+            senderId.isNotEmpty &&
+            senderId != currentUserId &&
+            senderId != 'me';
 
-        // Only notify for messages from other users.
-        final authState = ref.read(authNotifierProvider);
-        final currentUserId = authState.user?.id ?? '';
-        final senderId = (msg['user_id'] ?? msg['userId']).toString();
-        if (senderId == currentUserId || senderId == 'me') continue;
+        // Process oldest first so every new message can advance the preview
+        // and the unread badge during the same poll.
+        ref
+            .read(dmListProvider.notifier)
+            .recordIncomingMessage(
+              channelId,
+              msg,
+              countUnread: fromSomeoneElse,
+            );
+        if (!fromSomeoneElse || _realtimeConnected) continue;
 
         final senderName = (msg['sender_name'] ?? msg['username'] ?? 'Someone')
             .toString();
