@@ -55,6 +55,11 @@ final fileRenamesProvider = NotifierProvider<FileRenamesNotifier, Set<String>>(
   FileRenamesNotifier.new,
 );
 
+final folderRenamesProvider =
+    NotifierProvider<FolderRenamesNotifier, Set<String>>(
+      FolderRenamesNotifier.new,
+    );
+
 final fileMovesProvider = NotifierProvider<FileMovesNotifier, Set<String>>(
   FileMovesNotifier.new,
 );
@@ -91,6 +96,8 @@ final pinnedFilesProvider =
     );
 
 /// A file's current details from the server, for its Info panel.
+// Neither retries on its own (Riverpod's default retries a failure for about
+// 40 s): a file that is gone shows its error at once, like the channel lists.
 final fileDetailsProvider = FutureProvider.autoDispose
     .family<WorkspaceFile, String>((ref, fileId) async {
       final result = await ref
@@ -100,7 +107,7 @@ final fileDetailsProvider = FutureProvider.autoDispose
         Success(:final value) => value,
         Failure(:final error) => throw error,
       };
-    });
+    }, retry: (_, _) => null);
 
 /// What the server knows about a file beyond its list entry, such as the
 /// channels it was shared in. The list endpoint leaves that out.
@@ -113,4 +120,4 @@ final fileInfoProvider = FutureProvider.autoDispose
         Success(:final value) => value,
         Failure(:final error) => throw error,
       };
-    });
+    }, retry: (_, _) => null);
