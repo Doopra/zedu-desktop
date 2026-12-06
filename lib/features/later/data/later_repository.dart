@@ -48,9 +48,11 @@ class LaterRepository {
     );
   }
 
-  Future<void> remove(String orgId, String id) async {
+  /// Removes a bookmark. [savedId] is the bookmark's own id
+  /// ([LaterMessage.savedId]), not the saved message's thread id.
+  Future<void> remove(String orgId, String savedId) async {
     await api.delete<Map<String, dynamic>>(
-      path: '/organisations/$orgId/saved/message/$id',
+      path: '/organisations/$orgId/saved/message/$savedId',
     );
   }
 

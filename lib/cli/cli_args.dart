@@ -54,10 +54,12 @@ class CliArgs {
       } else if (command == null && unknownCommand == null && i == 0) {
         // No known command anywhere: the first word was meant as one.
         unknownCommand = name;
-      } else if (i + 1 < rest.length) {
+      } else if (i + 1 < rest.length && !rest[i + 1].startsWith('--')) {
         options[name] = rest[++i];
       } else {
-        // An option with no value; the command reports it as missing.
+        // An option with no value (last, or followed by another `--name`):
+        // a switch such as `--permanent`, or a value the command reports as
+        // missing. It never swallows the next option.
         options[name] = '';
       }
     }

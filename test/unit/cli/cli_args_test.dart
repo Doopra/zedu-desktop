@@ -42,6 +42,19 @@ void main() {
     expect(parse(['--cli', '--help'])!.command, 'help');
   });
 
+  test('an option with no value does not swallow the next option', () {
+    final args = parse([
+      '--cli',
+      '--dms',
+      'a',
+      '--permanent',
+      '--out',
+      'result.json',
+    ])!;
+    expect(args.options, {'permanent': '', 'out': 'result.json'});
+    expect(args.positional, ['a']);
+  });
+
   test('intOption rejects anything but a positive whole number', () {
     final args = parse(['--cli', '--dms', '--page', '0'])!;
     expect(() => args.intOption('page', 1), throwsFormatException);

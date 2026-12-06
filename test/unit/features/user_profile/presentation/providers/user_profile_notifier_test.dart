@@ -381,7 +381,7 @@ void main() {
         () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => const Success(<RolePermission>[]));
       when(
-        () => repository.getBillingInfo(),
+        () => repository.getBillingInfo(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(BillingInfo.empty()));
 
       container = ProviderContainer(
@@ -519,7 +519,7 @@ void main() {
         () => repository.getRolesAndPermissions(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(<RolePermission>[]));
       when(
-        () => repository.getBillingInfo(),
+        () => repository.getBillingInfo(orgId: any(named: 'orgId')),
       ).thenAnswer((_) async => Success(BillingInfo.empty()));
     });
 
