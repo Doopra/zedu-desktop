@@ -30,6 +30,14 @@ class _GroupDetailsPanelState extends State<GroupDetailsPanel> {
   }
 
   @override
+  void didUpdateWidget(GroupDetailsPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.group.name != oldWidget.group.name) {
+      _nameController.text = widget.group.name;
+    }
+  }
+
+  @override
   void dispose() {
     _nameController.dispose();
     super.dispose();
@@ -78,6 +86,7 @@ class _GroupDetailsPanelState extends State<GroupDetailsPanel> {
                   onPressed: widget.onClose,
                   icon: Icon(Icons.close, color: colors.textHint),
                   splashRadius: 20,
+                  tooltip: 'Close group details',
                 ),
               ],
             ),
@@ -105,6 +114,7 @@ class _GroupDetailsPanelState extends State<GroupDetailsPanel> {
                       IconButton(
                         icon: Icon(Icons.check, color: colors.primary),
                         onPressed: _saveName,
+                        tooltip: 'Save group name',
                       ),
                     ],
                   )
@@ -128,6 +138,7 @@ class _GroupDetailsPanelState extends State<GroupDetailsPanel> {
                           color: colors.textHint,
                         ),
                         onPressed: () => setState(() => _isEditingName = true),
+                        tooltip: 'Edit group name',
                       ),
                     ],
                   ),
@@ -152,7 +163,10 @@ class _GroupDetailsPanelState extends State<GroupDetailsPanel> {
                             alpha: 0.1,
                           ),
                           child: Text(
-                            (member.name ?? member.email)[0],
+                            avatarInitial(
+                              member.name,
+                              fallback: avatarInitial(member.email),
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               color: colors.primary,

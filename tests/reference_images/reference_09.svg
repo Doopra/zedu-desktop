@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1298" height="1411" viewBox="0 0 1298 1411" font-family="Lato, Segoe UI, system-ui, sans-serif">
+  <rect x="0" y="0" width="1298.1" height="1410.9" fill="#3f1040"/>
+  <g id="title-bar">
+  <path transform="translate(28.2 8.5)" d="M-6 -4 h12 M-6 0 h12 M-6 4 h12" fill="none" stroke="#b688c0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(80.4 9.9)" d="M-7 -6 h14 a1.5 1.5 0 0 1 1.5 1.5 v9 a1.5 1.5 0 0 1 -1.5 1.5 h-14 a1.5 1.5 0 0 1 -1.5 -1.5 v-9 a1.5 1.5 0 0 1 1.5 -1.5 Z M-2 -6 v12" fill="none" stroke="#e8d6ec" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(315.3 9.9)" d="M7 0 H-7 M-2 -5 L-7 0 L-2 5" fill="none" stroke="#e8d6ec" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(347.8 9.9)" d="M-7 0 H7 M2 -5 L7 0 L2 5" fill="none" stroke="#9c7ea2" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(381.7 9.9)" d="M0 -7.5 a7.5 7.5 0 1 1 -0.01 0 M0 -4 V0 L3 2" fill="none" stroke="#e8d6ec" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="404.2" y="-4.2" width="449.4" height="25.4" rx="6" fill="#5a315d"/>
+  <path transform="translate(424 9.2) scale(0.85)" d="M-1 -1 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 M2.7 2.7 L6 6" fill="none" stroke="#bfa7c1" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="439.5" y="14.9" font-size="14" fill="#bfa7c1">Search Northwind Labs Field Fellowship.</text>
+  <rect x="867" y="0" width="19.8" height="19.8" rx="5" fill="#e0a63b"/>
+  <text x="876.9" y="12.8" font-size="8" font-weight="700" fill="#3f1040" text-anchor="middle">NL</text>
+  <path transform="translate(1137.9 9.9)" d="M0 -8 a8 8 0 1 1 -0.01 0 M-2.5 -2.5 a2.6 2.6 0 1 1 3.4 2.4 c-0.9 0.4 -0.9 1 -0.9 1.8 M0 4 v0.3" fill="none" stroke="#e8d6ec" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(1183.8 9.9)" d="M-5 0 h10" fill="none" stroke="#e8d6ec" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(1230.3 9.9)" d="M-4 -2 h6 v6 h-6 Z M-2 -4 h6 v6" fill="none" stroke="#e8d6ec" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(1277.6 9.9)" d="M-5 -5 L5 5 M5 -5 L-5 5" fill="none" stroke="#e8d6ec" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="workspace-rail">
+  <rect x="0" y="29.6" width="50.1" height="1381.3" fill="#3c0d3d"/>
+  <rect x="4.8" y="45" width="30" height="30" rx="7" fill="#2a8fbf"/>
+  <text x="19.8" y="64" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">PX</text>
+  <circle cx="35.3" cy="44.4" r="7.5" fill="#7a3b80" stroke="#3c0d3d" stroke-width="1.5"/>
+  <text x="35.3" y="47.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">15</text>
+  <rect x="4.8" y="97.9" width="30" height="30" rx="7" fill="#7b3fc4"/>
+  <text x="19.8" y="116.9" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">OR</text>
+  <circle cx="35.3" cy="97.4" r="7.5" fill="#7a3b80" stroke="#3c0d3d" stroke-width="1.5"/>
+  <text x="35.3" y="100.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+  <rect x="4.8" y="151.5" width="30" height="30" rx="7" fill="#6b7c86"/>
+  <text x="19.8" y="170.5" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">KT</text>
+  <circle cx="35.3" cy="151" r="7.5" fill="#7a3b80" stroke="#3c0d3d" stroke-width="1.5"/>
+  <text x="35.3" y="154.4" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+  <rect x="4.8" y="205.1" width="30" height="30" rx="7" fill="#4f6fa8"/>
+  <text x="19.8" y="224.1" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">BL</text>
+  <circle cx="35.3" cy="204.6" r="7.5" fill="#7a3b80" stroke="#3c0d3d" stroke-width="1.5"/>
+  <text x="35.3" y="208" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+  <rect x="4.8" y="258.7" width="30" height="30" rx="7" fill="#1aa6d6"/>
+  <text x="19.8" y="277.7" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">AQ</text>
+  <circle cx="35.3" cy="258.2" r="7.5" fill="#7a3b80" stroke="#3c0d3d" stroke-width="1.5"/>
+  <text x="35.3" y="261.6" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+  <rect x="4.8" y="312.3" width="30" height="30" rx="7" fill="#6d6370"/>
+  <text x="19.8" y="331.3" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">M</text>
+  <rect x="1.8" y="363" width="36" height="36" rx="9" fill="none" stroke="#ffffff" stroke-width="2"/>
+  <rect x="4.8" y="366" width="30" height="30" rx="7" fill="#2f86c9"/>
+  <text x="19.8" y="385" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">NL</text>
+  <circle cx="35.3" cy="365.4" r="7.5" fill="#7a3b80" stroke="#3c0d3d" stroke-width="1.5"/>
+  <text x="35.3" y="368.8" font-size="9.5" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+  <circle cx="36.7" cy="309" r="2.8" fill="#d8c4dc"/>
+  <path transform="translate(19.8 433.9) scale(1.2)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#b89bc0" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="nav-rail">
+  <rect x="50.1" y="29.6" width="71.3" height="1381.3" fill="#532755"/>
+  <path transform="translate(86.1 61.4)" d="M-7 -7 h14 v12 h-14 Z M-3 -2 v0.3 M3 -2 v0.3 M-3 2 h6" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="86.1" y="93.7" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Assistant</text>
+  <rect x="68.4" y="112.9" width="36" height="36" rx="8" fill="#7e5a81"/>
+  <path transform="translate(86.1 131.2)" d="M-6 -1 L0 -6.5 L6 -1 V6 H-6 Z" fill="#ffffff" stroke="#ffffff" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="86.1" y="164.2" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Home</text>
+  <path transform="translate(86.1 201.1)" d="M-6 6 l1 -3 a5 5 0 1 1 2.5 2 Z M1 -6 a5 5 0 0 1 6 6" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="86.1" y="233.4" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">DMs</text>
+  <path transform="translate(86.1 270.9)" d="M-6 4 V-1 a6 6 0 0 1 12 0 V4 l1.5 1.5 h-15 Z M-2 7.5 a2 2 0 0 0 4 0" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="103" cy="256.1" r="8" fill="#ebbdfa" stroke="#532755" stroke-width="1.5"/>
+  <text x="103" y="259.9" font-size="10.5" font-weight="700" fill="#39063a" text-anchor="middle">1</text>
+  <text x="86.1" y="303.2" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Activity</text>
+  <path transform="translate(86.1 340.7)" d="M-4 -6 h8 a2 2 0 0 1 2 2 v8 a2 2 0 0 1 -2 2 h-8 a2 2 0 0 1 -2 -2 v-8 a2 2 0 0 1 2 -2 Z M-2 -8 h7 a3 3 0 0 1 3 3 v7" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="86.1" y="373.1" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Files</text>
+  <path transform="translate(86.1 410.6)" d="M-4 -4 m-2.5 0 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 M4 -4 m-2.5 0 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 M-4 4 m-2.5 0 a2.5 2.5 0 1 0 5 0 a2.5 2.5 0 1 0 -5 0 M4 1 v6 M1 4 h6" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="86.1" y="442.9" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Agents</text>
+  <text x="86.1" y="455.6" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">&amp; tools</text>
+  <line x1="73.4" y1="482.5" x2="98.8" y2="482.5" stroke="#7a5a7d" stroke-width="1"/>
+  <path transform="translate(86.1 513.6)" d="M0 -3 a3 3 0 1 0 0.01 0 M0 -8 v2.2 M0 5.8 v2.2 M-8 0 h2.2 M5.8 0 h2.2 M-5.7 -5.7 l1.6 1.6 M4.1 4.1 l1.6 1.6 M-5.7 5.7 l1.6 -1.6 M4.1 -4.1 l1.6 -1.6 M0 -6 a6 6 0 1 0 0.01 0" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="86.1" y="546.6" font-size="11.5" font-weight="700" fill="#ffffff" text-anchor="middle">Admin</text>
+  <circle cx="86.1" cy="1267" r="18" fill="#7a517a"/>
+  <path transform="translate(86.1 1267) scale(1.3)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="86.1" cy="1320.6" r="18" fill="#7a517a"/>
+  <path transform="translate(86.1 1320.6)" d="M3 -6 a7 7 0 1 0 4 10 a6 6 0 0 1 -4 -10 Z" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="68.4" y="1355.2" width="36.7" height="36.7" rx="8" fill="#c2763d"/>
+  <text x="86.8" y="1378.2" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">JA</text>
+  <circle cx="100.9" cy="1388.4" r="4.5" fill="#2bac76" stroke="#532755" stroke-width="2"/>
+  </g>
+  <g id="channel-sidebar">
+  <rect x="121.3" y="29.6" width="356.3" height="1381.3" fill="#552a57"/>
+  <text x="138.5" y="62.2" font-size="18" font-weight="700" fill="#ffffff">Northwind Labs Fel...</text>
+  <path transform="translate(329 55.7)" d="M-3.5 -1.5 L0 2 L3.5 -1.5" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(422 55.7)" d="M0 -3 a3 3 0 1 0 0.01 0 M0 -8 v2.2 M0 5.8 v2.2 M-8 0 h2.2 M5.8 0 h2.2 M-5.7 -5.7 l1.6 1.6 M4.1 4.1 l1.6 1.6 M-5.7 5.7 l1.6 -1.6 M4.1 -4.1 l1.6 -1.6 M0 -6 a6 6 0 1 0 0.01 0" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(457 55.7)" d="M1 -7 h-6 a2 2 0 0 0 -2 2 v10 a2 2 0 0 0 2 2 h10 a2 2 0 0 0 2 -2 v-6 M-2 2 l1 -4 l7 -7 l3 3 l-7 7 Z" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="139" y="89.7" width="322" height="35" rx="6" fill="#ffffff"/>
+  <path transform="translate(254 107.2)" d="M4 -7 c-5 1 -8 5 -9 9 l3 3 c4 -1 8 -4 9 -9 Z M-5 2 l-3 0.5 l2.5 -4 h3 M-2 5 l-0.5 3 l4 -2.5 v-3 M-6 6 l-2 2" fill="none" stroke="#1d1c1d" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="266.5" y="112.6" font-size="15" font-weight="700" fill="#1d1c1d">Upgrade Plan</text>
+  <rect x="130.5" y="141.9" width="339" height="28" rx="6" fill="#663f69" stroke="#7d5a80" stroke-width="1"/>
+  <path transform="translate(146 155.9) scale(0.9)" d="M-7 -4 h6 M-7 0 h4 M-7 4 h3 M3 1 m-3.5 0 a3.5 3.5 0 1 0 7 0 a3.5 3.5 0 1 0 -7 0 M5.5 3.5 l2 2" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="155.5" y="160.9" font-size="14" fill="#e8cdf0">Find a conversation...</text>
+  <path transform="translate(146 195.4) scale(0.9)" d="M-6 -5 h12 a1.5 1.5 0 0 1 1.5 1.5 v6 a1.5 1.5 0 0 1 -1.5 1.5 h-7 l-4 3 v-3 h-1 a1.5 1.5 0 0 1 -1.5 -1.5 v-6 a1.5 1.5 0 0 1 1.5 -1.5 Z M-3.5 -1.5 h7 M-3.5 1 h4" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="163" y="200.8" font-size="15" fill="#e8cdf0">Threads</text>
+  <path transform="translate(146 224.3) scale(0.9)" d="M-6 3 v-2 a6 6 0 0 1 12 0 v2 M-7 2 h3 v5 h-3 Z M4 2 h3 v5 h-3 Z" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="163" y="229.7" font-size="15" fill="#e8cdf0">Huddles</text>
+  <path transform="translate(146 253.3) scale(0.9)" d="M-5 -6.5 h10 v13 h-10 Z M-7 -4 h2 M-7 0 h2 M-7 4 h2 M0 -1.5 a1.8 1.8 0 1 0 0.01 0 M-2.8 3.5 a2.8 2.5 0 0 1 5.6 0" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="163" y="258.7" font-size="15" fill="#e8cdf0">Directories</text>
+  <line x1="134" y1="280.1" x2="468" y2="280.1" stroke="#6e4871" stroke-width="1"/>
+  <path transform="translate(146 306.2) scale(0.9)" d="M0 -7 L2.1 -2.6 L6.8 -2 L3.4 1.3 L4.2 6 L0 3.8 L-4.2 6 L-3.4 1.3 L-6.8 -2 L-2.1 -2.6 Z" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="163" y="311.6" font-size="15" fill="#e8cdf0">Starred</text>
+  <text x="155" y="339.1" font-size="13" fill="#e2c8ea">Drag and drop important stuff here</text>
+  <path transform="translate(146 390.1) scale(0.9)" d="M-6 -6 h12 v12 h-12 Z M-2 -3.5 l-1 7 M2 -3.5 l-1 7 M-3.5 -1 h7 M-4 1.5 h7" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="163" y="395.5" font-size="15" fill="#e8cdf0">Channels</text>
+  <rect x="129.5" y="405" width="341" height="28" rx="6" fill="#f9edff"/>
+  <text x="163" y="425.1" font-size="17" fill="#39063a">#</text>
+  <text x="179" y="424.4" font-size="15" fill="#39063a">commons</text>
+  <text x="163" y="454.1" font-size="17" fill="#e8cdf0">#</text>
+  <text x="179" y="453.4" font-size="15" fill="#e8cdf0">lab-bulletins</text>
+  <path transform="translate(163.5 476.9) scale(0.85)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#b89bc0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179" y="482.3" font-size="15" fill="#b89bc0">ask-a-mentor</text>
+  <path transform="translate(163.5 505.1) scale(0.85)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#b89bc0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179" y="510.5" font-size="15" fill="#b89bc0">track-technical-report-writing</text>
+  <path transform="translate(163.5 534) scale(0.85)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#b89bc0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179" y="539.4" font-size="15" fill="#b89bc0">track-sensors-and-data-pipelines</text>
+  <path transform="translate(163.5 563) scale(0.85)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#b89bc0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179" y="568.4" font-size="15" fill="#b89bc0">track-field-surveys</text>
+  <path transform="translate(163.5 591.9) scale(0.85)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#b89bc0" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179" y="597.3" font-size="15" fill="#b89bc0">track-quality-control</text>
+  <path transform="translate(163.5 620.1) scale(0.8)" d="M-6 -6 h12 v12 h-12 Z M-3 0 h6 M0 -3 v6" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179" y="625.5" font-size="15" fill="#e8cdf0">Add channels</text>
+  <path transform="translate(146 658.9) scale(0.9)" d="M-6 6 l1 -3 a5 5 0 1 1 2.5 2 Z M1 -6 a5 5 0 0 1 6 6" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="163" y="664.3" font-size="15" fill="#e8cdf0">Direct messages</text>
+  <rect x="154.3" y="679.3" width="17" height="17" rx="4" fill="#d9a03a"/>
+  <text x="162.8" y="690.5" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">DH</text>
+  <circle cx="170.3" cy="694.3" r="2.6" fill="#552a57" stroke="#e8cdf0" stroke-width="1"/>
+  <text x="179" y="693.2" font-size="15" fill="#e8cdf0">Dr. Halvorsen</text>
+  <rect x="154.3" y="708.3" width="17" height="17" rx="4" fill="#7a8b99"/>
+  <text x="162.8" y="719.5" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">MA</text>
+  <circle cx="170.3" cy="723.3" r="2.6" fill="#552a57" stroke="#e8cdf0" stroke-width="1"/>
+  <text x="179" y="722.2" font-size="15" fill="#e8cdf0">Marguerite</text>
+  <rect x="154.3" y="737.2" width="17" height="17" rx="4" fill="#c2476b"/>
+  <text x="162.8" y="748.4" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">TL</text>
+  <circle cx="170.3" cy="752.2" r="2.6" fill="#552a57" stroke="#e8cdf0" stroke-width="1"/>
+  <text x="179" y="751.1" font-size="15" fill="#e8cdf0">Tomas Lindqvist</text>
+  <rect x="154.3" y="765.4" width="17" height="17" rx="4" fill="#5c7a52"/>
+  <text x="162.8" y="776.6" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">PB</text>
+  <circle cx="170.3" cy="780.4" r="2.6" fill="#552a57" stroke="#e8cdf0" stroke-width="1"/>
+  <text x="179" y="779.3" font-size="15" fill="#e8cdf0">pbennett_lab42</text>
+  <rect x="154.3" y="794.3" width="17" height="17" rx="4" fill="#8c6b3f"/>
+  <text x="162.8" y="805.5" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">OC</text>
+  <circle cx="170.3" cy="809.3" r="2.6" fill="#552a57" stroke="#e8cdf0" stroke-width="1"/>
+  <text x="179" y="808.2" font-size="15" fill="#e8cdf0">Owen Castellano</text>
+  <rect x="154.3" y="823.2" width="17" height="17" rx="4" fill="#3f86c9"/>
+  <text x="162.8" y="834.4" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">PR</text>
+  <circle cx="170.3" cy="838.2" r="2.6" fill="#552a57" stroke="#e8cdf0" stroke-width="1"/>
+  <text x="179" y="837.1" font-size="15" fill="#e8cdf0">Priya Raman-Ostergaard</text>
+  <rect x="154.3" y="852.2" width="17" height="17" rx="4" fill="#a8553a"/>
+  <text x="162.8" y="863.4" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">KB</text>
+  <circle cx="170.3" cy="867.2" r="2.6" fill="#552a57" stroke="#e8cdf0" stroke-width="1"/>
+  <text x="179" y="866.1" font-size="15" fill="#e8cdf0">Kofi B</text>
+  <path transform="translate(163.5 888.9) scale(0.85)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179" y="894.3" font-size="15" font-weight="700" fill="#ffffff">Invite people</text>
+  <path transform="translate(146 927.7) scale(0.9)" d="M-3.5 -6 a2.5 2.5 0 1 0 0.01 0 M3.5 -6 a2.5 2.5 0 1 0 0.01 0 M-3.5 1 a2.5 2.5 0 1 0 0.01 0 M3.5 1 a2.5 2.5 0 1 0 0.01 0" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="163" y="933.1" font-size="15" fill="#e8cdf0">Apps</text>
+  <rect x="154.3" y="948.1" width="17" height="17" rx="4" fill="#3d7dd8"/>
+  <text x="162.8" y="959.8" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">W</text>
+  <text x="179" y="962" font-size="15" font-weight="700" fill="#ffffff">WelcomeBot</text>
+  <rect x="443.5" y="948.1" width="17" height="17" rx="8.5" fill="#ebbdfa"/>
+  <text x="452" y="960.7" font-size="11.5" font-weight="700" fill="#39063a" text-anchor="middle">1</text>
+  <rect x="154.3" y="977" width="17" height="17" rx="4" fill="#2fa37a"/>
+  <text x="162.8" y="988.7" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">N</text>
+  <text x="179" y="990.9" font-size="15" font-weight="700" fill="#ffffff">Notifier</text>
+  <rect x="443.5" y="977" width="17" height="17" rx="8.5" fill="#ebbdfa"/>
+  <text x="452" y="989.6" font-size="11.5" font-weight="700" fill="#39063a" text-anchor="middle">1</text>
+  <path transform="translate(163.5 1014.5) scale(0.8)" d="M-6 -6 h12 v12 h-12 Z M-3 0 h6 M0 -3 v6" fill="none" stroke="#e8cdf0" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179" y="1019.9" font-size="15" fill="#e8cdf0">Connect apps</text>
+  </g>
+  <g id="main-pane">
+  <rect x="477.6" y="29.6" width="820.5" height="1381.3" fill="#ffffff"/>
+  <g id="channel-header">
+  <path transform="translate(510.8 55.7) scale(1.1)" d="M0 -7 L2.1 -2.6 L6.8 -2 L3.4 1.3 L4.2 6 L0 3.8 L-4.2 6 L-3.4 1.3 L-6.8 -2 L-2.1 -2.6 Z" fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="523.8" y="62.2" font-size="18" font-weight="700" fill="#1d1c1d"># commons</text>
+  <rect x="1031.4" y="45.2" width="21" height="21" rx="5" fill="#ffffff"/>
+  <rect x="1032.4" y="46.2" width="19" height="19" rx="4.5" fill="#2f6fb0"/>
+  <text x="1041.9" y="58.4" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">PN</text>
+  <rect x="1046.4" y="45.2" width="21" height="21" rx="5" fill="#ffffff"/>
+  <rect x="1047.4" y="46.2" width="19" height="19" rx="4.5" fill="#3e9c73"/>
+  <text x="1056.9" y="58.4" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">TB</text>
+  <rect x="1061.4" y="45.2" width="21" height="21" rx="5" fill="#ffffff"/>
+  <rect x="1062.4" y="46.2" width="19" height="19" rx="4.5" fill="#c9a23a"/>
+  <text x="1071.9" y="58.4" font-size="7.5" font-weight="700" fill="#ffffff" text-anchor="middle">LF</text>
+  <text x="1092.4" y="60.7" font-size="14" fill="#454245">645</text>
+  <path transform="translate(1144.3 55.7)" d="M-7 4 v-2 a7 7 0 0 1 14 0 v2 M-8 2 h3.5 v6 h-3.5 Z M4.5 2 h3.5 v6 h-3.5 Z" fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(1169 55.7)" d="M-3.5 -1.5 L0 2 L3.5 -1.5" fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(1200 55.7)" d="M-6 4 V-1 a6 6 0 0 1 12 0 V4 l1.5 1.5 h-15 Z M-2 7.5 a2 2 0 0 0 4 0" fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(1236 55.7)" d="M-1 -1 m-5 0 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 M2.7 2.7 L6 6" fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(1270.5 55.7)" d="M0 -6 v0.2 M0 0 v0.2 M0 6 v0.2" fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(510.8 99.5) scale(0.85)" d="M-6 6 v-6 a6 6 0 1 1 6 6 Z" fill="#1d1c1d" stroke="#1d1c1d" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="523.3" y="104.2" font-size="13" font-weight="700" fill="#1d1c1d">Messages</text>
+  <path transform="translate(608.1 99.5) scale(0.85)" d="M-5 -6 h7 l4 4 v8 h-11 Z M2 -6 v4 h4 M-2 0 h4 M0 -2 v4" fill="none" stroke="#454245" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="620.6" y="104.2" font-size="13" fill="#454245">Add canvas</text>
+  <path transform="translate(718.2 99.5) scale(0.85)" d="M-4 -6 h8 a2 2 0 0 1 2 2 v8 a2 2 0 0 1 -2 2 h-8 a2 2 0 0 1 -2 -2 v-8 a2 2 0 0 1 2 -2 Z M-2 -8 h7 a3 3 0 0 1 3 3 v7" fill="none" stroke="#454245" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="730.7" y="104.2" font-size="13" fill="#454245">Files &amp; links</text>
+  <path transform="translate(829.6 99.5) scale(0.85)" d="M-1 -7 L7 1 L4 2 L1 6 L-6 -1 L-2 -4 Z M-3.5 3.5 L-7 7" fill="none" stroke="#454245" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="842.1" y="104.2" font-size="13" fill="#454245">Pins</text>
+  <path transform="translate(895.2 99.5) scale(1.2)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#454245" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="477.6" y1="119.9" x2="1298.1" y2="119.9" stroke="#e2e2e2" stroke-width="1"/>
+  <rect x="494.5" y="116.4" width="94.5" height="2.5" rx="1" fill="#7a3b80"/>
+  </g>
+  <clipPath id="feed03"><rect x="477.6" y="120.6" width="820.5" height="1080.8"/></clipPath>
+  <g clip-path="url(#feed03)">
+  <text y="229.8" font-size="27" fill="#1d1c1d" style="white-space:pre"><tspan x="499.5" font-weight="700"># commons</tspan></text>
+  <text y="265.7" font-size="17" fill="#1d1c1d" style="white-space:pre"><tspan x="498.8" fill="#1264a3">@dana</tspan><tspan> created this channel on October 19th. This is the very beginning of the </tspan><tspan font-weight="700"># commons</tspan><tspan> channel.</tspan></text>
+  <rect x="722.1" y="276.4" width="88" height="22.1" rx="3" fill="#e8f5fa"/>
+  <text y="292.5" font-size="17" fill="#1d1c1d" style="white-space:pre"><tspan x="498.8">This channel is for everything </tspan><tspan dx="2" fill="#1264a3">#commons</tspan><tspan dx="2">. (</tspan><tspan fill="#1264a3">Edit description</tspan><tspan>)</tspan></text>
+  <rect x="498.8" y="316.8" width="179.2" height="28.2" rx="4" fill="#ffffff" stroke="#bdbdbd" stroke-width="1"/>
+  <path transform="translate(518.5 330.9) scale(0.8)" d="M0 -5 a3 3 0 1 0 0.01 0 M-5 6 a5 4.5 0 0 1 10 0 M5 -1 h4 M7 -3 v4" fill="none" stroke="#1d1c1d" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="529.1" y="335.6" font-size="13" font-weight="700" fill="#1d1c1d">Add People to Channel</text>
+  <rect x="691.4" y="316.8" width="135.4" height="28.2" rx="4" fill="#ffffff" stroke="#bdbdbd" stroke-width="1"/>
+  <path transform="translate(709.7 330.9) scale(0.8)" d="M-5 -6 h8 v10 h-8 Z M-2 -3 h8 v10" fill="none" stroke="#1d1c1d" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="721" y="335.6" font-size="13" font-weight="700" fill="#1d1c1d">Pick a Template</text>
+  <rect x="477.6" y="411.3" width="820.5" height="846.6" fill="#fef9ec"/>
+  <line x1="477.6" y1="390.1" x2="1298.1" y2="390.1" stroke="#dddddd" stroke-width="1"/>
+  <rect x="794.1" y="376.1" width="186.7" height="28" rx="14" fill="#ffffff" stroke="#dddddd" stroke-width="1"/>
+  <text x="809.1" y="394.8" font-size="13" font-weight="700" fill="#1d1c1d">Tuesday, November 10th</text>
+  <path transform="translate(968.8 390.1) scale(0.7)" d="M-3.5 -1.5 L0 2 L3.5 -1.5" fill="none" stroke="#1d1c1d" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g transform="translate(527.7 425.4)"><path d="M-1 -6 L5 0 L2 1 L-1 5 L-5 1 L-1 -2 Z" fill="#e8962d"/></g>
+  <text x="543.2" y="430.1" font-size="13" fill="#616061">Pinned by </text>
+  <text x="603.7" y="430.1" font-size="13" font-weight="700" fill="#616061">dana</text>
+  <rect x="498.8" y="440.9" width="36" height="36" rx="8" fill="#2f6fb0"/>
+  <text x="516.8" y="463.6" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">DM</text>
+  <text x="543.8" y="453.8" font-size="15" font-weight="700" fill="#1d1c1d">dana</text>
+  <g transform="translate(591 448.4)"><path d="M0 -7 a5 5 0 0 1 3 9 v2 h-6 v-2 a5 5 0 0 1 3 -9 Z" fill="#fdf3c4" stroke="#e6c34a" stroke-width="0.9"/><rect x="-2.5" y="4.5" width="5" height="2.5" rx="1" fill="#c9c9c9"/></g>
+  <text x="609" y="452.7" font-size="12" fill="#616061">4:35 PM</text>
+  <g transform="translate(552.9 471.3)"><path d="M-7 -2 L3 -7 V7 L-7 2 Z" fill="#d8d8d8" stroke="#8a8a8a" stroke-width="0.8"/><rect x="3" y="-7.5" width="3.5" height="15" rx="1.5" fill="#dd2e44"/><rect x="-6" y="2" width="3" height="5" rx="1" fill="#3b88c3"/></g>
+  <text y="476.7" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="565.9" font-weight="700">READY TO GET MORE OUT OF YOUR NORTHWIND LABS FIELD FELLOWSHIP?</tspan></text>
+  <text y="507.7" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">While </tspan><tspan font-weight="700">Tier 1 (FREE)</tspan><tspan> offers:</tspan></text>
+  <circle cx="555.9" cy="525.6" r="2.6" fill="#1d1c1d"/>
+  <text y="531" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Full access to all recorded field briefings.</tspan></text>
+  <circle cx="555.9" cy="548.9" r="2.6" fill="#1d1c1d"/>
+  <text y="554.3" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">All course reading packs.</tspan></text>
+  <circle cx="555.9" cy="572.1" r="2.6" fill="#1d1c1d"/>
+  <text y="577.5" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Shared fellowship workspace.</tspan></text>
+  <circle cx="555.9" cy="594.7" r="2.6" fill="#1d1c1d"/>
+  <text y="600.1" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Certificate of Completion at the end.</tspan></text>
+  <text y="623.4" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">You can open up even more opportunities by upgrading!</tspan></text>
+  <g transform="translate(552.9 649)"><path d="M-4 -8 L-1 -1 M4 -8 L1 -1" stroke="#55acee" stroke-width="2.4"/><circle cy="3" r="5" fill="#ccd6dd" stroke="#99aab5" stroke-width="0.8"/></g>
+  <text y="654.4" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="565.9" font-weight="700">TIER 2 – FIELD ANALYST ($8.20 / €7.50)</tspan></text>
+  <text y="686.2" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Everything in Tier 1, plus:</tspan></text>
+  <circle cx="555.9" cy="703.4" r="2.6" fill="#1d1c1d"/>
+  <text y="708.8" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Live interactive remote lab sessions.</tspan></text>
+  <circle cx="555.9" cy="726.6" r="2.6" fill="#1d1c1d"/>
+  <text y="732" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Guaranteed portfolio review.</tspan></text>
+  <g transform="translate(552.9 749.2)"><path d="M-4 -8 L-1 -1 M4 -8 L1 -1" stroke="#55acee" stroke-width="2.4"/><circle cy="3" r="5" fill="#ffcc4d" stroke="#e0a800" stroke-width="0.8"/></g>
+  <text y="754.6" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="565.9" font-weight="700">TIER 3 – SITE RESEARCHER ($24 / €22.00)</tspan></text>
+  <text y="786.4" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Everything in Tiers 1 &amp; 2, plus:</tspan></text>
+  <circle cx="555.9" cy="804.2" r="2.6" fill="#1d1c1d"/>
+  <text y="809.6" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Verifiable Northwind Labs Certificate.</tspan></text>
+  <circle cx="555.9" cy="827.5" r="2.6" fill="#1d1c1d"/>
+  <text y="832.9" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Reference letters from mentors.</tspan></text>
+  <circle cx="555.9" cy="850.8" r="2.6" fill="#1d1c1d"/>
+  <text y="856.2" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Private networking channels with Northwind engineers.</tspan></text>
+  <circle cx="555.9" cy="873.4" r="2.6" fill="#1d1c1d"/>
+  <text y="878.8" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Direct written grading feedback.</tspan></text>
+  <circle cx="555.9" cy="896.6" r="2.6" fill="#1d1c1d"/>
+  <text y="902" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="572.8">Chance for top performers to join a 1-week hands-on field residency in Porto.</tspan></text>
+  <g transform="translate(552.9 927.7)"><rect x="-8" y="-5.5" width="16" height="11" rx="1.5" fill="#ffcc4d"/><rect x="-8" y="-3" width="16" height="2.5" fill="#d99e00"/></g>
+  <text y="933.1" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="565.9" font-weight="700">PAYMENT DETAILS</tspan></text>
+  <text y="964.1" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9" font-weight="700">TIER 2 – €7.50</tspan></text>
+  <text y="987.4" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Harbor Mutual Bank</tspan></text>
+  <text y="1010.7" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Account Name: Northwind Labs Training</tspan></text>
+  <text y="1034" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Account Number: 0000000000</tspan></text>
+  <rect x="652.9" y="1050.8" width="171.2" height="19.5" rx="3" fill="#e8f5fa"/>
+  <path transform="translate(662.9 1060)" d="M-1.5 1.5 L1.5 -1.5 M-0.5 -3 l1.5 -1.5 a2.5 2.5 0 0 1 3.5 3.5 l-1.5 1.5 M0.5 3 l-1.5 1.5 a2.5 2.5 0 0 1 -3.5 -3.5 l1.5 -1.5" fill="none" stroke="#1264a3" stroke-width="1.2" stroke-linecap="round"/>
+  <text y="1065" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Dollar payment: </tspan><tspan dx="21" fill="#1264a3">pay.nwlabs.example/...</tspan></text>
+  <text y="1096.1" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9" font-weight="700">TIER 3 – €22.00</tspan></text>
+  <text y="1119.3" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Harbor Mutual Bank</tspan></text>
+  <text y="1142.6" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Account Name: Northwind Labs Training</tspan></text>
+  <text y="1165.9" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Account Number: 0000000000</tspan></text>
+  <rect x="652.9" y="1182.7" width="171.2" height="19.5" rx="3" fill="#e8f5fa"/>
+  <path transform="translate(662.9 1192)" d="M-1.5 1.5 L1.5 -1.5 M-0.5 -3 l1.5 -1.5 a2.5 2.5 0 0 1 3.5 3.5 l-1.5 1.5 M0.5 3 l-1.5 1.5 a2.5 2.5 0 0 1 -3.5 -3.5 l1.5 -1.5" fill="none" stroke="#1264a3" stroke-width="1.2" stroke-linecap="round"/>
+  <text y="1196.9" font-size="15" fill="#1d1c1d" style="white-space:pre"><tspan x="543.9">Dollar payment: </tspan><tspan dx="21" fill="#1264a3">pay.nwlabs.example/...</tspan></text>
+  </g>
+  <g id="composer">
+  <rect x="498.8" y="1201.4" width="778.1" height="119.9" rx="8" fill="#ffffff" stroke="#d3d3d3" stroke-width="1"/>
+  <path d="M499.3 1209.4 a7.5 7.5 0 0 1 7.5 -7.5 H1268.9 a7.5 7.5 0 0 1 7.5 7.5 V1239.4 H499.3 Z" fill="#f8f8f8"/>
+  <text x="517.8" y="1226.3" font-size="15" font-weight="700" fill="#b5b5b5" text-anchor="middle">B</text>
+  <text x="550.8" y="1226.3" font-size="15" fill="#b5b5b5" text-anchor="middle" font-style="italic">I</text>
+  <text x="583.8" y="1226.3" font-size="15" fill="#b5b5b5" text-anchor="middle" text-decoration="underline">U</text>
+  <text x="616.8" y="1226.3" font-size="15" fill="#b5b5b5" text-anchor="middle" text-decoration="line-through">S</text>
+  <text x="647.8" y="1226.3" font-size="15" fill="#b5b5b5" text-anchor="middle">¶</text>
+  <path transform="translate(659.8 1220.9) scale(0.7)" d="M-3.5 -1.5 L0 2 L3.5 -1.5" fill="none" stroke="#b5b5b5" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="680.8" y1="1211.9" x2="680.8" y2="1229.9" stroke="#dddddd" stroke-width="1"/>
+  <path transform="translate(699.3 1220.9) scale(0.95)" d="M-1.5 1.5 L1.5 -1.5 M-0.5 -3 l1.5 -1.5 a2.5 2.5 0 0 1 3.5 3.5 l-1.5 1.5 M0.5 3 l-1.5 1.5 a2.5 2.5 0 0 1 -3.5 -3.5 l1.5 -1.5" fill="none" stroke="#b5b5b5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(732.3 1220.9) scale(0.95)" d="M-2 -4 h8 M-2 0 h8 M-2 4 h8 M-6 -5 v2 M-6.5 1 h1.5 l-1.5 2 h1.5" fill="none" stroke="#b5b5b5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(765.3 1220.9) scale(0.95)" d="M-2 -4 h8 M-2 0 h8 M-2 4 h8 M-6 -4 v0.2 M-6 0 v0.2 M-6 4 v0.2" fill="none" stroke="#b5b5b5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="796.3" y1="1211.9" x2="796.3" y2="1229.9" stroke="#dddddd" stroke-width="1"/>
+  <path transform="translate(831.3 1220.9) scale(0.95)" d="M-6 -5 v10 M-2 -4 h8 M-2 0 h8 M-2 4 h8" fill="none" stroke="#b5b5b5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(864.3 1220.9) scale(0.95)" d="M-3 -4 L-7 0 L-3 4 M3 -4 L7 0 L3 4 M1 -5 L-1 5" fill="none" stroke="#b5b5b5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(897.3 1220.9) scale(0.95)" d="M-6 -6 h12 v12 h-12 Z M-2 -2 l-2 2 l2 2 M2 -2 l2 2 l-2 2" fill="none" stroke="#b5b5b5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(930.3 1220.9) scale(0.95)" d="M-6 -5 h12 M-6 5 h12 M-7 0 h14" fill="none" stroke="#b5b5b5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="511.8" y="1264.8" font-size="15" fill="#717171">Message #commons</text>
+  <circle cx="519.8" cy="1293.4" r="11" fill="#f0f0f0"/>
+  <path transform="translate(519.8 1293.4)" d="M-4.5 0 h9 M0 -4.5 v9" fill="none" stroke="#616061" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="552.8" y="1298.8" font-size="15" fill="#616061" text-anchor="middle" text-decoration="underline">Aa</text>
+  <path transform="translate(585.8 1293.4)" d="M0 -7.5 a7.5 7.5 0 1 1 -0.01 0 M-3 3 a4 3 0 0 0 6 0 M-2.5 -2 v0.3 M2.5 -2 v0.3" fill="none" stroke="#616061" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(618.8 1293.4)" d="M3 0 a3 3 0 1 1 -0.01 0 M3 -3 v4 a2.5 2.5 0 0 0 5 -1 a8 8 0 1 0 -3 6" fill="none" stroke="#616061" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="643.5" y1="1284.4" x2="643.5" y2="1302.4" stroke="#dddddd" stroke-width="1"/>
+  <path transform="translate(668.3 1293.4)" d="M-7 -4.5 h9 v9 h-9 Z M2 -1.5 l5 -3 v9 l-5 -3" fill="none" stroke="#616061" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(701.3 1293.4)" d="M-2.5 -7 h5 v8 a2.5 2.5 0 0 1 -5 0 Z M-5 0 a5 5 0 0 0 10 0 M0 5 v3" fill="none" stroke="#616061" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="726" y1="1284.4" x2="726" y2="1302.4" stroke="#dddddd" stroke-width="1"/>
+  <path transform="translate(754.1 1293.4)" d="M-6 -6 h12 v12 h-12 Z M2 -4 L-2 4" fill="none" stroke="#616061" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path transform="translate(1223.9 1293.4)" d="M-7 -6 L7 0 L-7 6 L-5 0 Z" fill="#c5c5c5" stroke="#c5c5c5" stroke-width="0" stroke-linecap="round" stroke-linejoin="round"/>
+  <line x1="1238.9" y1="1284.4" x2="1238.9" y2="1302.4" stroke="#dddddd" stroke-width="1"/>
+  <path transform="translate(1254.9 1293.4) scale(0.8)" d="M-3.5 -1.5 L0 2 L3.5 -1.5" fill="none" stroke="#c5c5c5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  </g>
+  <g id="mobile-banner">
+  <rect x="121.3" y="1348.9" width="1176.7" height="62.1" fill="#e2f8fe"/>
+  <line x1="121.3" y1="1348.9" x2="1298.1" y2="1348.9" stroke="#c5e6ef" stroke-width="1"/>
+  <circle cx="152.4" cy="1382" r="14" fill="#1d3c6e"/>
+  <path transform="translate(152.4 1382) scale(0.9)" d="M-3.5 -7 h7 v14 h-7 Z M-1 4.5 h2" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="179.9" y="1388.1" font-size="15" font-weight="600" fill="#1d1c1d">Stay connected to Northwind Labs Field Fellowship, even when you’re on the go</text>
+  <rect x="1047.6" y="1363.7" width="197.5" height="37.4" rx="6" fill="#ffffff" stroke="#bdbdbd" stroke-width="1"/>
+  <text x="1146.4" y="1388.1" font-size="15" font-weight="700" fill="#1d1c1d" text-anchor="middle">Sign In to the Mobile App</text>
+  <path transform="translate(1272.7 1382) scale(1.1)" d="M-5 -5 L5 5 M5 -5 L-5 5" fill="none" stroke="#1d1c1d" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

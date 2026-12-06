@@ -16,29 +16,22 @@ class _CreateOrganizationViewState
   final _typeController = TextEditingController();
   String? _selectedCountry;
 
-  // Predefined list of countries
-  final List<String> _countries = [
-    'United States',
-    'United Kingdom',
-    'Canada',
-    'Australia',
-    'Nigeria',
-    'India',
-    'Germany',
-    'France',
-    'South Africa',
-    'Kenya',
-    'Brazil',
-    'Japan',
-    'Singapore',
-    'Other',
-  ];
+  // Complete list of countries from central registry
+  static const List<String> _countries = [...kCountries, 'Other'];
 
   @override
   void dispose() {
     _nameController.dispose();
     _typeController.dispose();
     super.dispose();
+  }
+
+  void _leave() {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(AppRouter.home);
+    }
   }
 
   Future<void> _submit() async {
@@ -100,6 +93,15 @@ class _CreateOrganizationViewState
 
     return Scaffold(
       backgroundColor: colors.background,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          onPressed: isLoading ? null : _leave,
+        ),
+      ),
       body: Center(
         child: SingleChildScrollView(
           child: Container(
@@ -145,7 +147,7 @@ class _CreateOrganizationViewState
                       hintText: 'Enter your organization name',
                       hintStyle: TextStyle(color: colors.textHint),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: colors.background,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: colors.divider),
@@ -189,7 +191,7 @@ class _CreateOrganizationViewState
                       hintText: 'What does your organization do?',
                       hintStyle: TextStyle(color: colors.textHint),
                       filled: true,
-                      fillColor: Colors.white,
+                      fillColor: colors.background,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(8),
                         borderSide: BorderSide(color: colors.divider),
@@ -229,85 +231,110 @@ class _CreateOrganizationViewState
                     ),
                   ),
                   const SizedBox(height: 8),
-                  DropdownButtonFormField<String>(
+                  FormField<String>(
                     initialValue: _selectedCountry,
-                    items: _countries.map((country) {
-                      return DropdownMenuItem(
-                        value: country,
-                        child: Text(country),
-                      );
-                    }).toList(),
-                    onChanged: isLoading
-                        ? null
-                        : (val) {
-                            setState(() {
-                              _selectedCountry = val;
-                            });
-                          },
-                    decoration: InputDecoration(
-                      hintText: 'Select an option...',
-                      hintStyle: TextStyle(color: colors.textHint),
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: colors.divider),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: colors.divider),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(8),
-                        borderSide: BorderSide(color: colors.primary),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 16,
-                      ),
-                    ),
                     validator: (value) {
                       if (value == null || value.isEmpty) {
                         return 'Country is required';
                       }
                       return null;
                     },
+                    builder: (field) {
+                      OutlineInputBorder border(Color color) =>
+                          OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(8),
+                            borderSide: BorderSide(color: color),
+                          );
+
+                      return DropdownMenu<String>(
+                        expandedInsets: EdgeInsets
+                            .zero, // fill the same width as the other fields
+                        enabled: !isLoading,
+                        initialSelection: _selectedCountry,
+                        hintText: 'Select an option...',
+                        menuHeight: 240,
+                        requestFocusOnTap:
+                            false, // behave like a plain dropdown, no typing
+                        errorText: field.errorText,
+                        inputDecorationTheme: InputDecorationTheme(
+                          hintStyle: TextStyle(color: colors.textHint),
+                          filled: true,
+                          fillColor: colors.background,
+                          border: border(colors.divider),
+                          enabledBorder: border(colors.divider),
+                          focusedBorder: border(colors.primary),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 16,
+                          ),
+                        ),
+                        dropdownMenuEntries: _countries
+                            .map(
+                              (c) =>
+                                  DropdownMenuEntry<String>(value: c, label: c),
+                            )
+                            .toList(),
+                        onSelected: (val) {
+                          setState(() => _selectedCountry = val);
+                          field.didChange(val);
+                        },
+                      );
+                    },
                   ),
                   const SizedBox(height: 48),
 
-                  // Submit Button
-                  ElevatedButton(
-                    onPressed: isLoading ? null : _submit,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: colors.primary,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: colors.primary.withValues(
-                        alpha: 0.5,
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 20),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      elevation: 0,
-                    ),
-                    child: isLoading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
-                              ),
+                  // Submit and Cancel Buttons
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: isLoading ? null : _submit,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: colors.primary,
+                            foregroundColor: Colors.white,
+                            disabledBackgroundColor: colors.primary.withValues(
+                              alpha: 0.5,
                             ),
-                          )
-                        : const Text(
-                            'Submit',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                            padding: const EdgeInsets.symmetric(vertical: 20),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
                             ),
+                            elevation: 0,
                           ),
+                          child: isLoading
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation<Color>(
+                                      Colors.white,
+                                    ),
+                                  ),
+                                )
+                              : const Text(
+                                  'Submit',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      TextButton(
+                        onPressed: isLoading ? null : _leave,
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.textSecondary,
+                          disabledForegroundColor: colors.textHint,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 20,
+                          ),
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
                   ),
                 ],
               ),
