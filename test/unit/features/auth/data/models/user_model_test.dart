@@ -1,8 +1,9 @@
 import '../../../../../helpers/helpers.dart';
+import 'package:zedu/core/mock/mock.dart';
 import 'package:zedu/features/features.dart';
 
 Map<String, dynamic> _userJson() => Map<String, dynamic>.from(
-  LoginResponseModel.mockLoginResponse['user'] as Map<String, dynamic>,
+  mockLoginResponse['user'] as Map<String, dynamic>,
 );
 
 void main() {
@@ -12,9 +13,9 @@ void main() {
 
       expect(
         user.createdAt,
-        DateTime.fromMillisecondsSinceEpoch(1778373782 * 1000),
+        DateTime.fromMillisecondsSinceEpoch(1778373782 * 1000, isUtc: true),
       );
-      expect(user.username, 'aloaderemi');
+      expect(user.username, 'mockuser');
     });
 
     test('defaults null optional strings to empty', () {
@@ -50,12 +51,12 @@ void main() {
 
       expect(
         user.createdAt,
-        DateTime.fromMillisecondsSinceEpoch(1778373782 * 1000),
+        DateTime.fromMillisecondsSinceEpoch(1778373782 * 1000, isUtc: true),
       );
       expect(user.updatedAt, DateTime.utc(2026, 5, 10, 2, 43, 2));
       expect(
         user.expiresIn,
-        DateTime.fromMillisecondsSinceEpoch(1778991491 * 1000),
+        DateTime.fromMillisecondsSinceEpoch(1778991491 * 1000, isUtc: true),
       );
     });
 
@@ -66,14 +67,48 @@ void main() {
 
       final user = UserModel.fromJson(json);
 
-      expect(user.createdAt, DateTime.fromMillisecondsSinceEpoch(0));
-      expect(user.updatedAt, DateTime.fromMillisecondsSinceEpoch(0));
+      expect(
+        user.createdAt,
+        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      );
+      expect(
+        user.updatedAt,
+        DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      );
     });
 
     test('falls back to id when user_id is missing', () {
       final json = _userJson()..remove('user_id');
 
       expect(UserModel.fromJson(json).userId, json['id']);
+    });
+
+    test('defaults missing or null bools and email instead of throwing', () {
+      final json = _userJson()
+        ..remove('is_verified')
+        ..remove('is_onboarded')
+        ..['is_active'] = null
+        ..remove('online')
+        ..['profile_updated'] = null
+        ..remove('email');
+
+      final user = UserModel.fromJson(json);
+
+      expect(user.isVerified, isFalse);
+      expect(user.isOnboarded, isFalse);
+      expect(user.isActive, isFalse);
+      expect(user.online, isFalse);
+      expect(user.profileUpdated, isFalse);
+      expect(user.email, '');
+    });
+
+    test('falls back to user_id when id is missing', () {
+      final json = _userJson()..remove('id');
+
+      final user = UserModel.fromJson(json);
+
+      expect(user.id, json['user_id']);
+      expect(user.userId, json['user_id']);
     });
   });
 }

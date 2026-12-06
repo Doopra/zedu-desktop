@@ -71,6 +71,58 @@ Widget buildSwitcherUnderTest({WorkspaceNotifier Function()? notifier}) {
   );
 }
 
+class FakeInviteUserProfileNotifier extends UserProfileNotifier {
+  @override
+  UserProfileState build() => const UserProfileState();
+
+  @override
+  Future<List<TeamMember>> fetchOrganisationMembers() async => [];
+}
+
+class FakeInviteActiveChatNotifier extends ActiveChatNotifier {
+  @override
+  ActiveChatState build() => ActiveChatState.generalChannel;
+}
+
+Widget buildInviteSwitcherUnderTest() {
+  final router = GoRouter(
+    routes: [
+      GoRoute(
+        path: '/',
+        builder: (context, state) => Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const Align(
+                  alignment: Alignment.topLeft,
+                  child: WorkspaceSwitcherList(),
+                ),
+              ),
+              child: const Text('Open menu'),
+            ),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: AppRouter.profile,
+        builder: (context, state) => const Scaffold(body: Text('Profile page')),
+      ),
+    ],
+  );
+
+  return ProviderScope(
+    overrides: [
+      workspaceProvider.overrideWith(FakeWorkspaceNotifier.new),
+      userProfileNotifierProvider.overrideWith(
+        FakeInviteUserProfileNotifier.new,
+      ),
+      activeChatProvider.overrideWith(FakeInviteActiveChatNotifier.new),
+    ],
+    child: MaterialApp.router(routerConfig: router),
+  );
+}
+
 void main() {
   group('WorkspaceSwitcherList', () {
     testWidgets('Settings button opens the settings page', (tester) async {
@@ -95,7 +147,7 @@ void main() {
       tester.platformDispatcher.textScaleFactorTestValue = 0.5;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
-      await tester.pumpWidget(buildSwitcherUnderTest());
+      await tester.pumpWidget(buildInviteSwitcherUnderTest());
       await tester.tap(find.text('Open menu'));
       await tester.pumpAndSettle();
 

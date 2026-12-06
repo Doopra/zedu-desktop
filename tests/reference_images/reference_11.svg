@@ -1,0 +1,444 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1219.3" height="1333.3" viewBox="0 0 1219.3 1333.3" font-family="Lato, Segoe UI, system-ui, sans-serif">
+  <defs>
+    <linearGradient id="theme" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="664" y2="607.3"><stop offset="0" stop-color="#e0b1c3"/><stop offset="0.22" stop-color="#c2b0c8"/><stop offset="0.37" stop-color="#9b8ba3"/><stop offset="0.55" stop-color="#818ca6"/><stop offset="0.8" stop-color="#5aa6c9"/><stop offset="1" stop-color="#35b1d7"/></linearGradient>
+    <linearGradient id="sideShadow" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity="0.07"/></linearGradient>
+    <clipPath id="feedClip"><rect x="444.7" y="117.3" width="774.7" height="1216"/></clipPath>
+  </defs>
+  <rect x="0" y="0" width="1219.3" height="1333.3" fill="url(#theme)" id="bg"/>
+  <g id="title-bar">
+    <g transform="translate(18 12)" color="#8a6474" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6 -4.5 H6 M-6 0 H6 M-6 4.5 H6"/></g>
+    <g transform="translate(68 12)" color="#3e2030" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-7" y="-6.5" width="14" height="13" rx="3"/><path d="M-2 -6.5 V6.5"/><path d="M-5 -3.5 h1.2 M-5 -1 h1.2 M-5 1.5 h1.2" stroke-width="1"/></g>
+    <g transform="translate(290.7 12)" color="#3e2030" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 0 H-7 M-2 -5 L-7 0 L-2 5"/></g>
+    <g transform="translate(322 12)" color="#8f7385" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 0 H7 M2 -5 L7 0 L2 5"/></g>
+    <g transform="translate(353.3 12)" color="#3e2030" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle r="7.5"/><path d="M0 -4 V0 L3 2"/></g>
+    <rect x="374.7" y="0" width="427.3" height="26" rx="4.7" fill="#3c2846" fill-opacity="0.22"/>
+    <g transform="translate(394 11.3)" color="#4d3a52" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="-1.5" cy="-1.5" r="5.5"/><path d="M2.5 2.5 L6.5 6.5"/></g>
+    <text x="408.7" y="17.3" font-size="14" fill="#4d3a52">Search Northwind Labs Network</text>
+    <rect x="812" y="0" width="24.7" height="24.7" rx="5.3" fill="#31233c" fill-opacity="0.25"/>
+    <rect x="814.7" y="2.7" width="19.3" height="19.3" rx="4.7" fill="#f2c94c"/>
+    <text x="824.3" y="15.4" font-size="8.5" font-weight="700" fill="#5a3d00" text-anchor="middle">NL</text>
+    <g transform="translate(1070.7 12)" color="#10303f" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle r="8"/><path d="M-2.6 -2.4 a2.7 2.7 0 1 1 3.6 2.5 c-0.9 0.4 -1 1 -1 1.9"/><circle cx="0" cy="4.3" r="0.6" fill="currentColor"/></g>
+    <g transform="translate(1113.3 12)" color="#10303f" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-5.5 0 H5.5"/></g>
+    <g transform="translate(1158 12)" color="#10303f" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-5" y="-3" width="8" height="8" rx="1.5"/><path d="M-2.5 -5.5 H3.5 a1.5 1.5 0 0 1 1.5 1.5 V2.5"/></g>
+    <g transform="translate(1202.7 12)" color="#10303f" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-5.5 -5.5 L5.5 5.5 M5.5 -5.5 L-5.5 5.5"/></g>
+  </g>
+  <g id="workspace-rail">
+    <rect x="-6.7" y="44" width="32" height="32" rx="6.7" fill="#2a8fd6"/>
+    <text x="9.3" y="64.3" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">NX</text>
+    <rect x="-6.7" y="93.3" width="32" height="32" rx="6.7" fill="#b02be0"/>
+    <text x="9.3" y="113.7" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">PX</text>
+    <rect x="-6.7" y="144" width="32" height="32" rx="6.7" fill="#ece7ea"/>
+    <text x="9.3" y="164.3" font-size="12" font-weight="700" fill="#3c2a3e" text-anchor="middle">OR</text>
+    <rect x="-6.7" y="196" width="32" height="32" rx="6.7" fill="#e4e2ea"/>
+    <text x="9.3" y="216.3" font-size="12" font-weight="700" fill="#3c2a3e" text-anchor="middle">KT</text>
+    <rect x="-6.7" y="246.7" width="32" height="32" rx="6.7" fill="#2a86c9"/>
+    <text x="9.3" y="267" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">NL</text>
+    <rect x="-6.7" y="298.7" width="32" height="32" rx="6.7" fill="#7d7377"/>
+    <text x="9.3" y="320.1" font-size="15" font-weight="700" fill="#fff" text-anchor="middle">M</text>
+    <rect x="-6.7" y="349.3" width="32" height="32" rx="6.7" fill="#e9eef0"/>
+    <text x="9.3" y="369.7" font-size="12" font-weight="700" fill="#2b5c48" text-anchor="middle">AQ</text>
+    <rect x="-9.3" y="244" width="37.3" height="37.3" rx="8" fill="none" stroke="#2a3f66" stroke-width="2"/>
+    <rect x="12.9" y="36.3" width="20.9" height="18" rx="9" fill="#c01244" stroke="#e6c4d1" stroke-width="1.2"/>
+    <text x="23.3" y="48.9" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">15</text>
+    <rect x="17" y="87.7" width="18" height="18" rx="9" fill="#c01244" stroke="#e6c4d1" stroke-width="1.2"/>
+    <text x="26" y="100.3" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">6</text>
+    <rect x="16.3" y="137.7" width="18" height="18" rx="9" fill="#c01244" stroke="#e6c4d1" stroke-width="1.2"/>
+    <text x="25.3" y="150.3" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">2</text>
+    <rect x="16.3" y="188.3" width="18" height="18" rx="9" fill="#c01244" stroke="#e6c4d1" stroke-width="1.2"/>
+    <text x="25.3" y="200.9" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">5</text>
+    <rect x="16.3" y="239" width="18" height="18" rx="9" fill="#c01244" stroke="#e6c4d1" stroke-width="1.2"/>
+    <text x="25.3" y="251.6" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+    <rect x="16.3" y="339.7" width="18" height="18" rx="9" fill="#c01244" stroke="#e6c4d1" stroke-width="1.2"/>
+    <text x="25.3" y="352.3" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <circle cx="26.7" cy="296.7" r="4" fill="#c01244" stroke="#e6c4d1" stroke-width="1.2"/>
+    <g transform="translate(10 414.7)" color="#6b4a5a" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6.5 0 H6.5 M0 -6.5 V6.5"/></g>
+  </g>
+  <g id="nav-rail">
+    <rect x="39.3" y="32" width="68" height="1314.7" rx="10.7" fill="#ffffff" fill-opacity="0.9"/>
+    <rect x="93.3" y="32" width="14" height="26.7" fill="#ffffff" fill-opacity="0.9"/>
+    <line x1="106.7" y1="32" x2="106.7" y2="1333.3" stroke="#dcd6dc" stroke-width="0.7"/>
+    <g transform="translate(73.3 61.3)" color="#440815" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-7.5" y="-6" width="15" height="12.5" rx="5"/><circle cx="-2.8" cy="0" r="1" fill="currentColor"/><circle cx="2.8" cy="0" r="1" fill="currentColor"/><path d="M-2.5 3.2 q2.5 1.5 5 0"/></g>
+    <text x="73.3" y="92.7" font-size="12" font-weight="700" fill="#440815" text-anchor="middle">Assistant</text>
+    <rect x="56" y="110" width="34.7" height="34.7" rx="6.7" fill="#e7d7da"/>
+    <g transform="translate(73.3 127.3) scale(0.9)" color="#51000c" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 -0.5 L0 -6.5 L7 -0.5 V6.5 a1 1 0 0 1 -1 1 H-6 a1 1 0 0 1 -1 -1 Z" fill="currentColor"/></g>
+    <circle cx="74.7" cy="131.3" r="1.6" fill="#e7d7da"/>
+    <circle cx="84" cy="116.7" r="3.3" fill="#c01244" stroke="#e7d7da" stroke-width="1.5"/>
+    <text x="73.3" y="158.7" font-size="12" font-weight="700" fill="#440815" text-anchor="middle">Home</text>
+    <g transform="translate(73.3 193.3)" color="#440815" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6 5 a5.5 5.5 0 1 1 3.5 1.5 l-4.5 1.5 Z"/><path d="M1.5 -6.5 a5 5 0 0 1 6 6.5"/></g>
+    <rect x="75.5" y="171.3" width="20.9" height="17.3" rx="8.7" fill="#e7d7da" stroke="#fbf6f8" stroke-width="1.5"/>
+    <text x="86" y="183.6" font-size="10" font-weight="700" fill="#460616" text-anchor="middle">28</text>
+    <text x="73.3" y="224.7" font-size="12" font-weight="700" fill="#440815" text-anchor="middle">DMs</text>
+    <g transform="translate(73.3 260)" color="#440815" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6 4 V-1 a6 6 0 0 1 12 0 V4 l1.5 1.5 H-7.5 Z"/><path d="M-2 7.5 a2 2 0 0 0 4 0"/></g>
+    <rect x="80" y="238" width="17.3" height="17.3" rx="8.7" fill="#c01244" stroke="#fbf6f8" stroke-width="1.5"/>
+    <text x="88.7" y="250.3" font-size="10" font-weight="700" fill="#ffffff" text-anchor="middle">7</text>
+    <text x="73.3" y="291.3" font-size="12" font-weight="700" fill="#440815" text-anchor="middle">Activity</text>
+    <g transform="translate(73.3 326)" color="#440815" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-6.5" y="-4.5" width="11" height="12" rx="3"/><path d="M-3 -4.5 V-5 a2.5 2.5 0 0 1 2.5 -2.5 H4.5 a3 3 0 0 1 3 3 V1.5 a2.5 2.5 0 0 1 -2.5 2.5 H4.5"/></g>
+    <text x="73.3" y="357.3" font-size="12" font-weight="700" fill="#440815" text-anchor="middle">Files</text>
+    <g transform="translate(73.3 392)" color="#440815" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="-4" cy="-4" r="2.6"/><circle cx="-4" cy="4.2" r="2.6"/><circle cx="4.2" cy="4.2" r="2.6"/><path d="M4.2 -7.6 V-0.4 M0.6 -4 H7.8 M1.7 -6.5 L6.7 -1.5 M6.7 -6.5 L1.7 -1.5" stroke-width="1"/></g>
+    <text x="73.3" y="423.3" font-size="12" font-weight="700" fill="#440815" text-anchor="middle">Agents</text>
+    <text x="73.3" y="434.7" font-size="12" font-weight="700" fill="#440815" text-anchor="middle">&amp; tools</text>
+    <g transform="translate(73.3 490)" color="#440815" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle r="2.8"/><path d="M0 -8 L1.6 -5.6 L4.6 -6.6 L4.9 -3.4 L7.9 -2 L6.2 0.6 L7.6 3.4 L4.5 4.4 L3.8 7.5 L0.9 6.3 L-1.8 8 L-3.2 5.2 L-6.4 5.3 L-6 2.1 L-8 0 L-6 -2.1 L-6.4 -5.3 L-3.2 -5.2 Z"/></g>
+    <text x="73.3" y="521.3" font-size="12" font-weight="700" fill="#440815" text-anchor="middle">Admin</text>
+    <circle cx="73.3" cy="1180.7" r="17.3" fill="#dfe6ee"/>
+    <g transform="translate(73.3 1180.7)" color="#4a3a48" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6.5 0 H6.5 M0 -6.5 V6.5"/></g>
+    <circle cx="73.3" cy="1231.3" r="17.3" fill="#dfe6ee"/>
+    <g transform="translate(73.3 1231.3)" color="#4a3a48" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 -7.5 a7.5 7.5 0 1 0 5 10 a6.5 6.5 0 0 1 -5 -10 Z"/></g>
+    <rect x="56" y="1264" width="34.7" height="22.7" rx="4" fill="#ffffff"/>
+    <path d="M73.3 1265.3 l2.2 6 6.3 -2.2 -3.8 5.4 5.6 3.4 -6.5 0.6 0.8 6.4 -4.6 -4.5 -4.6 4.5 0.8 -6.4 -6.5 -0.6 5.6 -3.4 -3.8 -5.4 6.3 2.2 Z" fill="#f29d2c"/>
+    <rect x="56" y="1288" width="34.7" height="34.7" rx="6" fill="#d88a6a"/>
+    <text x="73.3" y="1310.7" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">T</text>
+    <circle cx="86.7" cy="1318.7" r="4.7" fill="#2bac76" stroke="#edf7fb" stroke-width="1.5"/>
+  </g>
+  <g id="sidebar">
+    <rect x="107.3" y="32" width="337.3" height="1301.3" fill="#ffffff" fill-opacity="0.9"/>
+    <rect x="431.3" y="32" width="13.3" height="1301.3" fill="url(#sideShadow)"/>
+    <text x="123.3" y="62" font-size="18" font-weight="700" fill="#4a0210">Northwind Labs Network</text>
+    <g transform="translate(348.8 56)" color="#4a0210" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-3.5 -1.8 L0 1.8 L3.5 -1.8"/></g>
+    <g transform="translate(390 56)" color="#4a0210" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle r="2.8"/><path d="M0 -8 L1.6 -5.6 L4.6 -6.6 L4.9 -3.4 L7.9 -2 L6.2 0.6 L7.6 3.4 L4.5 4.4 L3.8 7.5 L0.9 6.3 L-1.8 8 L-3.2 5.2 L-6.4 5.3 L-6 2.1 L-8 0 L-6 -2.1 L-6.4 -5.3 L-3.2 -5.2 Z"/></g>
+    <g transform="translate(422.7 56)" color="#4a0210" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-1 -6.5 H-5.5 a2 2 0 0 0 -2 2 V5.5 a2 2 0 0 0 2 2 H4.5 a2 2 0 0 0 2 -2 V1"/><path d="M5.2 -7.6 L7.6 -5.2 L0.4 2 L-2.6 2.6 L-2 -0.4 Z"/></g>
+    <rect x="123.3" y="88" width="305.3" height="34.7" rx="5.3" fill="#ffffff" stroke="#c9bfc4" stroke-width="0.8"/>
+    <g transform="translate(230 105.3)" color="#1d1c1d" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 -6.5 C1 -6.5 -2 -3 -3.5 0.5 L-0.5 3.5 C3 2 6.5 -1 6.5 -5.5 Z"/><circle cx="2" cy="-2" r="1.3"/><path d="M-3.5 0.5 L-6.5 0 L-4 -3 H-1 M-0.5 3.5 L0 6.5 L3 4 V1 M-4.5 3 L-7 6.8 L-3.2 4.5"/></g>
+    <text x="244" y="111.3" font-size="15" font-weight="700" fill="#1d1c1d">Upgrade Plan</text>
+    <rect x="115.3" y="138.7" width="321.3" height="26" rx="5.3" fill="#ffffff" stroke="#eadde2" stroke-width="0.8"/>
+    <g transform="translate(128 152)" color="#6a424b" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 -4.5 H1 M-7 0 H-1 M-7 4.5 H-3"/><circle cx="3.5" cy="2" r="3.2"/><path d="M5.8 4.3 L7.5 6"/></g>
+    <text x="139.3" y="156.7" font-size="14" fill="#6a424b">Find a conversation...</text>
+    <g transform="translate(130.7 188.7)" color="#4a0210" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -7 a7 7 0 0 1 0 14 H-7 V0 a7 7 0 0 1 7 -7 Z"/><path d="M-3 -1.5 H3 M-3 2 H1.5"/></g>
+    <text x="146.7" y="194.7" font-size="15" font-weight="700" fill="#4a0210">Threads</text>
+    <g transform="translate(130.7 216)" color="#683b45" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 3 V0 a7 7 0 0 1 14 0 V3"/><rect x="-7.5" y="1" width="4" height="6.5" rx="1.5"/><rect x="3.5" y="1" width="4" height="6.5" rx="1.5"/></g>
+    <text x="146.7" y="222" font-size="15" fill="#683b45">Huddles</text>
+    <g transform="translate(130.7 243.3)" color="#683b45" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6.5 -6.5 L7 0 L-6.5 6.5 L-4.5 0 Z M-4.5 0 H1"/></g>
+    <text x="146.7" y="249.3" font-size="15" fill="#683b45">Drafts &amp; sent</text>
+    <g transform="translate(130.7 270.7)" color="#683b45" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-5.5" y="-7" width="11.5" height="14" rx="2"/><circle cx="0.3" cy="-1.5" r="2"/><path d="M-2.7 3.5 a3 2.6 0 0 1 6 0 M-7 -3.5 h2.5 M-7 0 h2.5 M-7 3.5 h2.5"/></g>
+    <text x="146.7" y="276.7" font-size="15" fill="#683b45">Directories</text>
+    <g transform="translate(414 243.3)" color="#683b45" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 -6 L6 -3.5 L-2.5 5 L-5.5 5.5 L-5 2.5 Z"/></g>
+    <text x="422" y="248.7" font-size="14" fill="#683b45">2</text>
+    <line x1="118.7" y1="295.3" x2="433.3" y2="295.3" stroke="#e3d6db" stroke-width="0.8"/>
+    <g transform="translate(130.7 321.3)" color="#683b45" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -7.5 L2.2 -2.6 L7.5 -2.1 L3.5 1.4 L4.7 6.6 L0 3.9 L-4.7 6.6 L-3.5 1.4 L-7.5 -2.1 L-2.2 -2.6 Z"/></g>
+    <text x="146.7" y="327.3" font-size="15" fill="#683b45">Starred</text>
+    <text x="139.3" y="352" font-size="14" fill="#683b45">Drag and drop important stuff here</text>
+    <g transform="translate(130.7 400.7)" color="#683b45" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-7" y="-7" width="14" height="14" rx="3"/><path d="M-1.8 -4 L-2.8 4 M2.6 -4 L1.6 4 M-4.6 -1.4 H4.6 M-5 1.8 H4"/></g>
+    <text x="146.7" y="406.7" font-size="15" fill="#683b45">Channels</text>
+    <rect x="115.3" y="414.7" width="321.3" height="26.7" rx="4.7" fill="#0b527a"/>
+    <g transform="translate(146 428)" color="#ffffff" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="434" font-size="15" font-weight="700" fill="#ffffff">announcements</text>
+    <g transform="translate(146 455.3)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="461.3" font-size="15" font-weight="700" fill="#4a0210">general</text>
+    <g transform="translate(146 482.5)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="488.5" font-size="15" font-weight="700" fill="#4a0210">help</text>
+    <g transform="translate(146 509.8)" color="#683b45" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-5.5" y="-1" width="11" height="8" rx="2"/><path d="M-3.5 -1 V-3.5 a3.5 3.5 0 0 1 7 0 V-1"/></g>
+    <text x="162" y="515.8" font-size="15" fill="#683b45">cohort11-interns</text>
+    <g transform="translate(146 537.1)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="543.1" font-size="15" font-weight="700" fill="#4a0210">cohort12-interns</text>
+    <g transform="translate(146 564.3)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="570.3" font-size="15" font-weight="700" fill="#4a0210">cohort13-interns</text>
+    <g transform="translate(146 591.6)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="597.6" font-size="15" font-weight="700" fill="#4a0210">industry-news</text>
+    <g transform="translate(146 618.9)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="624.9" font-size="15" font-weight="700" fill="#4a0210">introductions</text>
+    <g transform="translate(146 646.1)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="652.1" font-size="15" font-weight="700" fill="#4a0210">jobs-remote</text>
+    <g transform="translate(146 673.4)" color="#683b45" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="679.4" font-size="15" fill="#683b45">jobs-partner-exclusive</text>
+    <g transform="translate(146 700.7)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="706.7" font-size="15" font-weight="700" fill="#4a0210">jobs-local</text>
+    <g transform="translate(146 727.9)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="733.9" font-size="15" font-weight="700" fill="#4a0210">kudos</text>
+    <g transform="translate(146 755.2)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="761.2" font-size="15" font-weight="700" fill="#4a0210">random</text>
+    <g transform="translate(146 782.5)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="788.5" font-size="15" font-weight="700" fill="#4a0210">recordings</text>
+    <g transform="translate(146 809.7)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="815.7" font-size="15" font-weight="700" fill="#4a0210">self-promo</text>
+    <g transform="translate(146 837)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="843" font-size="15" font-weight="700" fill="#4a0210">service-reference-requests</text>
+    <g transform="translate(146 864.3)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="870.3" font-size="15" font-weight="700" fill="#4a0210">service-cv-reviews</text>
+    <g transform="translate(146 891.5)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="897.5" font-size="15" font-weight="700" fill="#4a0210">track-backend</text>
+    <g transform="translate(146 918.8)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="924.8" font-size="15" font-weight="700" fill="#4a0210">track-data-analysis</text>
+    <g transform="translate(146 946.1)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="952.1" font-size="15" font-weight="700" fill="#4a0210">track-design</text>
+    <g transform="translate(146 973.3)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="979.3" font-size="15" font-weight="700" fill="#4a0210">track-devops</text>
+    <g transform="translate(146 1000.6)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="1006.6" font-size="15" font-weight="700" fill="#4a0210">track-frontend</text>
+    <g transform="translate(146 1027.9)" color="#4a0210" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.3 -6 L-3.6 6 M3.2 -6 L1.9 6 M-6 -2.2 H6 M-6.6 2.4 H5.4"/></g>
+    <text x="162" y="1033.9" font-size="15" font-weight="700" fill="#4a0210">track-product-management</text>
+    <rect x="406.9" y="419.3" width="23.5" height="17.3" rx="8.7" fill="#c01244"/>
+    <text x="418.7" y="432" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">9+</text>
+    <g transform="translate(146 1054)" color="#683b45" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-5 0 H5 M0 -5 V5"/></g>
+    <text x="162" y="1060" font-size="15" fill="#683b45">Add channels</text>
+    <g transform="translate(130.7 1090.7)" color="#683b45" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-1 -6 a5.5 5.5 0 1 1 0 11 H-6.5 V-0.5 a5.5 5.5 0 0 1 5.5 -5.5 Z"/></g>
+    <text x="146.7" y="1096.7" font-size="15" fill="#683b45">Direct messages</text>
+    <rect x="138.7" y="1110.7" width="14.7" height="14.7" rx="2.7" fill="#7b5ea7"/>
+    <text x="146" y="1120.9" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">R</text>
+    <circle cx="152.7" cy="1124" r="3" fill="none" stroke="#683b45" stroke-width="1.2" style="fill:#f3f4f7"/>
+    <text x="162" y="1124" font-size="15" font-weight="700" fill="#4a0210">RAFA THE GREAT</text>
+    <text x="291.6" y="1124" font-size="14" fill="#d9a520">⭐</text>
+    <rect x="407.3" y="1110" width="22.7" height="16" rx="8" fill="#c01244"/>
+    <text x="418.7" y="1122" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="138.7" y="1137.9" width="14.7" height="14.7" rx="2.7" fill="#5b8bd0"/>
+    <text x="146" y="1148.1" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">H</text>
+    <circle cx="152.7" cy="1151.2" r="3" fill="none" stroke="#683b45" stroke-width="1.2" style="fill:#f3f4f7"/>
+    <text x="162" y="1151.2" font-size="15" font-weight="700" fill="#4a0210">Helena Marisol Achterberg</text>
+    <rect x="407.3" y="1137.2" width="22.7" height="16" rx="8" fill="#c01244"/>
+    <text x="418.7" y="1149.2" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="138.7" y="1165.1" width="14.7" height="14.7" rx="2.7" fill="#3a3a3a"/>
+    <text x="146" y="1175.3" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">L</text>
+    <circle cx="152.7" cy="1178.4" r="3" fill="none" stroke="#683b45" stroke-width="1.2" style="fill:#f3f4f7"/>
+    <text x="162" y="1178.4" font-size="15" font-weight="700" fill="#4a0210">Lumenpath</text>
+    <rect x="407.3" y="1164.4" width="22.7" height="16" rx="8" fill="#c01244"/>
+    <text x="418.7" y="1176.4" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="138.7" y="1192.3" width="14.7" height="14.7" rx="2.7" fill="#4e6a87"/>
+    <text x="146" y="1202.5" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">J</text>
+    <circle cx="152.7" cy="1205.6" r="3" fill="none" stroke="#683b45" stroke-width="1.2" style="fill:#f3f4f7"/>
+    <text x="162" y="1205.6" font-size="15" font-weight="700" fill="#4a0210">JRV</text>
+    <rect x="407.3" y="1191.6" width="22.7" height="16" rx="8" fill="#c01244"/>
+    <text x="418.7" y="1203.6" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="138.7" y="1219.5" width="14.7" height="14.7" rx="2.7" fill="#c26a7a"/>
+    <text x="146" y="1229.7" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">N</text>
+    <circle cx="152.7" cy="1232.8" r="3" fill="none" stroke="#683b45" stroke-width="1.2" style="fill:#f3f4f7"/>
+    <text x="162" y="1232.8" font-size="15" font-weight="700" fill="#4a0210">NoraVale</text>
+    <text x="234.2" y="1232.8" font-size="14" fill="#d9a520">✴️</text>
+    <rect x="407.3" y="1218.8" width="22.7" height="16" rx="8" fill="#c01244"/>
+    <text x="418.7" y="1230.8" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="138.7" y="1246.7" width="14.7" height="14.7" rx="2.7" fill="#a0663c"/>
+    <text x="146" y="1256.9" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">I</text>
+    <circle cx="152.7" cy="1260" r="3" fill="none" stroke="#683b45" stroke-width="1.2" style="fill:#f3f4f7"/>
+    <text x="162" y="1260" font-size="15" font-weight="700" fill="#4a0210">Ines Marquardt</text>
+    <rect x="407.3" y="1246" width="22.7" height="16" rx="8" fill="#c01244"/>
+    <text x="418.7" y="1258" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="138.7" y="1273.9" width="14.7" height="14.7" rx="2.7" fill="#d4859a"/>
+    <text x="146" y="1284.1" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">Q</text>
+    <circle cx="152.7" cy="1287.2" r="3" fill="none" stroke="#683b45" stroke-width="1.2" style="fill:#f3f4f7"/>
+    <text x="162" y="1287.2" font-size="15" font-weight="700" fill="#4a0210">quillfox42</text>
+    <rect x="407.3" y="1273.2" width="22.7" height="16" rx="8" fill="#c01244"/>
+    <text x="418.7" y="1285.2" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="138.7" y="1301.1" width="14.7" height="14.7" rx="2.7" fill="#6a8f5a"/>
+    <text x="146" y="1311.3" font-size="8" font-weight="700" fill="#ffffff" text-anchor="middle">T</text>
+    <circle cx="152.7" cy="1314.4" r="3" fill="none" stroke="#683b45" stroke-width="1.2" style="fill:#f3f4f7"/>
+    <text x="162" y="1314.4" font-size="15" font-weight="700" fill="#4a0210">Tobi the roving PM</text>
+    <rect x="407.3" y="1300.4" width="22.7" height="16" rx="8" fill="#c01244"/>
+    <text x="418.7" y="1312.4" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">1</text>
+    <rect x="206.7" y="1306.7" width="140" height="30.7" rx="15.3" fill="#c11343"/>
+    <g transform="translate(221.3 1321.3) scale(0.8)" color="#ffffff" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -6 V6 M-4.5 1.5 L0 6 L4.5 1.5"/></g>
+    <text x="230" y="1326.7" font-size="14" font-weight="700" fill="#ffffff">Unread mentions</text>
+  </g>
+  <g id="main">
+    <path d="M444.7 32 H1219.3 V1333.3 H444.7 Z" fill="#ffffff"/>
+    <g transform="translate(475.3 56)" color="#1d1c1d" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -7.5 L2.2 -2.6 L7.5 -2.1 L3.5 1.4 L4.7 6.6 L0 3.9 L-4.7 6.6 L-3.5 1.4 L-7.5 -2.1 L-2.2 -2.6 Z"/></g>
+    <text x="498.7" y="62.7" font-size="18" font-weight="700" fill="#1d1c1d"># announcements</text>
+    <rect x="952" y="45.3" width="21.3" height="21.3" rx="4" fill="#8e5bb5"/>
+    <text x="962.7" y="59.2" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">H</text>
+    <rect x="952" y="45.3" width="21.3" height="21.3" rx="4" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+    <rect x="968.7" y="45.3" width="21.3" height="21.3" rx="4" fill="#333333"/>
+    <text x="979.3" y="59.2" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">K</text>
+    <rect x="968.7" y="45.3" width="21.3" height="21.3" rx="4" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+    <rect x="985.3" y="45.3" width="21.3" height="21.3" rx="4" fill="#a0663c"/>
+    <text x="996" y="59.2" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">D</text>
+    <rect x="985.3" y="45.3" width="21.3" height="21.3" rx="4" fill="none" stroke="#ffffff" stroke-width="1.3"/>
+    <text x="1009.3" y="60.7" font-size="14" font-weight="700" fill="#454245">10,382</text>
+    <g transform="translate(1076 56)" color="#1d1c1d" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 3 V0 a7 7 0 0 1 14 0 V3"/><rect x="-7.5" y="1" width="4" height="6.5" rx="1.5"/><rect x="3.5" y="1" width="4" height="6.5" rx="1.5"/></g>
+    <g transform="translate(1100 56)" color="#1d1c1d" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-3.5 -1.8 L0 1.8 L3.5 -1.8"/></g>
+    <g transform="translate(1128.7 56)" color="#1d1c1d" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6 4 V-1 a6 6 0 0 1 12 0 V4 l1.5 1.5 H-7.5 Z"/><path d="M-2 7.5 a2 2 0 0 0 4 0"/></g>
+    <g transform="translate(1162.7 56)" color="#1d1c1d" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="-1.5" cy="-1.5" r="5.5"/><path d="M2.5 2.5 L6.5 6.5"/></g>
+    <g transform="translate(1196 56)" color="#1d1c1d" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="0" cy="-5.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="0" cy="0" r="1.3" fill="currentColor" stroke="none"/><circle cx="0" cy="5.5" r="1.3" fill="currentColor" stroke="none"/></g>
+    <g transform="translate(475.3 98)" color="#1d1c1d" stroke="currentColor" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M0 -7 a7 7 0 1 1 -5.5 11.3 L-7 7 L-6.2 3.4 A7 7 0 0 1 0 -7 Z" fill="currentColor"/></g>
+    <text x="487.3" y="103.3" font-size="14" font-weight="700" fill="#1d1c1d">Messages</text>
+    <g transform="translate(568.7 98)" color="#454245" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-6.5" y="-4.5" width="11" height="12" rx="2.5"/><path d="M-3 -4.5 V-5 a2.5 2.5 0 0 1 2.5 -2.5 H4.5 a3 3 0 0 1 3 3 V1.5 a2.5 2.5 0 0 1 -2.5 2.5"/></g>
+    <text x="581.3" y="103.3" font-size="14" font-weight="700" fill="#454245">Files &amp; links</text>
+    <g transform="translate(674.7 98)" color="#454245" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 -7.5 L7.5 -1.5 L5.5 0 L2.5 0.5 L-1 4 L-1.5 6.5 L-7 1 L-4.5 0.5 L-1 -3 L-0.5 -6 Z M-4.2 3.8 L-7.5 7.5"/></g>
+    <text x="686.7" y="103.3" font-size="14" font-weight="700" fill="#454245">Pins</text>
+    <g transform="translate(737.3 98)" color="#454245" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6.5 0 H6.5 M0 -6.5 V6.5"/></g>
+    <rect x="460" y="114" width="83.3" height="2.7" rx="1" fill="#982345"/>
+    <line x1="444.7" y1="117" x2="1219.3" y2="117" stroke="#e5e5e5" stroke-width="0.8"/>
+    <g id="feed" clip-path="url(#feedClip)">
+      <rect x="508" y="91.3" width="693.3" height="104" rx="6.7" fill="#ffffff" stroke="#dddddd" stroke-width="0.8"/>
+      <text x="520" y="128.7" font-size="15" font-weight="700" fill="#1d1c1d">Ready to put your skills to the test? Join Northwind Cohort 15</text>
+      <text x="520" y="150" font-size="14" fill="#454245">Learn from the best in the field and become world-class!</text>
+      <rect x="519.3" y="160.7" width="6" height="14.7" rx="2" fill="none" stroke="#1aa6e0" stroke-width="2.2"/>
+      <text x="543.3" y="169.3" font-size="14" fill="#616061">northwindlabs.example</text>
+      <path d="M1097.3 92 H1194.7 a6.7 6.7 0 0 1 6.7 6.7 V188 a6.7 6.7 0 0 1 -6.7 6.7 H1097.3 Z" fill="#2aa9e8"/>
+      <path d="M1097.3 151.3 c26.7 -20 53.3 -33.3 103.3 -40 V194.7 H1097.3 Z" fill="#7fd0f5"/>
+      <text x="1101.3" y="112.7" font-size="7.5" font-weight="700" fill="#ffffff">build and</text>
+      <text x="1101.3" y="122" font-size="7.5" font-weight="700" fill="#ffffff">ship</text>
+      <text x="1101.3" y="131.3" font-size="7.5" font-weight="700" fill="#ffffff">with AI.</text>
+      <rect x="1101.3" y="138" width="46.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1101.3" y="144" width="42.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1101.3" y="150" width="38.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1101.3" y="156" width="34.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1101.3" y="162" width="30.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1160" y="106" width="34.7" height="74.7" rx="2.7" fill="#ffffff"/>
+      <circle cx="1180" cy="118" r="8" fill="#e0a96d"/>
+      <rect x="1166.7" y="127.3" width="26.7" height="50.7" rx="4" fill="#1d3557"/>
+      <rect x="508" y="201.3" width="45.7" height="24" rx="12" fill="#f2f2f2"/>
+      <text x="517.3" y="218" font-size="13" fill="#1d1c1d">👍</text>
+      <text x="544.4" y="218" font-size="13" fill="#1d1c1d" text-anchor="end">1</text>
+      <rect x="559" y="201.3" width="32" height="24" rx="12" fill="#f2f2f2"/>
+      <g transform="translate(575 213.3)" color="#1d1c1d" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="-1" cy="1" r="6.5"/><path d="M-4 3 a3.4 3 0 0 0 6 0"/><circle cx="-3.3" cy="-0.6" r="0.4" fill="currentColor"/><circle cx="1.3" cy="-0.6" r="0.4" fill="currentColor"/><path d="M5.5 -7.5 V-2.5 M3 -5 H8"/></g>
+      <rect x="506.7" y="234" width="23.3" height="23.3" rx="4" fill="#7a4a3a"/>
+      <text x="518.3" y="249.6" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">D</text>
+      <rect x="533.7" y="234" width="23.3" height="23.3" rx="4" fill="#3d4f8a"/>
+      <text x="545.3" y="249.6" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">O</text>
+      <rect x="560.7" y="234" width="23.3" height="23.3" rx="4" fill="#f4c542"/>
+      <text x="572.3" y="249.6" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle"></text>
+      <rect x="587.7" y="234" width="23.3" height="23.3" rx="4" fill="#6b4a8a"/>
+      <text x="599.3" y="249.6" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">S</text>
+      <rect x="614.7" y="234" width="23.3" height="23.3" rx="4" fill="#0f4c5c"/>
+      <text x="626.3" y="248.9" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">GO</text>
+      <text x="645.7" y="250" font-size="14" font-weight="700" fill="#1264a3">5 replies</text>
+      <line x1="444.7" y1="293.3" x2="1219.3" y2="293.3" stroke="#dddddd" stroke-width="0.8"/>
+      <rect x="723.2" y="279.3" width="220.3" height="28" rx="14" fill="#ffffff" stroke="#dddddd" stroke-width="0.8"/>
+      <text x="828" y="298" font-size="13" font-weight="700" fill="#1d1c1d" text-anchor="middle">Wednesday, September 16th</text>
+      <g transform="translate(926.8 293.3)" color="#1d1c1d" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.5 -1.2 L0 1.3 L2.5 -1.2"/></g>
+      <rect x="464.7" y="320.7" width="34.7" height="34.7" rx="5.3" fill="#2f6f8f"/>
+      <text x="482" y="342.7" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">HB</text>
+      <text x="507.3" y="333.3" font-size="15" font-weight="700" fill="#1d1c1d">Harriet</text>
+      <text x="565.1" y="333.3" font-size="12" fill="#616061">4:24 PM</text>
+      <rect x="643.4" y="342" width="71.3" height="21.3" rx="2.7" fill="#fff5d2"/>
+      <text x="507.3" y="356" font-size="15" fill="#1d1c1d">Heads up, everyone! <tspan font-weight="400">@channel</tspan> 🚨</text>
+      <text x="507.3" y="385.3" font-size="15" fill="#1d1c1d">We’re excited to announce that we’ll be moving this partner community to <tspan font-weight="700">Harbor</tspan> - our very own</text>
+      <text x="507.3" y="407.3" font-size="15" fill="#1d1c1d">community platform and a home for all of our tracks.</text>
+      <text x="507.3" y="436.7" font-size="15" fill="#1d1c1d">For those who don’t know, <tspan font-weight="700">Harbor (formerly Dock)</tspan> is one of the tools built by interns in our Cohorts</text>
+      <text x="507.3" y="458.7" font-size="15" fill="#1d1c1d">11, 12 &amp; 14. And now, it’s finally ready for us to use! 🎉</text>
+      <text x="507.3" y="480.7" font-size="15" fill="#1d1c1d">Harbor will work very similarly to how this community works now, so you’ll keep your channels and other</text>
+      <text x="507.3" y="502.7" font-size="15" fill="#1d1c1d">interactions - just in a new space.</text>
+      <text x="507.3" y="532" font-size="15" fill="#1d1c1d">Invites will start going out from today and continue through next week. If we have any open requests, or</text>
+      <text x="507.3" y="554" font-size="15" fill="#1d1c1d">unfinished discussions, we'd have them there. Also, if you notice any bugs or want to make suggestions</text>
+      <text x="507.3" y="576" font-size="15" fill="#1d1c1d">to improve the features, you can let us know there. Thank you.</text>
+      <text x="507.3" y="605.3" font-size="15" fill="#1d1c1d">This is a big win for all of us so.. Congratulations to us! 🕺</text>
+      <text x="507.3" y="627.3" font-size="15" fill="#1d1c1d">See you on Harbor!</text>
+      <rect x="508" y="636" width="45.7" height="24" rx="12" fill="#f2f2f2"/>
+      <text x="517.3" y="652.7" font-size="13" fill="#1d1c1d">❤️</text>
+      <text x="544.4" y="652.7" font-size="13" fill="#1d1c1d" text-anchor="end">4</text>
+      <rect x="559" y="636" width="61.7" height="24" rx="12" fill="#f2f2f2"/>
+      <text x="568.4" y="652.7" font-size="13" fill="#1d1c1d">👍🏽👍</text>
+      <text x="611.4" y="652.7" font-size="13" fill="#1d1c1d" text-anchor="end">6</text>
+      <rect x="626" y="636" width="32" height="24" rx="12" fill="#f2f2f2"/>
+      <g transform="translate(642 648)" color="#1d1c1d" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="-1" cy="1" r="6.5"/><path d="M-4 3 a3.4 3 0 0 0 6 0"/><circle cx="-3.3" cy="-0.6" r="0.4" fill="currentColor"/><circle cx="1.3" cy="-0.6" r="0.4" fill="currentColor"/><path d="M5.5 -7.5 V-2.5 M3 -5 H8"/></g>
+      <rect x="506.7" y="668" width="23.3" height="23.3" rx="4" fill="#1d3d3a"/>
+      <text x="518.3" y="682.9" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">IC</text>
+      <rect x="533.7" y="668" width="23.3" height="23.3" rx="4" fill="#111111"/>
+      <text x="545.3" y="683.6" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">W</text>
+      <rect x="560.7" y="668" width="23.3" height="23.3" rx="4" fill="#5a3a2a"/>
+      <text x="572.3" y="683.6" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">B</text>
+      <rect x="587.7" y="668" width="23.3" height="23.3" rx="4" fill="#3a4a6a"/>
+      <text x="599.3" y="683.6" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">F</text>
+      <text x="618.7" y="684" font-size="14" font-weight="700" fill="#1264a3">4 replies</text>
+      <rect x="464.7" y="708" width="34.7" height="34.7" rx="5.3" fill="#2f6f8f"/>
+      <text x="482" y="730" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">HB</text>
+      <text x="507.3" y="720.7" font-size="15" font-weight="700" fill="#1d1c1d">Harriet</text>
+      <text x="565.1" y="720.7" font-size="12" fill="#616061">4:25 PM</text>
+      <text x="507.3" y="743.3" font-size="15" fill="#1d1c1d">Also, you can build a product like Harbor using AI even if you're not a developer. That's what you'll learn in</text>
+      <rect x="796.5" y="751.3" width="49.1" height="21.3" rx="2.7" fill="#fff5d2"/>
+      <text x="507.3" y="765.3" font-size="15" fill="#1d1c1d">Cohort 15. register <tspan fill="#1264a3">here</tspan> if you're interested. @here <tspan font-size="13" fill="#888888">(edited)</tspan></text>
+      <rect x="508" y="774.7" width="693.3" height="104" rx="6.7" fill="#ffffff" stroke="#dddddd" stroke-width="0.8"/>
+      <text x="520" y="812" font-size="15" font-weight="700" fill="#1d1c1d">Ready to put your skills to the test? Join Northwind Cohort 15</text>
+      <text x="520" y="833.3" font-size="14" fill="#454245">Learn from the best in the field and become world-class!</text>
+      <rect x="519.3" y="844" width="6" height="14.7" rx="2" fill="none" stroke="#1aa6e0" stroke-width="2.2"/>
+      <text x="543.3" y="852.7" font-size="14" fill="#616061">northwindlabs.example</text>
+      <path d="M1097.3 775.3 H1194.7 a6.7 6.7 0 0 1 6.7 6.7 V871.3 a6.7 6.7 0 0 1 -6.7 6.7 H1097.3 Z" fill="#2aa9e8"/>
+      <path d="M1097.3 834.7 c26.7 -20 53.3 -33.3 103.3 -40 V878 H1097.3 Z" fill="#7fd0f5"/>
+      <text x="1101.3" y="796" font-size="7.5" font-weight="700" fill="#ffffff">build and</text>
+      <text x="1101.3" y="805.3" font-size="7.5" font-weight="700" fill="#ffffff">ship</text>
+      <text x="1101.3" y="814.7" font-size="7.5" font-weight="700" fill="#ffffff">with AI.</text>
+      <rect x="1101.3" y="821.3" width="46.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1101.3" y="827.3" width="42.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1101.3" y="833.3" width="38.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1101.3" y="839.3" width="34.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1101.3" y="845.3" width="30.7" height="2" rx="1" fill="#d6f1ff"/>
+      <rect x="1160" y="789.3" width="34.7" height="74.7" rx="2.7" fill="#ffffff"/>
+      <circle cx="1180" cy="801.3" r="8" fill="#e0a96d"/>
+      <rect x="1166.7" y="810.7" width="26.7" height="50.7" rx="4" fill="#1d3557"/>
+      <rect x="508" y="884" width="45.7" height="24" rx="12" fill="#f2f2f2"/>
+      <text x="517.3" y="900.7" font-size="13" fill="#1d1c1d">❤️</text>
+      <text x="544.4" y="900.7" font-size="13" fill="#1d1c1d" text-anchor="end">5</text>
+      <rect x="559" y="884" width="45.7" height="24" rx="12" fill="#f2f2f2"/>
+      <text x="568.4" y="900.7" font-size="13" fill="#1d1c1d">🕺</text>
+      <text x="595.4" y="900.7" font-size="13" fill="#1d1c1d" text-anchor="end">4</text>
+      <rect x="610" y="884" width="45.7" height="24" rx="12" fill="#f2f2f2"/>
+      <text x="619.4" y="900.7" font-size="13" fill="#1d1c1d">🙌</text>
+      <text x="646.4" y="900.7" font-size="13" fill="#1d1c1d" text-anchor="end">2</text>
+      <rect x="661.1" y="884" width="32" height="24" rx="12" fill="#f2f2f2"/>
+      <g transform="translate(677.1 896)" color="#1d1c1d" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="-1" cy="1" r="6.5"/><path d="M-4 3 a3.4 3 0 0 0 6 0"/><circle cx="-3.3" cy="-0.6" r="0.4" fill="currentColor"/><circle cx="1.3" cy="-0.6" r="0.4" fill="currentColor"/><path d="M5.5 -7.5 V-2.5 M3 -5 H8"/></g>
+      <rect x="506.7" y="916.7" width="23.3" height="23.3" rx="4" fill="#2e2e3a"/>
+      <text x="518.3" y="932.3" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">A</text>
+      <rect x="533.7" y="916.7" width="23.3" height="23.3" rx="4" fill="#5a7a9a"/>
+      <text x="545.3" y="932.3" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">Y</text>
+      <rect x="560.7" y="916.7" width="23.3" height="23.3" rx="4" fill="#c9a27a"/>
+      <text x="572.3" y="932.3" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">P</text>
+      <rect x="587.7" y="916.7" width="23.3" height="23.3" rx="4" fill="#2a4d8f"/>
+      <text x="599.3" y="932.3" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle"></text>
+      <rect x="614.7" y="916.7" width="23.3" height="23.3" rx="4" fill="#1d1c1d"/>
+      <text x="626.3" y="931.6" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">+2</text>
+      <text x="645.7" y="932.7" font-size="14" font-weight="700" fill="#1264a3">7 replies</text>
+      <rect x="464.7" y="956.7" width="34.7" height="34.7" rx="5.3" fill="#2f6f8f"/>
+      <text x="482" y="978.7" font-size="13" font-weight="700" fill="#ffffff" text-anchor="middle">HB</text>
+      <text x="507.3" y="969.3" font-size="15" font-weight="700" fill="#1d1c1d">Harriet</text>
+      <text x="565.1" y="969.3" font-size="12" fill="#616061">4:36 PM</text>
+      <rect x="949.6" y="977.3" width="71.3" height="21.3" rx="2.7" fill="#fff5d2"/>
+      <text x="507.3" y="991.3" font-size="15" fill="#1d1c1d">If you face any issue while signing in, please do well to let us know. @channel</text>
+      <rect x="506.7" y="1001.3" width="23.3" height="23.3" rx="4" fill="#4a2a6a"/>
+      <text x="518.3" y="1017" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle"></text>
+      <rect x="533.7" y="1001.3" width="23.3" height="23.3" rx="4" fill="#e8681f"/>
+      <text x="545.3" y="1017" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">U</text>
+      <rect x="560.7" y="1001.3" width="23.3" height="23.3" rx="4" fill="#d8dde6"/>
+      <text x="572.3" y="1017" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">C</text>
+      <rect x="587.7" y="1001.3" width="23.3" height="23.3" rx="4" fill="#3a2a1a"/>
+      <text x="599.3" y="1017" font-size="11" font-weight="700" fill="#ffffff" text-anchor="middle">Z</text>
+      <rect x="614.7" y="1001.3" width="23.3" height="23.3" rx="4" fill="#2e4057"/>
+      <text x="626.3" y="1016.2" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">9+</text>
+      <text x="645.7" y="1017.3" font-size="14" font-weight="700" fill="#1264a3">20 replies</text>
+      <g id="upsell">
+        <rect x="464.7" y="1054" width="736.7" height="114" rx="8" fill="#f5ede5" stroke="#e1d8cd" stroke-width="0.8"/>
+        <text x="484.7" y="1083.3" font-size="15" font-weight="700" fill="#1d1c1d">Save time catching up</text>
+        <rect x="649.7" y="1066.7" width="30.7" height="20" rx="3.3" fill="#823888"/>
+        <text x="665" y="1080.7" font-size="12" font-weight="700" fill="#ffffff" text-anchor="middle">Plus</text>
+        <g transform="translate(1174 1074.7)" color="#1d1c1d" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-4.5 -4.5 L4.5 4.5 M4.5 -4.5 L-4.5 4.5"/></g>
+        <text x="484.7" y="1105.3" font-size="15" fill="#1d1c1d">With the Plus plan, you can use AI to summarize all the unread messages in this channel.</text>
+        <rect x="484.7" y="1121.3" width="116.7" height="34.7" rx="4" fill="#007a5a"/>
+        <text x="542.7" y="1144" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle">Start Free Trial</text>
+        <text x="613.3" y="1144" font-size="15" fill="#1264a3">Learn More</text>
+      </g>
+      <g id="composer">
+        <rect x="464.7" y="1204" width="736.7" height="114" rx="6.7" fill="#ffffff" stroke="#d6d6d6" stroke-width="0.8"/>
+        <path d="M465.3 1241.3 V1211.3 a6.7 6.7 0 0 1 6.7 -6.7 H1194 a6.7 6.7 0 0 1 6.7 6.7 V1241.3 Z" fill="#f8f8f8"/>
+        <g transform="translate(482.7 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-4.5 -7 H1.5 a3.4 3.4 0 0 1 0 6.8 H-4.5 Z M-4.5 -0.2 H2.5 a3.6 3.6 0 0 1 0 7.2 H-4.5 Z"/></g>
+        <g transform="translate(513.3 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-1 -7 H5 M-5 7 H1 M2 -7 L-2 7"/></g>
+        <g transform="translate(544.7 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-4.5 -7 V0 a4.5 4.5 0 0 0 9 0 V-7 M-5.5 7 H5.5"/></g>
+        <g transform="translate(576 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 0.5 H7 M4.5 -4 a4.5 3.2 0 0 0 -9 0 c0 2 2 3 4.5 3.5 M-4.8 4 a4.6 3.3 0 0 0 9.2 0"/></g>
+        <g transform="translate(605.3 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M1 -6.5 V6.5 M4.5 -6.5 V6.5 M6.5 -6.5 H-1.5 a3.6 3.6 0 0 0 0 7.2 H1"/></g>
+        <g transform="translate(662 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-1 1 a3.2 3.2 0 0 0 4.6 0 l2.8 -2.8 a3.2 3.2 0 0 0 -4.6 -4.6 l-1 1 M1 -1 a3.2 3.2 0 0 0 -4.6 0 l-2.8 2.8 a3.2 3.2 0 0 0 4.6 4.6 l1 -1"/></g>
+        <g transform="translate(693.3 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-1.5 -4.5 H7 M-1.5 0.5 H7 M-1.5 5.5 H7"/><path d="M-6.5 -6 L-5.5 -6.5 V-2.5 M-7 1.5 a1.1 1.1 0 1 1 1.8 1 L-7 4.5 H-5" stroke-width="0.9"/></g>
+        <g transform="translate(724.7 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-1.5 -4.5 H7 M-1.5 0.5 H7 M-1.5 5.5 H7"/><circle cx="-5.5" cy="-4.5" r="0.5"/><circle cx="-5.5" cy="0.5" r="0.5"/><circle cx="-5.5" cy="5.5" r="0.5"/></g>
+        <g transform="translate(764 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6 -6.5 V6.5 M-2 -4.5 H6.5 M-2 0.5 H6.5 M-2 5.5 H3.5"/></g>
+        <g transform="translate(795.3 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-3.5 -4 L-7.5 0 L-3.5 4 M3.5 -4 L7.5 0 L3.5 4 M1.2 -5 L-1.2 5"/></g>
+        <g transform="translate(826.7 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-3 -6.5 H-6 a1.5 1.5 0 0 0 -1.5 1.5 V5.5 a1.5 1.5 0 0 0 1.5 1.5 H6 a1.5 1.5 0 0 0 1.5 -1.5 V-5 a1.5 1.5 0 0 0 -1.5 -1.5 H3"/><path d="M-2 -7.5 L-3.5 -5.5 L-2 -3.5 M2 -7.5 L3.5 -5.5 L2 -3.5 M0.6 -8.5 L-0.6 -2.5" stroke-width="1"/></g>
+        <g transform="translate(858 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 0 H7 M-5 -6 H5 a1.5 1.5 0 0 1 1.5 1.5 V-3 M-5 6 H5 a1.5 1.5 0 0 0 1.5 -1.5 V3 M-6.5 -3 V-4.5 a1.5 1.5 0 0 1 1.5 -1.5 M-6.5 3 V4.5 a1.5 1.5 0 0 0 1.5 1.5"/></g>
+        <g transform="translate(622 1224)" color="#a0a0a0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.5 -1.2 L0 1.3 L2.5 -1.2"/></g>
+        <line x1="642" y1="1214.7" x2="642" y2="1233.3" stroke="#dddddd" stroke-width="1"/>
+        <line x1="744.7" y1="1214.7" x2="744.7" y2="1233.3" stroke="#dddddd" stroke-width="1"/>
+        <text x="476.7" y="1266" font-size="15" fill="#5d5d5d">Message #announcements</text>
+        <circle cx="484.7" cy="1298" r="12.7" fill="#efefef"/>
+        <g transform="translate(484.7 1298)" color="#3a3a3a" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-6.5 0 H6.5 M0 -6.5 V6.5"/></g>
+        <text x="513.3" y="1302.7" font-size="16" fill="#3a3a3a" text-anchor="middle" text-decoration="underline">Aa</text>
+        <g transform="translate(544.7 1298)" color="#3a3a3a" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle r="7.5"/><path d="M-3.5 2 a4 3.5 0 0 0 7 0"/><circle cx="-2.6" cy="-2" r="0.4" fill="currentColor"/><circle cx="2.6" cy="-2" r="0.4" fill="currentColor"/></g>
+        <g transform="translate(576 1298)" color="#3a3a3a" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle r="3"/><path d="M3 0 v1.5 a2.2 2.2 0 0 0 4.4 0 V0 a7.4 7.4 0 1 0 -3 6"/></g>
+        <g transform="translate(618 1298)" color="#3a3a3a" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-7.5" y="-5" width="11" height="10" rx="2"/><path d="M3.5 -1.5 L7.5 -4 V4 L3.5 1.5"/></g>
+        <g transform="translate(648.7 1298)" color="#3a3a3a" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-2.5" y="-7.5" width="5" height="9.5" rx="2.5"/><path d="M-5.5 -0.5 a5.5 5.5 0 0 0 11 0 M0 5 V7.5"/></g>
+        <g transform="translate(692.7 1298)" color="#3a3a3a" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"><rect x="-7" y="-7" width="14" height="14" rx="2.5"/><path d="M2.5 -4 L-2.5 4"/></g>
+        <line x1="597.3" y1="1288.7" x2="597.3" y2="1307.3" stroke="#dddddd" stroke-width="1"/>
+        <line x1="670.7" y1="1288.7" x2="670.7" y2="1307.3" stroke="#dddddd" stroke-width="1"/>
+        <g transform="translate(1151.3 1298)" color="#b0b0b0" stroke="currentColor" stroke-width="1" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-7 -6.5 L7.5 0 L-7 6.5 L-4.5 0 Z" fill="currentColor"/></g>
+        <line x1="1168" y1="1288.7" x2="1168" y2="1307.3" stroke="#e6e6e6" stroke-width="1"/>
+        <g transform="translate(1181.3 1298)" color="#b0b0b0" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-2.5 -1.2 L0 1.3 L2.5 -1.2"/></g>
+      </g>
+    </g>
+    <rect x="752" y="124" width="161.3" height="24.7" rx="12.3" fill="#1164a3"/>
+    <g transform="translate(770 136) scale(0.8)" color="#ffffff" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M0 6 V-6 M-4.5 -1.5 L0 -6 L4.5 -1.5"/></g>
+    <text x="780" y="140.7" font-size="13.5" font-weight="700" fill="#ffffff">11 new messages</text>
+    <g transform="translate(899.3 136)" color="#ffffff" stroke="currentColor" stroke-width="1.4" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-4.5 -4.5 L4.5 4.5 M4.5 -4.5 L-4.5 4.5"/></g>
+  </g>
+</svg>

@@ -5,6 +5,7 @@ import 'package:zedu/features/features.dart';
 
 class MockChannelRepository extends Mock implements ChannelRepository {}
 
+/// The signed-in user; reaction pills highlight the ones they reacted with.
 class _FakeAuthNotifier extends AuthNotifier {
   @override
   AuthState build() => AuthState(
@@ -90,6 +91,7 @@ void main() {
     WidgetTester tester, [
     Result<List<ChannelMessage>>? legacy,
     FakeChatHistoryNotifier? chatNotifier,
+    int unreadCount = 0,
   ]) async {
     if (legacy != null) {
       stubPage(1, switch (legacy) {
@@ -105,16 +107,18 @@ void main() {
         overrides: [
           channelRepositoryProvider.overrideWithValue(repository),
           authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+          workspaceProvider.overrideWith(_FakeWorkspaceNotifier.new),
           chatHistoryProvider.overrideWith(
             (ref, channelId) => chatNotifier ?? fakeChatHistory,
           ),
         ],
         retry: (_, _) => null,
         child: buildTestMaterialApp(
-          const Scaffold(
+          Scaffold(
             body: ChannelMessageList(
               channelId: 'ch-1',
-              empty: Text('Welcome to #general'),
+              empty: const Text('Welcome to #general'),
+              unreadCount: unreadCount,
             ),
           ),
         ),
@@ -138,6 +142,87 @@ void main() {
       tester.getTopLeft(find.text('oldest')).dy,
       lessThan(tester.getTopLeft(find.text('newest')).dy),
     );
+  });
+
+  testWidgets('a message with replies shows the Slack replies row', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page([
+        ChannelMessage(
+          id: 't-1',
+          threadId: 't-1',
+          senderName: 'mark',
+          text: 'Please migrate',
+          replyCount: 4,
+          lastReplyAt: DateTime.now().subtract(const Duration(hours: 3)),
+          repliers: const [
+            ChannelReplier(name: 'Kenny', userId: 'u-2'),
+            ChannelReplier(name: 'mark', userId: 'u-1'),
+          ],
+        ),
+        const ChannelMessage(
+          id: 't-2',
+          threadId: 't-2',
+          senderName: 'Ada',
+          text: 'No replies',
+        ),
+      ]),
+    );
+    await pumpList(tester);
+
+    expect(find.byKey(const Key('thread_replies_row')), findsOneWidget);
+    expect(find.text('4 replies'), findsOneWidget);
+    final row = find.byKey(const Key('thread_replies_row'));
+    expect(
+      find.descendant(of: row, matching: find.byType(AppAvatar)),
+      findsNWidgets(2),
+    );
+    final label = tester.widget<Text>(find.text('4 replies'));
+    expect(label.style?.color, AppPalette.light.mention);
+
+    final gesture = await hoverOver(tester, find.text('4 replies'));
+    expect(find.text('Last reply 3 hours ago'), findsOneWidget);
+    await gesture.removePointer();
+  });
+
+  testWidgets('the replies row and Reply in thread open the thread', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page(const [
+        ChannelMessage(
+          id: 't-1',
+          threadId: 't-1',
+          senderName: 'mark',
+          text: 'Please migrate',
+          replyCount: 1,
+        ),
+        ChannelMessage(
+          id: 't-2',
+          threadId: 't-2',
+          senderName: 'Ada',
+          text: 'Other',
+        ),
+      ]),
+    );
+    await pumpList(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChannelMessageList)),
+    );
+
+    await tester.tap(find.text('1 reply'));
+    await tester.pump();
+    expect(container.read(openThreadProvider)?.threadId, 't-1');
+    expect(container.read(openThreadProvider)?.channelId, 'ch-1');
+
+    final gesture = await hoverOver(tester, find.text('Other'));
+    await tester.tap(find.byTooltip('Reply in thread'));
+    await tester.pump();
+    expect(container.read(openThreadProvider)?.threadId, 't-2');
+    await gesture.removePointer();
   });
 
   testWidgets('opens a URL in a message when it is tapped', (tester) async {
@@ -196,6 +281,55 @@ void main() {
     expect(find.text('oldest'), findsOneWidget);
     verify(() => repository.fetchChannelMessages('ch-1', page: 2)).called(1);
     expect(find.byType(CircularProgressIndicator), findsNothing);
+  });
+
+  testWidgets('workspace search loads and highlights an older channel result', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page([
+        for (var index = 0; index < 30; index++)
+          ChannelMessage(
+            id: 'recent-$index',
+            senderName: 'Ada',
+            text: 'recent $index',
+          ),
+      ], hasMore: true),
+    );
+    stubPage(
+      2,
+      _page(const [
+        ChannelMessage(
+          id: 'old-hit',
+          senderName: 'Ada',
+          text: 'Exact older match',
+        ),
+      ]),
+    );
+    await pumpList(tester);
+    expect(find.text('Exact older match'), findsNothing);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChannelMessageList)),
+    );
+    container
+        .read(messageSearchTargetProvider.notifier)
+        .open('ch-1', 'old-hit');
+    await tester.pumpAndSettle();
+    final exact = find.text('Exact older match');
+    expect(exact, findsOneWidget);
+    expect(exact.hitTestable(), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: exact,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ColoredBox && widget.key is GlobalKey,
+        ),
+      ),
+      findsOneWidget,
+    );
+    verify(() => repository.fetchChannelMessages('ch-1', page: 2)).called(1);
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('shows an inline retry when an older page fails', (tester) async {
@@ -282,6 +416,85 @@ void main() {
       expect(fakeChatHistory.retriedMessageId, 'failed-msg-1');
     },
   );
+
+  group('unread messages', () {
+    // Newest first, as the server sends them: 'msg N' is the newest.
+    Success<List<ChannelMessage>> messages(int n) => Success([
+      for (var i = n; i >= 1; i--)
+        ChannelMessage(senderName: 'Ada', text: 'msg $i'),
+    ]);
+
+    Future<void> pumpUnread(
+      WidgetTester tester,
+      Result<List<ChannelMessage>> r, {
+      int unreadCount = 0,
+    }) => pumpList(tester, r, null, unreadCount);
+
+    const divider = 'New messages';
+    final jump = find.byKey(const ValueKey('jump-to-first-unread'));
+
+    testWidgets('marks where the unread messages start', (tester) async {
+      await pumpUnread(tester, messages(5), unreadCount: 3);
+
+      // Unread: msg 5, msg 4, msg 3. The divider sits between msg 2 and msg 3.
+      expect(find.text(divider), findsOneWidget);
+      final dividerY = tester.getTopLeft(find.text(divider)).dy;
+      expect(tester.getTopLeft(find.text('msg 2')).dy, lessThan(dividerY));
+      expect(dividerY, lessThan(tester.getTopLeft(find.text('msg 3')).dy));
+    });
+
+    testWidgets('shows no divider when nothing was unread', (tester) async {
+      await pumpUnread(tester, messages(5));
+
+      expect(find.text(divider), findsNothing);
+      expect(jump, findsNothing);
+    });
+
+    testWidgets('a few unread messages get the divider but no jump button', (
+      tester,
+    ) async {
+      await pumpUnread(tester, messages(30), unreadCount: 3);
+
+      expect(find.text(divider), findsOneWidget);
+      expect(jump, findsNothing);
+    });
+
+    testWidgets('many unread messages offer a jump to the first one', (
+      tester,
+    ) async {
+      await pumpUnread(tester, messages(40), unreadCount: 25);
+
+      // The first unread message is msg 16, far above what is on screen.
+      expect(jump, findsOneWidget);
+      expect(find.text('Jump to first unread · 25 new'), findsOneWidget);
+      final viewportHeight = tester.view.physicalSize.height;
+      expect(
+        find.text('msg 16'),
+        findsNothing,
+        reason: 'the first unread message is far above what is on screen',
+      );
+
+      await tester.tap(jump);
+      await tester.pumpAndSettle();
+
+      final y = tester.getTopLeft(find.text('msg 16')).dy;
+      expect(y, inInclusiveRange(0, viewportHeight));
+      expect(jump, findsNothing);
+      expect(find.text(divider), findsOneWidget);
+    });
+
+    testWidgets('more unread than loaded puts the divider at the very top', (
+      tester,
+    ) async {
+      await pumpUnread(tester, messages(5), unreadCount: 50);
+
+      expect(find.text(divider), findsOneWidget);
+      expect(jump, findsOneWidget);
+      // Nothing is above the divider: it is above the oldest loaded message.
+      final dividerY = tester.getTopLeft(find.text(divider)).dy;
+      expect(dividerY, lessThan(tester.getTopLeft(find.text('msg 1')).dy));
+    });
+  });
 
   group('attachments rendering (#2681)', () {
     testWidgets('renders file attachment chip in channel message', (
@@ -552,6 +765,46 @@ void main() {
       expect(top('Yesterday'), lessThan(top('Today')));
     });
 
+    testWidgets('pins the day being read while its divider is scrolled away', (
+      tester,
+    ) async {
+      // Newest first; ten minutes apart so none group.
+      final messages = [
+        for (var i = 0; i < 30; i++)
+          ChannelMessage(
+            senderName: 'Ada',
+            text: 'today $i',
+            createdAt: today.add(Duration(minutes: 10 * (30 - i))),
+          ),
+        for (var i = 0; i < 30; i++)
+          ChannelMessage(
+            senderName: 'Ada',
+            text: 'yesterday $i',
+            createdAt: yesterday.add(Duration(minutes: 10 * (30 - i))),
+          ),
+      ];
+      await pumpList(tester, Success(messages));
+      await tester.pump();
+
+      final pinned = find.byKey(const Key('pinned_day_label'));
+      // At the newest end, Today's divider is far above: Today is pinned.
+      expect(
+        find.descendant(of: pinned, matching: find.text('Today')),
+        findsOneWidget,
+      );
+      // A pill around its label, not a bar across the list.
+      expect(tester.getSize(pinned).width, lessThan(120));
+      expect(tester.getSize(pinned).height, 30);
+
+      // Scrolled back to the oldest message, its own divider is in view.
+      // Twice: the list's extent estimate grows as older items are built.
+      for (var i = 0; i < 2; i++) {
+        await tester.drag(find.byType(ListView), const Offset(0, 20000));
+        await tester.pumpAndSettle();
+      }
+      expect(pinned, findsNothing);
+    });
+
     testWidgets('no divider for messages without a time', (tester) async {
       await pumpList(
         tester,
@@ -581,11 +834,11 @@ void main() {
     test('the date from a week ago, with the year only when not this year', () {
       expect(
         channelDayLabel(DateTime(2026, 10, 28), now: now),
-        'Wednesday, Oct 28',
+        'Wednesday, October 28',
       );
       expect(
         channelDayLabel(DateTime(2025, 12, 31), now: now),
-        'Wednesday, Dec 31, 2025',
+        'Wednesday, December 31, 2025',
       );
     });
   });
@@ -621,9 +874,59 @@ void main() {
       ).thenAnswer((_) async => const Success(null));
     });
 
+    testWidgets('a received message offers forwarding and no edit actions', (
+      tester,
+    ) async {
+      await pumpList(
+        tester,
+        const Success([
+          ChannelMessage(
+            id: 'received-id',
+            senderName: 'Ada',
+            text: 'A message to forward',
+            media: [
+              {'file_name': 'notes.pdf', 'url': 'https://files.test/notes.pdf'},
+            ],
+          ),
+        ]),
+      );
+
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      expect(find.text('Forward message'), findsOneWidget);
+      expect(find.text('Forward notes.pdf'), findsOneWidget);
+      expect(find.text('Edit message'), findsNothing);
+      expect(find.text('Delete message'), findsNothing);
+    });
+
+    testWidgets('a loaded message the server marks "success" still offers '
+        'forwarding', (tester) async {
+      await pumpList(
+        tester,
+        Success([
+          ChannelMessage.fromJson({
+            'thread_id': 'loaded-id',
+            'full_name': 'Ada',
+            'message': 'Loaded from the server',
+            'status': 'success',
+          }),
+        ]),
+      );
+
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
+      await tester.tap(actions);
+      await tester.pumpAndSettle();
+      expect(find.text('Forward message'), findsOneWidget);
+    });
+
     testWidgets('only your own messages get the actions menu', (tester) async {
       await pumpList(tester, const Success([mine, theirs]));
 
+      // The menu sits in the hover toolbar, so it shows on hover only.
+      final mouse = await hoverOver(tester, find.text('not yours'));
+      expect(actions, findsNothing);
+      await hoverOver(tester, find.text('my typo'), mouse);
       expect(actions, findsOneWidget);
       expect(
         find.descendant(
@@ -642,6 +945,7 @@ void main() {
     ) async {
       await pumpList(tester, const Success([mine]));
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit message'));
@@ -666,6 +970,7 @@ void main() {
     testWidgets('Delete asks first, then deletes and reloads', (tester) async {
       await pumpList(tester, const Success([mine]));
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete message'));
@@ -685,6 +990,7 @@ void main() {
     testWidgets('cancelling the delete changes nothing', (tester) async {
       await pumpList(tester, const Success([mine]));
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Delete message'));
@@ -710,6 +1016,7 @@ void main() {
       ).thenAnswer((_) async => const Failure(ApiFailure(message: 'offline')));
       await pumpList(tester, const Success([mine]));
 
+      await hoverOver(tester, find.byType(ChannelMessageTile).first);
       await tester.tap(actions);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Edit message'));
@@ -728,6 +1035,33 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
     });
+  });
+
+  testWidgets('a follow-up from the same sender shows no second header', (
+    tester,
+  ) async {
+    final at = DateTime(2026, 12, 5, 10);
+    await pumpList(
+      tester,
+      Success([
+        ChannelMessage(
+          senderName: 'Ada',
+          text: 'first line',
+          userId: 'u-2',
+          createdAt: at,
+        ),
+        ChannelMessage(
+          senderName: 'Ada',
+          text: 'second line',
+          userId: 'u-2',
+          createdAt: at.add(const Duration(minutes: 1)),
+        ),
+      ]),
+    );
+
+    expect(find.text('first line'), findsOneWidget);
+    expect(find.text('second line'), findsOneWidget);
+    expect(find.byType(AppAvatar), findsOneWidget);
   });
 
   const reactedMessage = ChannelMessage(
@@ -809,8 +1143,8 @@ void main() {
       find.ancestor(of: find.text('🔥'), matching: find.byType(Material)).first,
     );
 
-    expect(thumbsPill.color, colors.primary);
-    expect(firePill.color, colors.background);
+    expect(thumbsPill.color, colors.primaryBg);
+    expect(firePill.color, colors.textPrimary.withValues(alpha: 0.05));
   });
 
   testWidgets('the add-reaction button opens the picker and reacts (#2684)', (
@@ -860,4 +1194,90 @@ void main() {
     expect(find.text('Optimistic message'), findsOneWidget);
     expect(find.byIcon(Icons.add_reaction_outlined), findsNothing);
   });
+
+  testWidgets('shows a system notice as a slim line without an avatar', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page([
+        ChannelMessage.fromJson({
+          'thread_id': 't-2',
+          'type': 'system',
+          'full_name': 'mimi',
+          'message':
+              '<p><span class="mention" data-type="mention" data-id="u-1" '
+              'data-label="mimi">@mimi</span> joined this channel</p>',
+        }),
+        const ChannelMessage(id: 't-1', senderName: 'Ada', text: 'hello'),
+      ]),
+    );
+    await pumpList(tester);
+
+    final notice = find.byType(ChannelSystemNotice);
+    expect(notice, findsOneWidget);
+    expect(find.text('mimi joined this channel'), findsOneWidget);
+    expect(find.textContaining('@mimi'), findsNothing);
+    expect(
+      find.descendant(of: notice, matching: find.byType(AppAvatar)),
+      findsNothing,
+    );
+    // The normal message still gets the full tile.
+    expect(find.byType(ChannelMessageTile), findsOneWidget);
+    expect(find.byType(AppAvatar), findsOneWidget);
+  });
+
+  testWidgets('marks an edited message (edited) next to its time', (
+    tester,
+  ) async {
+    stubPage(
+      1,
+      _page(const [
+        ChannelMessage(id: '2', senderName: 'gold', text: 'new', edited: true),
+        ChannelMessage(id: '1', senderName: 'Ada', text: 'old'),
+      ]),
+    );
+    await pumpList(tester);
+
+    expect(find.textContaining('(edited)', findRichText: true), findsOneWidget);
+  });
+
+  testWidgets('highlights @mentions in a channel message', (tester) async {
+    stubPage(
+      1,
+      _page(const [
+        ChannelMessage(id: '1', senderName: 'Ada', text: 'hey @channel look'),
+      ]),
+    );
+    await pumpList(tester);
+
+    final text = tester.widget<SelectableText>(find.byType(SelectableText));
+    TextSpan? mention;
+    text.textSpan!.visitChildren((span) {
+      if (span is TextSpan && span.text == '@channel') mention = span;
+      return mention == null;
+    });
+    expect(
+      mention?.style?.backgroundColor,
+      AppPalette.light.mentionHighlightBg,
+    );
+  });
+}
+
+/// Moves a mouse over [target], as message actions show only on hover.
+/// Pass the [mouse] from an earlier call to move the same pointer again.
+Future<TestGesture> hoverOver(
+  WidgetTester tester,
+  Finder target, [
+  TestGesture? mouse,
+]) async {
+  var gesture = mouse;
+  if (gesture == null) {
+    gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await gesture.addPointer(location: Offset.zero);
+    addTearDown(gesture.removePointer);
+  }
+  await gesture.moveTo(tester.getCenter(target));
+  await tester.pumpAndSettle();
+  return gesture;
 }
