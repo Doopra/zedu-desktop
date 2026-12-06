@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 
-import '../../../../../helpers/test_material_app.dart';
+import '../../../../../helpers/helpers.dart';
 
 void main() {
   group('ProfileStatusPill', () {
@@ -19,7 +18,7 @@ void main() {
         ),
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFFECFDF5));
+      expect(decoration.color, AppPalette.light.successBg);
     });
 
     testWidgets('renders pending status with neutral amber styling', (
@@ -37,7 +36,7 @@ void main() {
         ),
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFFFFF7ED));
+      expect(decoration.color, AppPalette.light.warningBg);
     });
 
     testWidgets('renders non-active status with capitalization', (
@@ -55,7 +54,7 @@ void main() {
         ),
       );
       final decoration = container.decoration as BoxDecoration;
-      expect(decoration.color, const Color(0xFFFEF2F2));
+      expect(decoration.color, AppPalette.light.errorBg);
     });
 
     testWidgets('handles empty status string without throwing RangeError', (

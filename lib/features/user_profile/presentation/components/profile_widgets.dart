@@ -9,7 +9,7 @@ class ProfileFieldLabel extends StatelessWidget {
     return Text(
       label,
       style: context.textTheme.labelSmall?.copyWith(
-        color: const Color(0xFF6B7280),
+        color: context.colors.textSecondary,
         fontWeight: FontWeight.w500,
       ),
     );
@@ -46,13 +46,13 @@ class SquareIconButton extends StatelessWidget {
             width: size,
             height: size,
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFFE5E7EB)),
+              border: Border.all(color: context.colors.divider),
               borderRadius: BorderRadius.circular(4),
             ),
             child: Icon(
               icon,
               size: size * 0.56,
-              color: const Color(0xFF374151),
+              color: context.colors.textPrimary,
             ),
           ),
         ),
@@ -73,22 +73,23 @@ class ProfileStatusPill extends StatelessWidget {
     final isActive = lower == 'active';
     final isPending = lower == 'pending';
 
+    final colors = context.colors;
     final Color bgColor;
     final Color dotColor;
     final Color textColor;
 
     if (isActive) {
-      bgColor = const Color(0xFFECFDF5);
-      dotColor = const Color(0xFF10B981);
-      textColor = const Color(0xFF065F46);
+      bgColor = colors.successBg;
+      dotColor = colors.presenceActive;
+      textColor = colors.success;
     } else if (isPending) {
-      bgColor = const Color(0xFFFFF7ED);
-      dotColor = const Color(0xFFF59E0B);
-      textColor = const Color(0xFF92400E);
+      bgColor = colors.warningBg;
+      dotColor = colors.warning;
+      textColor = colors.warning;
     } else {
-      bgColor = const Color(0xFFFEF2F2);
-      dotColor = const Color(0xFFEF4444);
-      textColor = const Color(0xFF991B1B);
+      bgColor = colors.errorBg;
+      dotColor = colors.error;
+      textColor = colors.error;
     }
 
     final label = trimmed.isEmpty

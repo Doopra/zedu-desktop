@@ -16,6 +16,10 @@ class AppPalette {
   final Color successBg;
   final Color error;
   final Color errorBg;
+
+  /// Amber for "pending" states: status pill text and dot.
+  final Color warning;
+  final Color warningBg;
   final Color primaryBg;
 
   /// Hover/focus background for profile-menu rows.
@@ -53,6 +57,8 @@ class AppPalette {
     required this.successBg,
     required this.error,
     required this.errorBg,
+    required this.warning,
+    required this.warningBg,
     required this.primaryBg,
     required this.menuHighlight,
     required this.presenceActive,
@@ -79,6 +85,8 @@ class AppPalette {
     successBg: Color(0xFFEFFFF5),
     error: Color(0xFFEF4444),
     errorBg: Color(0xFFFFF1F1),
+    warning: Color(0xFFB45309),
+    warningBg: Color(0xFFFFF7ED),
     primaryBg: Color(0xFFF3EFFF),
     menuHighlight: Color(0xFF371C4B),
     presenceActive: Color(0xFF22C55E),
@@ -105,6 +113,8 @@ class AppPalette {
     successBg: Color(0xFF123626),
     error: Color(0xFFF87171),
     errorBg: Color(0xFF3B1A1A),
+    warning: Color(0xFFFBBF24),
+    warningBg: Color(0xFF3B2A12),
     primaryBg: Color(0xFF2A2650),
     menuHighlight: Color(0xFF371C4B),
     presenceActive: Color(0xFF22C55E),

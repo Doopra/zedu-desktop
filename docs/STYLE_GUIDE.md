@@ -325,6 +325,7 @@ Colours stay Zedu's (`lib/core/theme/app_palette.dart`). Use them like this:
 | Input and card borders | `borderOutline` |
 | Unread badges | `accent` (counts) / `error` (mentions) |
 | Presence | `presenceActive` / `presenceAway` |
+| Status pills (active / pending / other) | `success` on `successBg` / `warning` on `warningBg` / `error` on `errorBg` |
 
 No `Color(0x…)` literals in widgets. If a colour is missing, such as the mention highlight or the warning tint, add it to `AppPalette` in both light and dark sets first.
 
