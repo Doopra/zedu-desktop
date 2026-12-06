@@ -147,22 +147,38 @@ void main() {
       expect(find.byType(NotificationsDialog), findsNothing);
     });
 
-    testWidgets('sidebar bell opens the panel', (tester) async {
+    // A click on the bell opens the full Notifications page (Ziki #33700);
+    // hovering it still shows #1659's preview.
+    testWidgets('sidebar bell opens the Notifications page', (tester) async {
       tester.view.physicalSize = const Size(1200, 1000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const Scaffold(
+              body: Row(
+                children: [AppSidebarRail(activeType: HomeSidebarType.home)],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: AppRouter.notifications,
+            builder: (_, _) => const Text('notifications page'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
             dmListProvider.overrideWith(() => _Dms(const [])),
           ],
-          child: buildTestMaterialApp(
-            const Scaffold(
-              body: Row(
-                children: [AppSidebarRail(activeType: HomeSidebarType.home)],
-              ),
-            ),
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
           ),
         ),
       );
@@ -170,7 +186,8 @@ void main() {
       await tester.tap(find.byIcon(Icons.notifications_none_outlined));
       await tester.pumpAndSettle();
 
-      expect(find.byType(NotificationsDialog), findsOneWidget);
+      expect(find.text('notifications page'), findsOneWidget);
+      expect(find.byType(NotificationsDialog), findsNothing);
     });
   });
 }

@@ -21,6 +21,18 @@ final Map<String, CliCommandSpec> accountCliCommands = {
     "Your desktop notification preferences for the workspace.",
     _notificationPrefs,
   ),
+  'notification-feed': CliCommandSpec(
+    '--notification-feed [--page <n>] [--org <id>]',
+    'A page of the in-app notifications feed, as the Notifications page '
+        'shows it.',
+    _notificationFeed,
+  ),
+  'notification-feed-read': CliCommandSpec(
+    '--notification-feed-read <notification id>',
+    'Mark one notification read on the server, as opening it on the '
+        'Notifications page does.',
+    _notificationFeedRead,
+  ),
   'notification-prefs-set': CliCommandSpec(
     '--notification-prefs-set [--email true|false] [--mode all|mentions|none]',
     'Change your notification preferences for the workspace.',
@@ -170,6 +182,43 @@ Future<Object?> _notificationPrefs(CliContext context) async {
     _profileRepository(context).getNotificationPreferences(orgId: orgId),
   );
   return {'org_id': orgId, ..._preferencesJson(preferences)};
+}
+
+Future<Object?> _notificationFeed(CliContext context) async {
+  final page = context.args.intOption('page', 1);
+  final orgId = await context.orgId();
+  final result = await cliResult(
+    context.container
+        .read(notificationCenterRepositoryProvider)
+        .load(orgId, page: page),
+  );
+  return {
+    'org_id': orgId,
+    'page': page,
+    'has_more': result.hasMore,
+    'notifications': [
+      for (final n in result.items)
+        {
+          'id': n.id,
+          'title': n.title,
+          'message': n.message,
+          'sent_at': n.sentAt?.toUtc().toIso8601String(),
+          'read': n.serverRead,
+          'kind': n.kind.name,
+          'channel_id': n.channelId,
+          'channel_name': n.channelName,
+        },
+    ],
+  };
+}
+
+Future<Object?> _notificationFeedRead(CliContext context) async {
+  final id = context.required(0, 'a notification id');
+  await context.orgId();
+  await cliResult(
+    context.container.read(notificationCenterRepositoryProvider).markRead(id),
+  );
+  return {'id': id, 'read': true};
 }
 
 Future<Object?> _notificationPrefsSet(CliContext context) async {

@@ -15,3 +15,4 @@ export 'threads/threads.dart';
 export 'later/later.dart';
 export 'office/office.dart';
 export 'message_cache/message_cache.dart';
+export 'notification_center/notification_center.dart';

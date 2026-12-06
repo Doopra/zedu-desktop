@@ -7,6 +7,7 @@ class AppSidebarRail extends ConsumerStatefulWidget {
     required this.activeType,
     this.onTypeSelected,
     this.settingsSelected = false,
+    this.notificationsSelected = false,
   });
 
   static const double width = 70;
@@ -14,6 +15,9 @@ class AppSidebarRail extends ConsumerStatefulWidget {
   final HomeSidebarType? activeType;
   final ValueChanged<HomeSidebarType>? onTypeSelected;
   final bool settingsSelected;
+
+  /// Whether the Notifications page is open (its bell is highlighted).
+  final bool notificationsSelected;
 
   @override
   ConsumerState<AppSidebarRail> createState() => _AppSidebarRailState();
@@ -71,6 +75,7 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
     final hasUnreadDms = unreadDms.isNotEmpty;
     // Slack counts the conversations with something unread.
     final unreadDmCount = unreadDms.length;
+    final unreadNotifications = ref.watch(unreadNotificationCountProvider);
     return Container(
       width: AppSidebarRail.width,
       decoration: BoxDecoration(
@@ -159,7 +164,13 @@ class _AppSidebarRailState extends ConsumerState<AppSidebarRail> {
           ),
           // Keeps the last nav label clear of the bottom group.
           const SizedBox(height: AppSpacing.s8),
-          NotificationBellButton(hasUnread: hasUnreadDms),
+          // Mark's hover preview stays; a click (and the preview's View all)
+          // opens the full Notifications page, as on zedu-fe (Ziki #33700).
+          NotificationBellButton(
+            hasUnread: hasUnreadDms || unreadNotifications > 0,
+            selected: widget.notificationsSelected,
+            onViewAll: () => context.go(AppRouter.notifications),
+          ),
           _RailBottomIcon(
             icon: Icons.settings_outlined,
             selected: settingsSelected,

@@ -7,6 +7,7 @@ class AppRouter {
   static const home = '/home';
   static const threads = '/threads';
   static const later = '/later';
+  static const notifications = '/notifications';
   static const login = '/login';
   static const magicLinkRequest = '/magic-link';
   static const magicLinkSent = '/magic-link/sent';
@@ -130,6 +131,10 @@ class AppRouter {
         path: later,
         builder: (context, state) =>
             const HomeView(initialTab: HomeSidebarType.later),
+      ),
+      GoRoute(
+        path: notifications,
+        builder: (context, state) => const NotificationCenterView(),
       ),
       GoRoute(path: signup, builder: (context, state) => const SignUpView()),
       GoRoute(
