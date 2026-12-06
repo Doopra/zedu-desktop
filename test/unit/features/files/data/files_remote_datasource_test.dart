@@ -466,6 +466,47 @@ void main() {
     });
   });
 
+  group('restoreFile', () {
+    test('restores the file with PUT (#2489)', () async {
+      when(() => api.put<dynamic>(path: any(named: 'path'))).thenAnswer(
+        (_) async =>
+            const ApiResponseModel<dynamic>(statusCode: 200, data: null),
+      );
+
+      await datasource.restoreFile('f-1');
+
+      verify(() => api.put<dynamic>(path: '/files/file/f-1/restore')).called(1);
+    });
+
+    test('passes on a failed request (#2489)', () async {
+      const failure = ApiFailure(
+        message: 'File is not deleted',
+        statusCode: 400,
+        kind: ApiFailureKind.client,
+      );
+      when(() => api.put<dynamic>(path: any(named: 'path'))).thenThrow(failure);
+
+      await expectLater(datasource.restoreFile('f-1'), throwsA(same(failure)));
+    });
+
+    test('mock build makes no request (#2489)', () async {
+      final mockDatasource = FilesRemoteDataSourceImpl(
+        apiBaseService: api,
+        config: AppConfig(
+          apiBaseUrl: 'https://example.test',
+          usesMockData: true,
+        ),
+        downloadClient: downloadClient,
+      );
+
+      await expectLater(
+        mockDatasource.restoreFile('f-1'),
+        throwsA(isA<ApiFailure>()),
+      );
+      verifyNever(() => api.put<dynamic>(path: any(named: 'path')));
+    });
+  });
+
   group('renameFile', () {
     test('sends the new name', () async {
       when(
@@ -484,6 +525,29 @@ void main() {
         () => api.put<dynamic>(
           path: '/files/file/f-1',
           data: {'file_name': 'brand.png'},
+        ),
+      ).called(1);
+    });
+  });
+
+  group('renameFolder', () {
+    test('sends the new name as folder_name (#2719)', () async {
+      when(
+        () => api.put<dynamic>(
+          path: any(named: 'path'),
+          data: any(named: 'data'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const ApiResponseModel<dynamic>(statusCode: 200, data: null),
+      );
+
+      await datasource.renameFolder('folder-1', 'Reports');
+
+      verify(
+        () => api.put<dynamic>(
+          path: '/files/folders/folder-1',
+          data: {'folder_name': 'Reports'},
         ),
       ).called(1);
     });
@@ -826,19 +890,6 @@ void main() {
               ),
         ),
       );
-    });
-  });
-
-  group('restoreFile', () {
-    test('restores the file from Deleted files', () async {
-      when(() => api.put<dynamic>(path: any(named: 'path'))).thenAnswer(
-        (_) async =>
-            const ApiResponseModel<dynamic>(statusCode: 200, data: null),
-      );
-
-      await datasource.restoreFile('f-1');
-
-      verify(() => api.put<dynamic>(path: '/files/file/f-1/restore')).called(1);
     });
   });
 }

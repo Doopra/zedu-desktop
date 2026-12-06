@@ -19,6 +19,10 @@ class ChannelRepositoryImpl implements ChannelRepository {
   }
 
   @override
+  Future<Map<String, int>> fetchChannelUnreadCounts(String orgId) =>
+      remoteDataSource.fetchChannelUnreadCounts(orgId);
+
+  @override
   Future<Result<Channel>> createChannel({
     required String name,
     required String description,
@@ -116,6 +120,101 @@ class ChannelRepositoryImpl implements ChannelRepository {
       await remoteDataSource.deleteChannelMessage(
         channelId: channelId,
         threadId: threadId,
+      );
+      return const Success(null);
+    } on ApiFailure catch (e) {
+      return Failure(e);
+    } catch (e) {
+      return Failure(ApiFailure(message: e.toString()));
+    }
+  }
+
+  /// Threads are capped here, so a broken pagination flag can't loop.
+  static const _maxReplyPages = 20;
+
+  @override
+  Future<Result<List<ChannelMessage>>> fetchThreadReplies({
+    required String channelId,
+    required String threadId,
+  }) async {
+    try {
+      final replies = <ChannelMessage>[];
+      final seen = <String>{};
+      for (var page = 1; page <= _maxReplyPages; page++) {
+        final result = await remoteDataSource.fetchThreadReplies(
+          channelId: channelId,
+          threadId: threadId,
+          page: page,
+        );
+        for (final reply in result.messages) {
+          if (seen.add(reply.dedupeKey)) replies.add(reply);
+        }
+        if (!result.hasMore) break;
+      }
+      // The server sends newest first; a thread reads oldest first.
+      return Success(replies.reversed.toList());
+    } on ApiFailure catch (e) {
+      return Failure(e);
+    } catch (e) {
+      return Failure(ApiFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> sendThreadReply({
+    required String channelId,
+    required String threadId,
+    required String content,
+    List<Map<String, dynamic>> media = const [],
+    List<dynamic>? mentions,
+  }) async {
+    try {
+      await remoteDataSource.sendThreadReply(
+        channelId: channelId,
+        threadId: threadId,
+        content: content,
+        media: media,
+        mentions: mentions,
+      );
+      return const Success(null);
+    } on ApiFailure catch (e) {
+      return Failure(e);
+    } catch (e) {
+      return Failure(ApiFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> editThreadReply({
+    required String channelId,
+    required String threadId,
+    required String messageId,
+    required String content,
+  }) async {
+    try {
+      await remoteDataSource.editThreadReply(
+        channelId: channelId,
+        threadId: threadId,
+        messageId: messageId,
+        content: content,
+      );
+      return const Success(null);
+    } on ApiFailure catch (e) {
+      return Failure(e);
+    } catch (e) {
+      return Failure(ApiFailure(message: e.toString()));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteThreadReply({
+    required String channelId,
+    required String messageId,
+  }) async {
+    try {
+      await remoteDataSource.deleteThreadReply(
+        channelId: channelId,
+        messageId: messageId,
       );
       return const Success(null);
     } on ApiFailure catch (e) {
@@ -264,6 +363,7 @@ class ChannelRepositoryImpl implements ChannelRepository {
     required String channelId,
     required String threadId,
     required String emoji,
+    String? messageId,
   }) async {
     try {
       return Success(
@@ -271,6 +371,7 @@ class ChannelRepositoryImpl implements ChannelRepository {
           channelId: channelId,
           threadId: threadId,
           emoji: emoji,
+          messageId: messageId,
         ),
       );
     } on ApiFailure catch (e) {

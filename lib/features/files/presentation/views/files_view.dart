@@ -19,7 +19,7 @@ class FilesView extends ConsumerWidget {
     final tab = inFolder ? FilesTab.files : state.tab;
 
     return Container(
-      color: colors.onPrimary,
+      color: colors.background,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -70,7 +70,9 @@ class FilesView extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
               children: [
-                const FilesToolbar(),
+                // Search, File Type, Date Modified and Sort only narrow the
+                // files list: the folders endpoint takes none of them.
+                if (state.tab == FilesTab.files) const FilesToolbar(),
                 if (state.folderPath.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   _Breadcrumbs(state: state),
@@ -230,6 +232,7 @@ class _FoldersSection extends ConsumerWidget {
               folders: page.folders,
               ownerNameOf: ownerName,
               onOpen: notifier.openFolder,
+              onRename: (folder) => _renameFolder(context, folder),
               onDelete: (folder) => _deleteFolder(context, ref, folder),
             ),
             if (page.totalPages > 1)
@@ -251,8 +254,10 @@ class _FilesSection extends ConsumerWidget {
   Future<void> _open(BuildContext context, WorkspaceFile file) async {
     var opened = false;
     try {
-      final uri = Uri.tryParse(file.link.trim());
-      if (uri != null && uri.hasScheme && await canLaunchUrl(uri)) {
+      // Only web links open: other schemes would reach the operating system's
+      // protocol handlers, and the link comes from whoever uploaded the file.
+      final uri = messageLinkUri(file.link);
+      if (uri != null && await canLaunchUrl(uri)) {
         opened = await launchUrl(uri);
       }
     } catch (_) {
@@ -557,6 +562,17 @@ Future<void> _newFolder(BuildContext context) async {
       context,
     ).showSnackBar(const SnackBar(content: Text('Folder created')));
   }
+}
+
+Future<void> _renameFolder(BuildContext context, FileFolder folder) async {
+  final overlay = Overlay.of(context, rootOverlay: true);
+  final newName = await RenameFolderDialog.show(context, folder: folder);
+  if (newName == null || !overlay.mounted) return;
+  AppToastService.showWith(
+    overlay,
+    type: AppToastType.success,
+    message: 'Renamed ${folder.name} to $newName.',
+  );
 }
 
 Future<void> _deleteFolder(
