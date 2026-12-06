@@ -100,6 +100,24 @@ void main() {
     });
   });
 
+  testWidgets('video tile avatars use the palette primary (#1280)', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildBuzzMeetingViewUnderTest(isFullPage: false));
+    await tester.pump();
+
+    final colors = tester.element(find.byType(BuzzMeetingView)).colors;
+    final avatars = tester
+        .widgetList<CircleAvatar>(find.byType(CircleAvatar))
+        .where((a) => a.radius == 24)
+        .toList();
+    expect(avatars, isNotEmpty);
+    for (final avatar in avatars) {
+      expect(avatar.backgroundColor, colors.primary);
+      expect((avatar.child! as Icon).color, colors.onPrimary);
+    }
+  });
+
   group('BuzzMeetingView participant count', () {
     const three = [
       CallParticipant(userId: 'ruby', name: 'Ruby'),

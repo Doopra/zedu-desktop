@@ -427,7 +427,11 @@ class _BuzzMeetingViewState extends ConsumerState<BuzzMeetingView> {
               onForegroundImageError: avatarUrl != null && avatarUrl.isNotEmpty
                   ? ignoreAvatarError
                   : null,
-              child: Icon(Icons.person, size: 24, color: Colors.white),
+              child: Icon(
+                Icons.person,
+                size: 24,
+                color: context.colors.onPrimary,
+              ),
             ),
           ),
           Positioned(
