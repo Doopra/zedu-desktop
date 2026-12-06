@@ -9,8 +9,9 @@ class _Shortcut {
 
 /// Lists the keyboard shortcuts the app supports, grouped by where they work.
 /// Keep this in step with the key handlers: `QuickSwitcherShortcut`,
-/// `QuickSwitcherDialog`, `AppZoomShortcut`, `DmMessageComposer`, `DmChatArea`
-/// and `SearchPanel`.
+/// `QuickSwitcherDialog`, `AppZoomShortcut`, `DmMessageComposer` (DMs,
+/// channels and group chats), `DmChatArea`, `SearchPanel` and the sidebar
+/// binding in `HomeView`.
 class KeyboardShortcutsDialog extends StatelessWidget {
   const KeyboardShortcutsDialog({super.key});
 
@@ -20,6 +21,7 @@ class KeyboardShortcutsDialog extends StatelessWidget {
       _Shortcut([modifier, '/'], 'Show keyboard shortcuts'),
       _Shortcut([modifier, ','], 'Open Settings'),
       _Shortcut([modifier, 'N'], 'New message'),
+      _Shortcut([modifier, '\\'], 'Show or hide the sidebar'),
       const _Shortcut(['Alt', 'Up'], 'Previous conversation'),
       const _Shortcut(['Alt', 'Down'], 'Next conversation'),
       const _Shortcut(['Alt', 'Shift', 'Up'], 'Previous unread conversation'),
@@ -33,7 +35,8 @@ class KeyboardShortcutsDialog extends StatelessWidget {
       _Shortcut(['Enter'], 'Open the highlighted result'),
       _Shortcut(['Esc'], 'Close'),
     ],
-    'Direct messages': [
+    // Channels and group chats use the same composer as DMs (Ziki #3439).
+    'Messages': [
       const _Shortcut(['Enter'], 'Send'),
       const _Shortcut(['Shift', 'Enter'], 'New line'),
       _Shortcut([modifier, 'B'], 'Bold'),
@@ -43,10 +46,6 @@ class KeyboardShortcutsDialog extends StatelessWidget {
       const _Shortcut(['Esc'], 'Cancel editing'),
       _Shortcut([modifier, 'F'], 'Search this conversation'),
       const _Shortcut(['Esc'], 'Close the search panel'),
-    ],
-    'Channels and group chats': [
-      _Shortcut([modifier, 'Enter'], 'Send'),
-      _Shortcut([modifier, 'Shift', 'E'], 'Emoji picker'),
     ],
   };
 
