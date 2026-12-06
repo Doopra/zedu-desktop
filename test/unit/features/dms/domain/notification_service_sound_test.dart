@@ -23,6 +23,14 @@ class _Auth extends AuthNotifier {
   AuthState build() => AuthState(status: AuthStatus.authenticated, user: _me);
 }
 
+class _Workspace extends WorkspaceNotifier {
+  @override
+  WorkspaceState build() => const WorkspaceState(
+    workspaces: [Workspace(id: 'org-1', name: 'Org', avatar: '')],
+    selectedWorkspace: Workspace(id: 'org-1', name: 'Org', avatar: ''),
+  );
+}
+
 class _FakeSound implements MessageSound {
   int plays = 0;
 
@@ -75,10 +83,12 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         authNotifierProvider.overrideWith(_Auth.new),
+        workspaceProvider.overrideWith(_Workspace.new),
+        mutedChannelIdsProvider('org-1').overrideWith((ref) async => {}),
         currentOrgIdProvider.overrideWithValue('org-1'),
-        desktopNotificationPreferencesProvider.overrideWith(
-          (ref) async => preferences,
-        ),
+        desktopNotificationPreferencesProvider(
+          'org-1',
+        ).overrideWith((ref) async => preferences),
         messageSoundProvider.overrideWithValue(sound),
         notificationServiceProvider.overrideWith(
           (ref) => NotificationService(
@@ -102,7 +112,9 @@ void main() {
     bool forceShow = false,
   }) async {
     // Lets the (overridden) notification preferences load first.
-    await container.read(desktopNotificationPreferencesProvider.future);
+    await container.read(
+      desktopNotificationPreferencesProvider('org-1').future,
+    );
     await container
         .read(notificationServiceProvider)
         .handleIncomingMessage(
@@ -220,6 +232,25 @@ void main() {
         expect(sound.plays, 1);
       },
     );
+
+    test('plays once when a channel notification is shown', () async {
+      final container = makeContainer();
+      await container.read(
+        desktopNotificationPreferencesProvider('org-1').future,
+      );
+
+      await container
+          .read(notificationServiceProvider)
+          .handleIncomingChannelMessage(
+            _message('u-ada'),
+            channelId: 'ch-1',
+            channelName: 'general',
+            senderName: 'Ada',
+          );
+
+      expect(shown, hasLength(1));
+      expect(sound.plays, 1);
+    });
 
     test('does not play when the notification could not be shown', () async {
       show = (_) async => throw Exception('no notification support');

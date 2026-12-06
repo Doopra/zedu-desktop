@@ -1,0 +1,48 @@
+# Opens Settings > Notifications from the user menu and checks the "Sound"
+# group with the "Message sound" switch (idea 21780). Doesn't flip the switch,
+# so the saved setting stays as it was.
+# Run: build\windows\x64\runner\Debug\zedu.exe --guitest test/guitest/user_profile/message_sound.yaml
+steps:
+  # Sign in, unless a session is already stored.
+  - type: wait_for
+    text: Login
+    timeout_ms: 8000
+    when: logged_out
+  - type: enter_text
+    field_index: 0
+    secret: EMAIL
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: enter_text
+    field_index: 1
+    secret: PASSWORD
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: tap
+    text: Remember me
+    when: logged_out
+  - type: tap
+    text: Login
+    when: logged_out
+  - type: wait_for
+    target: logged_in
+    timeout_ms: 30000
+  - type: wait_for
+    key: user_menu_button
+    timeout_ms: 15000
+  - type: tap
+    key: user_menu_button
+  - type: tap
+    key: profile_menu_row_preferences
+  - type: wait_for
+    text: Appearance
+    timeout_ms: 10000
+  - type: tap
+    text: Notifications
+  - type: wait_for
+    text: Message sound
+    timeout_ms: 10000
+  - type: expect_text
+    text: Sound
+  - type: screenshot
+    path: output/message_sound.png

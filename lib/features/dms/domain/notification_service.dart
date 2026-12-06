@@ -264,8 +264,11 @@ class NotificationService {
     );
 
     try {
-      await notification.show();
-    } catch (_) {}
+      await (_show?.call(notification) ?? notification.show());
+    } catch (_) {
+      return;
+    }
+    _playMessageSound();
   }
 
   /// The preferences, focus and per-sender throttle checks shared by DM and

@@ -14,6 +14,7 @@ class UserMenuButton extends ConsumerWidget {
     );
 
     return GestureDetector(
+      key: const ValueKey('user_menu_button'),
       onTap: () {
         showDialog<void>(
           context: context,
