@@ -60,8 +60,16 @@ if ($others.Count -ge 2) {
     $again = Invoke-ZeduCli @('--group-dm-create', $others[1], $others[0])
     Assert-Exit 'create the same group DM again' $again 0
     Assert-That 'the same members give the same group' ($again.Json.channel_id -eq $group.Json.channel_id) $again.Raw
-    $withGroup = Invoke-ZeduCli @('--dms')
-    Assert-That 'the group is in the DM list' (@($withGroup.Json.dms.channel_id) -contains $group.Json.channel_id) $withGroup.Raw
+    # The server pages the DM list (newest first), and a reused group can sit
+    # past the first page, so look through the pages.
+    $found = $false
+    $lastPage = $null
+    for ($page = 1; $page -le 20 -and -not $found; $page++) {
+        $lastPage = Invoke-ZeduCli @('--dm-conversations', '--page', "$page")
+        $found = @($lastPage.Json.dms.channel_id) -contains $group.Json.channel_id
+        if (-not $lastPage.Json.has_more) { break }
+    }
+    Assert-That 'the group is in the DM list' $found $lastPage.Raw
 } else {
     Skip-Test 'create a group DM' 'fewer than two people with a started DM'
 }
