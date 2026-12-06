@@ -84,6 +84,39 @@ void main() {
     await container.read(dmListProvider.future);
   });
 
+  test(
+    'selecting an unread DM clears only that row and preserves the unread jump snapshot',
+    () async {
+      DmConversation unread(String id, int count) => DmConversation(
+        channelId: id,
+        username: id,
+        participantId: id,
+        previewMessage: '',
+        unreadCount: count,
+      );
+      repository.hold('org-a', 1);
+      final refresh = container.read(dmListProvider.notifier).refresh();
+      final first = unread('first', 3);
+      final second = unread('second', 5);
+      repository.held['org-a/1']!.complete(
+        DmConversationsPage(
+          conversations: [first, second],
+          currentPage: 1,
+          totalPages: 1,
+          totalItems: 2,
+        ),
+      );
+      await refresh;
+
+      container.read(selectedDmProvider.notifier).select(first);
+      expect(
+        container.read(dmListProvider).requireValue.map((c) => c.unreadCount),
+        [0, 5],
+      );
+      expect(container.read(selectedDmProvider)?.unreadCount, 3);
+    },
+  );
+
   test('loadMore appends the next page', () async {
     await container.read(dmListProvider.notifier).loadMore();
 

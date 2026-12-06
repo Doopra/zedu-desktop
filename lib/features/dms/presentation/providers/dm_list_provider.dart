@@ -128,7 +128,7 @@ final dmConversationActionsProvider =
     );
 
 class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
-  final Map<String, DateTime> _readGroupActivity = {};
+  final Map<String, DateTime> _readActivity = {};
   int _currentPage = 1;
   bool _hasMore = true;
 
@@ -151,19 +151,19 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
   @override
   Future<List<DmConversation>> build() async {
     final orgId = ref.watch(currentOrgIdProvider);
-    _readGroupActivity.clear();
+    _readActivity.clear();
+    // Opening a conversation reads it (the history request marks it read on
+    // the server), so its badge clears at once. The selected snapshot keeps
+    // its count for the chat's jump-to-unread marker.
     ref.listen(selectedDmProvider, (previous, next) {
-      if (next?.isGroupConversation == true &&
-          previous?.channelId != next?.channelId) {
-        _clearGroupUnread(next!.channelId);
+      if (next != null && previous?.channelId != next.channelId) {
+        _clearUnread(next.channelId);
       }
     });
     ref.listen(homeSidebarProvider, (_, next) {
       if (next != HomeSidebarType.dms) return;
       final selected = ref.read(selectedDmProvider);
-      if (selected != null && selected.isGroupConversation) {
-        _clearGroupUnread(selected.channelId);
-      }
+      if (selected != null) _clearUnread(selected.channelId);
     });
     _listVersion++;
     _loadMoreFailed = false;
@@ -199,10 +199,9 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
 
     return [
       for (final conversation in results.conversations)
-        if (_readGroupActivity[conversation.channelId]
+        if (_readActivity[conversation.channelId]
             case final DateTime readActivity
-            when conversation.isGroupConversation &&
-                !conversation.lastActivityAt.isAfter(readActivity))
+            when !conversation.lastActivityAt.isAfter(readActivity))
           conversation.withUnreadCount(0)
         else
           conversation,
@@ -250,14 +249,14 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
     }
   }
 
-  void _clearGroupUnread(String channelId) {
+  void _clearUnread(String channelId) {
     final current = state.value;
     if (current == null) return;
     final conversation = current
         .where((item) => item.channelId == channelId)
         .firstOrNull;
     if (conversation == null) return;
-    _readGroupActivity[channelId] = conversation.lastActivityAt;
+    _readActivity[channelId] = conversation.lastActivityAt;
     if (!conversation.isUnread) return;
     state = AsyncData([
       for (final item in current)
@@ -384,7 +383,7 @@ class DmListNotifier extends AsyncNotifier<List<DmConversation>> {
           ref.read(homeSidebarProvider) == HomeSidebarType.dms &&
           ref.read(selectedDmProvider)?.channelId == channelId;
       if (isOpen) {
-        _readGroupActivity[channelId] = createdAt;
+        _readActivity[channelId] = createdAt;
         unreadCount = 0;
       } else {
         unreadCount++;
