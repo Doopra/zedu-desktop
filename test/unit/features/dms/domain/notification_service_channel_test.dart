@@ -207,6 +207,88 @@ void main() {
       await receive('ch-2', orgId: 'org-2');
       expect(focusChecks, 1);
     });
+
+    testWidgets('a message the throttle holds back shows when it ends', (
+      tester,
+    ) async {
+      final service = container.read(notificationServiceProvider);
+      var time = DateTime(2026, 12, 6, 12);
+      service.now = () => time;
+      await receive('ch-1');
+      await receive('ch-1');
+      await receive('ch-1');
+      // The first showed; the next two wait together.
+      expect(focusChecks, 3);
+      expect(service.heldFrom('user-2'), 2);
+
+      time = time.add(notificationThrottle);
+      await tester.pump(notificationThrottle);
+      await tester.pump();
+      // The latest is decided again, and shows with the other one counted.
+      expect(focusChecks, 4);
+      expect(service.heldFrom('user-2'), 0);
+    });
+
+    test('a presenter gets the banner instead of the OS', () async {
+      final shown = <DesktopBanner>[];
+      final held = <NotificationDecisionReport>[];
+      container.read(notificationServiceProvider)
+        ..presenter = shown.add
+        ..onDecision = held.add;
+      await receive('ch-1');
+      await receive('muted-ch');
+      expect(shown.single.kind, 'channel');
+      expect(shown.single.channelId, 'ch-1');
+      expect(shown.single.orgId, 'org-1');
+      expect(shown.single.body, 'Ada: hello');
+      expect(held.map((r) => r.decision.reason), [
+        NotificationReason.show,
+        NotificationReason.channelMuted,
+      ]);
+    });
+
+    test('a reply in your thread shows once, even when sent twice', () async {
+      final service = container.read(notificationServiceProvider);
+      Future<void> reply() => service.handleIncomingThreadReply(
+        {..._message(), 'id': 'reply-1'},
+        channelId: 'ch-1',
+        channelName: 'general',
+        threadId: 'thread-1',
+        senderName: 'Ada',
+      );
+      await reply();
+      await reply();
+      expect(focusChecks, 1);
+    });
+
+    test('a reply in a muted channel stays quiet', () async {
+      await container
+          .read(notificationServiceProvider)
+          .handleIncomingThreadReply(
+            {..._message(), 'id': 'reply-2'},
+            channelId: 'muted-ch',
+            channelName: 'general',
+            threadId: 'thread-1',
+            senderName: 'Ada',
+          );
+      expect(focusChecks, 0);
+    });
+
+    test('two quick messages from one sender give one banner, even when '
+        'both are decided at once', () async {
+      final service = container.read(notificationServiceProvider);
+      Future<NotificationDecision> decide() => service.decide(
+        _message(),
+        isDirect: false,
+        channelId: 'ch-1',
+        conversationOpen: false,
+      );
+      final decisions = await Future.wait([decide(), decide()]);
+      expect(decisions.map((d) => d.reason), [
+        NotificationReason.show,
+        NotificationReason.throttled,
+      ]);
+    });
   });
 
   testWidgets('clicking a channel notification opens the channel', (

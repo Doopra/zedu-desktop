@@ -18,6 +18,23 @@ abstract final class ZeduCli {
   static bool requested(List<String> args) =>
       kDebugMode && args.contains('--cli');
 
+  /// The backend `--api <url>` points this run at, e.g. a local stack
+  /// (`http://localhost:8080/api/v1/`), or null for the build's own. Its
+  /// session is kept apart from that one's.
+  static String? apiOverride(List<String> args) => _valueAfter(args, '--api');
+
+  /// The session `--session <name>` names for this run, or null.
+  /// Each named session is signed in on its own, so several CLIs can run side by
+  /// side as different accounts.
+  static String? session(List<String> args) => _valueAfter(args, '--session');
+
+  static String? _valueAfter(List<String> args, String option) {
+    final i = args.indexOf(option);
+    if (i < 0 || i + 1 >= args.length) return null;
+    final value = args[i + 1].trim();
+    return value.isEmpty || value.startsWith('--') ? null : value;
+  }
+
   /// Runs the command in [args], then ends the process with its exit code.
   static Future<void> runAndExit(List<String> args) async {
     final output = CliOutput();

@@ -4,6 +4,7 @@ export 'dm_unread_only.dart';
 export 'conversation_search_hit.dart';
 export 'message_plain_text.dart';
 export 'message_content.dart';
+export 'notification_decision.dart';
 export 'notification_rules.dart';
 export 'notification_service.dart';
 export 'buzz_call.dart';

@@ -108,6 +108,23 @@ class AppConfig {
     this.connectUrl = kDefaultConnectUrl,
   });
 
+  /// This config against another backend: [apiBaseUrl] (with a trailing
+  /// slash) and the realtime server served next to it. Everything else is
+  /// kept. Used by `--cli --api <url>`.
+  AppConfig withApiBaseUrl(String apiBaseUrl) {
+    final url = apiBaseUrl.endsWith('/') ? apiBaseUrl : '$apiBaseUrl/';
+    return AppConfig(
+      apiBaseUrl: url,
+      usesMockData: false,
+      googleClientId: googleClientId,
+      contactSalesUrl: contactSalesUrl,
+      webAppUrl: webAppUrl,
+      repoUrl: repoUrl,
+      repoUrls: repoUrls,
+      connectUrl: connectUrlForApi(url),
+    );
+  }
+
   /// Whether [url] matches one of the repository URLs this project accepts
   /// for PR deliveries. Returns true when the repo list is empty (meaning any
   /// repo is accepted), or when [url] matches one of the configured URLs.

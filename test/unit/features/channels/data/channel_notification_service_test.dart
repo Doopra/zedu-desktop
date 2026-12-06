@@ -89,9 +89,33 @@ void main() {
           'muted': false,
           'at_mentions': false,
           'at_channel': true,
+          'notify_about': 'all_new_messages',
           'device_type': 'desktop',
         },
       ),
     ).called(1);
+  });
+
+  test('sends back the notify_about it loaded, so a save never blanks it', () {
+    final loaded = ChannelNotificationPreference.fromJson(const {
+      'at_channel': true,
+      'at_mentions': true,
+      'notify_about': 'mentions',
+    });
+    final saved = loaded.copyWith(muted: true).toJson();
+    expect(saved['notify_about'], 'mentions');
+    expect(saved['muted'], isTrue);
+  });
+
+  test('a missing or blank notify_about saves the backend default', () {
+    for (final json in [
+      const <String, dynamic>{},
+      const <String, dynamic>{'notify_about': ''},
+    ]) {
+      expect(
+        ChannelNotificationPreference.fromJson(json).toJson()['notify_about'],
+        'all_new_messages',
+      );
+    }
   });
 }

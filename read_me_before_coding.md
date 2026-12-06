@@ -20,6 +20,38 @@ Three layers, in this order. Don't start the next while the one before fails.
 - **Exit codes:** `0` ok, `1` the command failed (server error, unknown id), `2` wrong command line, `3` not signed in.
 - **Logs:** `--verbose` copies the app's own `AppLogger` lines to stderr.
 - `--org <id>` picks the workspace, switching to it the way the workspace switcher does.
+- `--api <url>` runs against another backend, such as the local stack (`http://localhost:8080/api/v1/`), with realtime at that host's `/centrifugo/connection/websocket`. Its session is kept apart from the default backend's, so signing in there leaves the staging session alone.
+- `--session <name>` keeps a session of its own, so several CLIs can be signed in as different accounts at once. Without it every run shares the debug app's session.
+- Switches such as `--off`, `--focused` or `--permanent` take no value. Put them before another `--option` or at the end, not before a value.
+
+### The shell: `--cli --shell`
+
+`zedu.exe --cli --shell [--session <name>] [--api <url>] [--input <file>] [--out <file>]` keeps one app running with no window and reads one command per line: from stdin, or from `--input <file>` as lines are added to it. Every command above works without its `--` (`send-dm <id> "hello there"`; quotes keep words together). It starts what the running app starts, the DM and channel pollers and realtime, and it runs the app's own notification rules on every message. A banner the app would show is printed instead of shown.
+
+Each output line is one JSON object, with a `type`:
+
+| `type` | When |
+|---|---|
+| `ready` | Started; the signed-in user and workspace. |
+| `result` / `error` | The answer to one command, with its `line` number. |
+| `banner` | A notification the app showed: `kind` (dm, channel, thread), title, body, ids, `grouped`. |
+| `decision` | A message the app held back, and why (`reason`, e.g. `channelMuted`, `conversationOpen`). |
+| `connection` | Realtime connected or dropped. |
+| `bye` | Stopped. |
+
+Shell commands on top of the CLI's own:
+
+| Command | Does |
+|---|---|
+| `focus on\|off` | Whether the window counts as focused (off at start). |
+| `open dm <channel id>` / `open channel <id> [name]` / `open thread <channel id> <message id>` / `close` | What is on screen, set through the same providers the screens use. |
+| `wait <seconds>` | Lets events arrive. |
+| `banners` | Every banner so far. |
+| `quit` | Stops. |
+
+Run one in a terminal and type into it, or drive several from a script, as `test/e2e/notifications_multi.ps1` does.
+
+Commands added for it, usable on their own too: `--workspaces --refresh`, `--workspace-create <name>` (creates and switches to it), `--workspace-invite <email>[,<email>...] [--role <role>]`. `--send-dm`, `--send-channel` and `--channel-reply` now send @mentions the way the composer does.
 
 Run `--cli --help` for the full list. The main commands:
 
@@ -46,6 +78,7 @@ The rest of the app has commands too, grouped by feature in `lib/cli/commands/`.
 | `conversation_commands.dart` | `--dm-conversations`, `--dm-message`, `--dm-search`, `--dm-edit`, `--dm-pin`, `--dm-forward`, `--search-messages`, `--threads`, `--inbox`, `--later-*` (list, save, locate, remove by message id or `saved_id`). |
 | `files_commands.dart` | `--files`, `--folders`, `--file-*` (upload, details, info, preview, download, rename, move, share, pin/unpin, delete `[--permanent]`), `--folder-*`. |
 | `account_commands.dart` | `--profile[-update]`, `--notification-prefs[-set]`, `--security-sessions`, `--login-audit`, `--org-profile`, `--team-members`, `--roles`, `--billing`, `--credit-*`, `--people`, status and presence, `--buzz-meeting-create`. |
+| `notification_commands.dart` | `--notify-watch [--seconds n] [--open <channel id>] [--focused] [--raw]` listens to the realtime events in every workspace and says, for each one, whether the desktop would show a banner and why not (the app's own `NotificationService.decide`). Also `--notify-dnd <minutes\|off>`, `--notify-mute-sender <user id> [--off]` and `--channel-notify <channel id> [--level all\|mentions\|channels] [--muted true\|false]`. |
 
 A command body calls the repository through `cliApi` (for calls that throw) or `cliResult` (for calls that return a `Result`), so a server failure becomes exit code 1 with the app's own message.
 
@@ -71,6 +104,8 @@ They sign in with the staging test account (see Signing in below; override with 
 - `account.ps1`: profile, notification preferences, sessions, roles, billing, credits, people, status. Round trips put every value back.
 - `conversations.ps1`: DM edit/pin/forward/search, threads, inbox and Later, all in the note-to-self DM.
 - `files.ps1`: uploads a small file, then renames, moves, shares, pins and deletes it, plus a folder.
+- `notifications.ps1`: needs the **local stack** (`D:\Code\zedu\zedu-stack`) and its two accounts in `test-accounts.env` (`-StackCredentialsFile` or `$env:ZEDU_STACK_CREDENTIALS`); it skips when the stack is down. It makes a new workspace with both accounts, has the second one send DMs, mentions and thread replies through the API, and checks with `--notify-watch` what the desktop does with each. The rules it checks are in `docs/NOTIFICATIONS.md`, and its skips are the gaps listed there. It takes about 10 minutes; `run_all.ps1` runs it too. Set `$env:ZEDU_NOTIFY_KEEP` to a folder to keep every watch's events.
+- `notifications_multi.ps1`: also needs the **local stack**. It starts three shells (Alice, Bob, and Alice on a second device), each with its own `--session`. Alice makes a workspace and invites Bob; Bob and Alice then send DMs, @mentions, @channel and thread replies to each other **through the CLI only**, and the script reads which banners each shell printed. It covers what is on screen, focus, *Mentions* and *Nothing*, channel and sender mute, DND, grouping, edits, reactions and another workspace. It prints a table of every scenario and whether the notification arrived, and writes it to `%TEMP%\zedu-notifications-multi-report.json`. Accepting the invite is the one step done through the API, because the app can't accept invites yet. Each shell's input and output stay in `%TEMP%\zedu-multi-<id>`.
 - `channel_admin.ps1`: runs in the test account's **own** workspace (the one named after the user), since it may not create channels in the shared one. It switches there with `--org` and switches back at the end.
 
 Some checks are `[SKIP]` with a reason, because zedu-be doesn't do what the app asks yet. They are backend gaps, not app bugs: `PATCH /profile` can't clear a field, a presence change isn't kept, `GET /organisations/<unknown id>` and its `/roles` answer with the caller's own org, `PATCH /channels/<id>` doesn't save the topic, and archiving is refused even for the channel's owner. Turn a skip back into a check once the backend is fixed.
