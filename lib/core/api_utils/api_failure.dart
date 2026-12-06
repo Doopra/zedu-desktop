@@ -46,8 +46,12 @@ class ApiFailure implements Exception {
     ApiFailureKind.notFound => 'The resource was not found.',
     ApiFailureKind.server =>
       'Something went wrong on our end. Please try again later.',
-    ApiFailureKind.parsing => 'Parsing error: $message',
-    ApiFailureKind.unknown => 'Unknown error: $message',
+    // Never show the raw exception: `message` keeps the details for logs, the
+    // user only needs something they can act on (Ziki #2704).
+    ApiFailureKind.parsing =>
+      'We could not read the response from the server. Please try again.',
+    ApiFailureKind.unknown =>
+      'Something went wrong. Please try again. If it keeps happening, contact support.',
     // 4xx client errors carry a structured server message safe to show (e.g. "Invalid credentials")
     ApiFailureKind.client => message,
   };
@@ -83,11 +87,27 @@ class ApiFailure implements Exception {
       if (data['message'] is String) return data['message'] as String;
       if (data['error'] is String) return data['error'] as String;
     }
-    if (data is String) {
-      return data;
+    if (data is String && _isShortPlainText(data)) {
+      return data.trim();
+    }
+    if (error.type == DioExceptionType.badResponse) {
+      // Not the API's error shape: an HTML page from a proxy, CDN or rate
+      // limiter, or Dio's own status-code text. Neither is for the user.
+      return error.response?.statusCode == 429
+          ? 'Too many requests. Please wait a moment and try again.'
+          : "The request couldn't be completed. Please try again.";
     }
     if (error.message case final message?) return message;
     return 'Request failed. Raw data: $data';
+  }
+
+  static bool _isShortPlainText(String body) {
+    final text = body.trim();
+    return text.isNotEmpty &&
+        text.length <= 200 &&
+        !text.contains('<') &&
+        !text.startsWith('{') &&
+        !text.startsWith('[');
   }
 
   static ApiFailureKind _kindFromDio(DioException error) {

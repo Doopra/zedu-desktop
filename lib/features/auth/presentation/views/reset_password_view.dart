@@ -21,21 +21,53 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
     6,
     (_) => TextEditingController(),
   );
-  final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+  late final List<FocusNode> _focusNodes = List.generate(
+    6,
+    (index) => FocusNode(onKeyEvent: (_, event) => _onCodeKey(index, event)),
+  );
 
   Timer? _timer;
   int _secondsLeft = 300;
+
+  /// True while a resend request is in flight, so a second click cannot send
+  /// another email.
+  bool _resending = false;
+
+  /// The digit each box held after its last change, so a paste into a filled
+  /// box can leave the old digit out.
+  final List<String> _boxDigits = List.filled(_codeLength, '');
 
   @override
   void initState() {
     super.initState();
     _startTimer();
+    // Selecting a box's digit when it gets focus makes a paste or a typed
+    // digit replace it instead of landing next to it.
+    for (var i = 0; i < _codeLength; i++) {
+      final node = _focusNodes[i];
+      final controller = _tokenControllers[i];
+      node.addListener(() {
+        if (node.hasFocus && controller.text.isNotEmpty) {
+          controller.selection = TextSelection(
+            baseOffset: 0,
+            extentOffset: controller.text.length,
+          );
+        }
+      });
+    }
   }
 
   void _startTimer() {
+    if (!mounted) return;
     setState(() => _secondsLeft = 300);
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      // Pop the view mid-countdown and a later tick would still fire; without
+      // this guard the callback calls setState() after dispose and crashes.
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_secondsLeft > 0) {
         setState(() => _secondsLeft--);
       } else {
@@ -58,12 +90,27 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
     super.dispose();
   }
 
+  /// Backspace in an empty code box clears the previous box and moves back to
+  /// it. `onChanged` does not fire for a box that is already empty, so this is
+  /// the only way to keep walking back after the last digit was cleared.
+  KeyEventResult _onCodeKey(int index, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.backspace ||
+        index == 0 ||
+        _tokenControllers[index].text.isNotEmpty) {
+      return KeyEventResult.ignored;
+    }
+    _tokenControllers[index - 1].clear();
+    _focusNodes[index - 1].requestFocus();
+    return KeyEventResult.handled;
+  }
+
   Future<void> _onResetPasswordPressed() async {
     if (!_formKey.currentState!.validate()) return;
 
     final token = _tokenControllers.map((c) => c.text).join();
 
-    if (token.length != 6) {
+    if (token.length != _codeLength) {
       AppToastService.show(
         context,
         type: AppToastType.error,
@@ -91,19 +138,89 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
   }
 
   Future<void> _onResendCodePressed() async {
-    if (_secondsLeft > 0) return;
+    if (_secondsLeft > 0 || _resending) return;
+    setState(() => _resending = true);
 
     // Trigger forgot password again to resend code
-    final success = await ref
-        .read(authNotifierProvider.notifier)
-        .forgotPassword(email: widget.email);
-    if (success && mounted) {
-      AppToastService.show(
-        context,
-        type: AppToastType.success,
-        message: 'New code sent to your email.',
+    try {
+      final success = await ref
+          .read(authNotifierProvider.notifier)
+          .forgotPassword(email: widget.email);
+      if (success && mounted) {
+        // The old code no longer works, so its digits should not stay.
+        for (final controller in _tokenControllers) {
+          controller.clear();
+        }
+        _focusNodes.first.requestFocus();
+        AppToastService.show(
+          context,
+          type: AppToastType.success,
+          message: 'New code sent to your email.',
+        );
+        _startTimer();
+      }
+    } finally {
+      if (mounted) setState(() => _resending = false);
+    }
+  }
+
+  static const _codeLength = 6;
+
+  /// Keeps one digit per box. A pasted part of a code fills the boxes from
+  /// [index] on, a whole code fills every box, and focus moves to the box
+  /// after the last digit.
+  void _onCodeChanged(int index, String value) {
+    final oldDigit = _boxDigits[index];
+    if (value.length <= 1) {
+      _boxDigits[index] = value;
+      if (value.isNotEmpty && index < _codeLength - 1) {
+        _focusNodes[index + 1].requestFocus();
+      } else if (value.isEmpty && index > 0) {
+        _focusNodes[index - 1].requestFocus();
+      }
+      return;
+    }
+
+    // Two characters means a digit was typed into a filled box: keep the new
+    // one (just before the cursor) and move on, as for a single digit.
+    if (value.length == 2 && oldDigit.isNotEmpty) {
+      final controller = _tokenControllers[index];
+      final cursor = controller.selection.baseOffset;
+      final typed = value[cursor >= 1 && cursor <= 2 ? cursor - 1 : 1];
+      controller.value = TextEditingValue(
+        text: typed,
+        selection: const TextSelection.collapsed(offset: 1),
       );
-      _startTimer();
+      _boxDigits[index] = typed;
+      if (index < _codeLength - 1) _focusNodes[index + 1].requestFocus();
+      return;
+    }
+
+    // A paste into a box that already held a digit lands next to it (before
+    // or after, by the cursor): leave that old digit out of the pasted code.
+    var pasted = value;
+    if (oldDigit.isNotEmpty) {
+      final cursor = _tokenControllers[index].selection.baseOffset;
+      if (cursor == value.length && value.startsWith(oldDigit)) {
+        pasted = value.substring(oldDigit.length);
+      } else if (value.endsWith(oldDigit)) {
+        pasted = value.substring(0, value.length - oldDigit.length);
+      }
+    }
+
+    // A whole code fills every box, whichever box it was pasted into.
+    final start = pasted.length >= _codeLength ? 0 : index;
+    final digits = pasted.split('');
+    var last = start;
+    for (var i = 0; i < digits.length && start + i < _codeLength; i++) {
+      last = start + i;
+      _tokenControllers[last].text = digits[i];
+      _boxDigits[last] = digits[i];
+    }
+    if (last < _codeLength - 1) {
+      _focusNodes[last + 1].requestFocus();
+    } else {
+      _focusNodes[last].requestFocus();
     }
   }
 
@@ -122,7 +239,10 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
             keyboardType: TextInputType.number,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(1),
+              // More than one digit is a paste (or typing over a filled box);
+              // _onCodeChanged spreads it over the boxes. One extra character
+              // leaves room for a full code pasted next to a box's old digit.
+              LengthLimitingTextInputFormatter(_codeLength + 1),
             ],
             style: theme.textTheme.titleLarge?.copyWith(
               fontWeight: FontWeight.w600,
@@ -141,13 +261,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                 borderSide: BorderSide(color: context.colors.primary, width: 2),
               ),
             ),
-            onChanged: (value) {
-              if (value.isNotEmpty && index < 5) {
-                _focusNodes[index + 1].requestFocus();
-              } else if (value.isEmpty && index > 0) {
-                _focusNodes[index - 1].requestFocus();
-              }
-            },
+            onChanged: (value) => _onCodeChanged(index, value),
           ),
         );
       }),
@@ -270,6 +384,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
                         label: 'Confirm new password',
                         hint: 'Confirm new Password',
                         textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _onResetPasswordPressed(),
                         validator: (value) {
                           if (value != _newPasswordController.text) {
                             return 'Passwords do not match';

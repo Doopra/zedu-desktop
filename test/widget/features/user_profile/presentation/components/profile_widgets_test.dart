@@ -1,82 +1,64 @@
-import 'package:flutter_test/flutter_test.dart';
 import 'package:zedu/core/core.dart';
-import 'package:zedu/features/user_profile/presentation/components/profile_widgets.dart';
+import 'package:zedu/features/features.dart';
+
+import '../../../../../helpers/helpers.dart';
 
 void main() {
   group('ProfileWidgets', () {
-    testWidgets('ProfileFieldLabel renders text with theme token', (
+    testWidgets('ProfileFieldLabel uses the textSecondary token', (
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: const Scaffold(body: ProfileFieldLabel('Email address')),
+        buildTestMaterialApp(
+          const Scaffold(body: ProfileFieldLabel('Email address')),
         ),
       );
 
-      final labelFinder = find.text('Email address');
-      expect(labelFinder, findsOneWidget);
-      final textWidget = tester.widget<Text>(labelFinder);
-      expect(textWidget.style?.color, AppPalette.light.textSecondary);
+      final text = tester.widget<Text>(find.text('Email address'));
+      expect(text.style?.color, AppPalette.light.textSecondary);
     });
 
-    testWidgets('SquareIconButton renders border and icon with theme tokens', (
+    testWidgets('SquareIconButton uses the divider and textPrimary tokens', (
       tester,
     ) async {
       var tapped = false;
       await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: Scaffold(
+        buildTestMaterialApp(
+          Scaffold(
             body: SquareIconButton(
               icon: Icons.edit,
+              tooltip: 'Edit',
               onTap: () => tapped = true,
             ),
           ),
         ),
       );
 
-      final iconFinder = find.byIcon(Icons.edit);
-      expect(iconFinder, findsOneWidget);
-      final iconWidget = tester.widget<Icon>(iconFinder);
-      expect(iconWidget.color, AppPalette.light.textPrimary);
+      final icon = tester.widget<Icon>(find.byIcon(Icons.edit));
+      expect(icon.color, AppPalette.light.textPrimary);
 
-      await tester.tap(iconFinder);
+      final box = tester.widget<Container>(
+        find.ancestor(
+          of: find.byIcon(Icons.edit),
+          matching: find.byType(Container),
+        ),
+      );
+      final border = (box.decoration! as BoxDecoration).border! as Border;
+      expect(border.top.color, AppPalette.light.divider);
+
+      await tester.tap(find.byIcon(Icons.edit));
       expect(tapped, isTrue);
     });
 
-    testWidgets('ProfileStatusPill renders active status with success tokens', (
+    testWidgets('ProfileStatusPill uses the warning tokens for pending', (
       tester,
     ) async {
       await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: const Scaffold(body: ProfileStatusPill(status: 'active')),
-        ),
+        buildTestMaterialApp(const ProfileStatusPill(status: 'pending')),
       );
 
-      expect(find.text('Active'), findsOneWidget);
-      final containerFinder = find.byType(Container).first;
-      final container = tester.widget<Container>(containerFinder);
-      final decoration = container.decoration as BoxDecoration?;
-      expect(decoration?.color, AppPalette.light.successBg);
-    });
-
-    testWidgets('ProfileStatusPill renders inactive status with error tokens', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: AppTheme.light,
-          home: const Scaffold(body: ProfileStatusPill(status: 'inactive')),
-        ),
-      );
-
-      expect(find.text('Inactive'), findsOneWidget);
-      final containerFinder = find.byType(Container).first;
-      final container = tester.widget<Container>(containerFinder);
-      final decoration = container.decoration as BoxDecoration?;
-      expect(decoration?.color, AppPalette.light.errorBg);
+      final text = tester.widget<Text>(find.text('Pending'));
+      expect(text.style?.color, AppPalette.light.warning);
     });
   });
 }

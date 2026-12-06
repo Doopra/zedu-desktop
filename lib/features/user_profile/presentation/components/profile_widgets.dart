@@ -21,26 +21,41 @@ class SquareIconButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.onTap,
+    required this.tooltip,
     this.size = 32,
   });
 
   final IconData icon;
   final VoidCallback onTap;
+  final String tooltip;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(4),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          border: Border.all(color: context.colors.divider),
+    return Semantics(
+      container: true,
+      button: true,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(4),
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              border: Border.all(color: context.colors.divider),
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Icon(
+              icon,
+              size: size * 0.56,
+              color: context.colors.textPrimary,
+            ),
+          ),
         ),
-        child: Icon(icon, size: size * 0.56, color: context.colors.textPrimary),
       ),
     );
   }
@@ -53,11 +68,37 @@ class ProfileStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isActive = status.toLowerCase() == 'active';
+    final trimmed = status.trim();
+    final lower = trimmed.toLowerCase();
+    final isActive = lower == 'active';
+    final isPending = lower == 'pending';
+
+    final colors = context.colors;
+    final Color bgColor;
+    final Color dotColor;
+    final Color textColor;
+
+    if (isActive) {
+      bgColor = colors.successBg;
+      dotColor = colors.presenceActive;
+      textColor = colors.success;
+    } else if (isPending) {
+      bgColor = colors.warningBg;
+      dotColor = colors.warning;
+      textColor = colors.warning;
+    } else {
+      bgColor = colors.errorBg;
+      dotColor = colors.error;
+      textColor = colors.error;
+    }
+
+    final label = trimmed.isEmpty
+        ? 'Unknown'
+        : trimmed[0].toUpperCase() + trimmed.substring(1);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: isActive ? context.colors.successBg : context.colors.errorBg,
+        color: bgColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
@@ -66,18 +107,13 @@ class ProfileStatusPill extends StatelessWidget {
           Container(
             width: 6,
             height: 6,
-            decoration: BoxDecoration(
-              color: isActive
-                  ? context.colors.presenceActive
-                  : context.colors.error,
-              shape: BoxShape.circle,
-            ),
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
           Text(
-            status[0].toUpperCase() + status.substring(1),
+            label,
             style: context.textTheme.labelSmall?.copyWith(
-              color: isActive ? context.colors.success : context.colors.error,
+              color: textColor,
               fontWeight: FontWeight.w500,
             ),
           ),
