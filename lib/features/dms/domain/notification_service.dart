@@ -139,6 +139,20 @@ class NotificationService {
     );
   }
 
+  /// Reads the sender id from [message] (`user_id`, then `userId`).
+  ///
+  /// Returns `null` when neither key holds a non-blank value, so callers
+  /// never treat a missing author as the literal string "null".
+  static String? senderIdOf(Map<String, dynamic> message) {
+    for (final key in const ['user_id', 'userId']) {
+      final value = message[key];
+      if (value == null) continue;
+      final id = value.toString().trim();
+      if (id.isNotEmpty) return id;
+    }
+    return null;
+  }
+
   /// Handles an incoming direct message and shows a desktop notification.
   ///
   /// [orgId] is the workspace it was sent in; null or empty means the
@@ -154,7 +168,10 @@ class NotificationService {
     bool forceShow = false,
     String? orgId,
   }) async {
-    final senderId = (message['user_id'] ?? message['userId']).toString();
+    final rawSenderId = senderIdOf(message);
+    // System, event and other id-less entries are not a DM from anyone.
+    if (rawSenderId == null && !forceShow) return;
+    final senderId = rawSenderId ?? '';
     final where = _workspaceOf(orgId);
 
     Future<void> show(int more) {
@@ -222,7 +239,7 @@ class NotificationService {
     required String senderName,
     String? orgId,
   }) async {
-    final senderId = (message['user_id'] ?? message['userId'])?.toString();
+    final senderId = senderIdOf(message);
     final where = _workspaceOf(orgId);
 
     Future<void> show(int more) {
@@ -287,7 +304,7 @@ class NotificationService {
       _seenReplyIds.add(messageId);
       if (_seenReplyIds.length > 200) _seenReplyIds.remove(_seenReplyIds.first);
     }
-    final senderId = (message['user_id'] ?? message['userId'])?.toString();
+    final senderId = senderIdOf(message);
     final where = _workspaceOf(orgId);
 
     Future<void> show(int more) {
@@ -473,7 +490,7 @@ class NotificationService {
     bool? windowFocused,
     bool threadReply = false,
   }) async {
-    final senderId = (message['user_id'] ?? message['userId'])?.toString();
+    final senderId = senderIdOf(message);
     final currentUserId = _ref.read(authNotifierProvider).user?.id ?? '';
     final workspaceId = (orgId == null || orgId.isEmpty)
         ? _ref.read(currentOrgIdProvider)
