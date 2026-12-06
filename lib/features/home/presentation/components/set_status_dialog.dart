@@ -213,6 +213,7 @@ class _SetStatusDialogState extends ConsumerState<SetStatusDialog> {
                       ),
                       // Text input
                       Expanded(
+                        key: const ValueKey('set_status_text'),
                         child: TextField(
                           controller: _textCtrl,
                           decoration: InputDecoration(
