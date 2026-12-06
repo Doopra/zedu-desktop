@@ -80,4 +80,29 @@ void main() {
       expect(_avatarInitial(tester), '?');
     });
   });
+
+  testWidgets('uses palette tokens for the buttons and the initial', (
+    tester,
+  ) async {
+    await _pumpModal(tester, 'ada');
+    final colors = tester.element(find.byType(IncomingCallModal)).colors;
+
+    final decline = tester.widget<TextButton>(
+      find.widgetWithText(TextButton, 'Decline'),
+    );
+    expect(decline.style!.foregroundColor!.resolve(const {}), colors.error);
+    final accept = tester.widget<ButtonStyleButton>(
+      find.ancestor(
+        of: find.text('Accept'),
+        matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+      ),
+    );
+    expect(accept.style!.backgroundColor!.resolve(const {}), colors.success);
+    expect(accept.style!.foregroundColor!.resolve(const {}), colors.onPrimary);
+    final initial = find.descendant(
+      of: find.byType(CircleAvatar),
+      matching: find.byType(Text),
+    );
+    expect(tester.widget<Text>(initial).style!.color, colors.onPrimary);
+  });
 }
