@@ -350,6 +350,18 @@ void main() {
         expect(scaffold.backgroundColor, AppPalette.light.background);
         final icon = tester.widget<Icon>(find.byIcon(Icons.check_rounded));
         expect(icon.color, AppPalette.light.onPrimary);
+        final circle = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.byIcon(Icons.check_rounded),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        expect(
+          (circle.decoration! as BoxDecoration).color,
+          AppPalette.light.success,
+        );
       },
     );
   });
