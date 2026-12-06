@@ -20,6 +20,8 @@ class KeyboardShortcutsDialog extends StatelessWidget {
       _Shortcut([modifier, '/'], 'Show keyboard shortcuts'),
       const _Shortcut(['Alt', 'Up'], 'Previous conversation'),
       const _Shortcut(['Alt', 'Down'], 'Next conversation'),
+      const _Shortcut(['Alt', 'Shift', 'Up'], 'Previous unread conversation'),
+      const _Shortcut(['Alt', 'Shift', 'Down'], 'Next unread conversation'),
       _Shortcut([modifier, '+'], 'Zoom in'),
       _Shortcut([modifier, '-'], 'Zoom out'),
       _Shortcut([modifier, '0'], 'Reset zoom'),
