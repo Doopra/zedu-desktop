@@ -45,6 +45,7 @@ void main() {
       'Shift',
       'Down',
     ]);
+    expect(keysFor(tester, 'New message'), ['Ctrl', 'N']);
     // Once for direct messages and once for channels and group chats, which
     // share the same message box.
     expect(find.text('Emoji picker'), findsNWidgets(2));

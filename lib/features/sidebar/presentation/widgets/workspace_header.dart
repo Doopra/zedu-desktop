@@ -126,10 +126,7 @@ class _WorkspaceSwitcherHeaderState
           if (kUnfinishedFeaturesEnabled)
             IconButton(
               tooltip: 'New conversation',
-              onPressed: () {
-                ref.read(selectedDmProvider.notifier).select(null);
-                ref.read(activeChatProvider.notifier).selectNewGroupChat();
-              },
+              onPressed: () => openNewMessage(ref),
               // 22 px draws an 18 px glyph, the size of Slack's.
               icon: Icon(
                 Icons.edit_note,
