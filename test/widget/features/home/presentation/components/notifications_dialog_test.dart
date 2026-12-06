@@ -2,6 +2,11 @@ import 'package:zedu/core/core.dart';
 import 'package:zedu/features/features.dart';
 import '../../../../../helpers/helpers.dart';
 
+class _FakeAuthNotifier extends AuthNotifier {
+  @override
+  AuthState build() => const AuthState(status: AuthStatus.authenticated);
+}
+
 class _Dms extends DmListNotifier {
   _Dms(this.conversations);
 
@@ -143,9 +148,15 @@ void main() {
     });
 
     testWidgets('sidebar bell opens the panel', (tester) async {
+      tester.view.physicalSize = const Size(1200, 1000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [dmListProvider.overrideWith(() => _Dms(const []))],
+          overrides: [
+            authNotifierProvider.overrideWith(_FakeAuthNotifier.new),
+            dmListProvider.overrideWith(() => _Dms(const [])),
+          ],
           child: buildTestMaterialApp(
             const Scaffold(
               body: Row(
@@ -156,7 +167,7 @@ void main() {
         ),
       );
 
-      await tester.tap(find.byTooltip('Notifications'));
+      await tester.tap(find.byIcon(Icons.notifications_none_outlined));
       await tester.pumpAndSettle();
 
       expect(find.byType(NotificationsDialog), findsOneWidget);
