@@ -21,7 +21,10 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
     6,
     (_) => TextEditingController(),
   );
-  final List<FocusNode> _focusNodes = List.generate(6, (_) => FocusNode());
+  late final List<FocusNode> _focusNodes = List.generate(
+    6,
+    (index) => FocusNode(onKeyEvent: (_, event) => _onCodeKey(index, event)),
+  );
 
   Timer? _timer;
   int _secondsLeft = 300;
@@ -87,6 +90,21 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
     super.dispose();
   }
 
+  /// Backspace in an empty code box clears the previous box and moves back to
+  /// it. `onChanged` does not fire for a box that is already empty, so this is
+  /// the only way to keep walking back after the last digit was cleared.
+  KeyEventResult _onCodeKey(int index, KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.backspace ||
+        index == 0 ||
+        _tokenControllers[index].text.isNotEmpty) {
+      return KeyEventResult.ignored;
+    }
+    _tokenControllers[index - 1].clear();
+    _focusNodes[index - 1].requestFocus();
+    return KeyEventResult.handled;
+  }
+
   Future<void> _onResetPasswordPressed() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -148,8 +166,9 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
 
   static const _codeLength = 6;
 
-  /// Keeps one digit per box. A pasted code (three or more digits) fills the
-  /// boxes from [index] on, and focus moves to the box after the last digit.
+  /// Keeps one digit per box. A pasted part of a code fills the boxes from
+  /// [index] on, a whole code fills every box, and focus moves to the box
+  /// after the last digit.
   void _onCodeChanged(int index, String value) {
     final oldDigit = _boxDigits[index];
     if (value.length <= 1) {
@@ -189,10 +208,12 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
       }
     }
 
+    // A whole code fills every box, whichever box it was pasted into.
+    final start = pasted.length >= _codeLength ? 0 : index;
     final digits = pasted.split('');
-    var last = index;
-    for (var i = 0; i < digits.length && index + i < _codeLength; i++) {
-      last = index + i;
+    var last = start;
+    for (var i = 0; i < digits.length && start + i < _codeLength; i++) {
+      last = start + i;
       _tokenControllers[last].text = digits[i];
       _boxDigits[last] = digits[i];
     }

@@ -18,11 +18,9 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
-  Future<Result<void>> uploadAvatar(String filePath) =>
-      _guard(() => _remote.uploadAvatar(filePath));
-
-  @override
-  Future<Result<void>> removeAvatar() => _guard(_remote.removeAvatar);
+  Future<Result<void>> updateAvatar(ProfileAvatarChange change) {
+    return _guard(() => _remote.updateAvatar(change));
+  }
 
   @override
   Future<Result<void>> deleteAccount() => _guard(_remote.deleteAccount);
@@ -48,8 +46,31 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
-  Future<Result<List<SecuritySession>>> getSecuritySessions() {
-    return _guard(_remote.getSecuritySessions);
+  Future<Result<List<SecuritySession>>> getSecuritySessions({
+    required String userId,
+  }) {
+    return _guard(() => _remote.getSecuritySessions(userId: userId));
+  }
+
+  @override
+  Future<Result<LoginAuditPage>> getLoginAudit({
+    required String userId,
+    int page = 1,
+    int limit = 10,
+  }) {
+    return _guard(
+      () => _remote.getLoginAudit(userId: userId, page: page, limit: limit),
+    );
+  }
+
+  @override
+  Future<Result<void>> revokeSession({
+    required String userId,
+    required String sessionId,
+  }) {
+    return _guard(
+      () => _remote.revokeSession(userId: userId, sessionId: sessionId),
+    );
   }
 
   @override
@@ -112,8 +133,14 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
-  Future<Result<TeamMember>> updateMember(TeamMember member) {
-    return _guard(() => _remote.updateMember(member));
+  Future<Result<TeamMember>> updateMember(
+    TeamMember member, {
+    required String roleId,
+    required String orgId,
+  }) {
+    return _guard(
+      () => _remote.updateMember(member, roleId: roleId, orgId: orgId),
+    );
   }
 
   @override
@@ -122,13 +149,13 @@ class UserProfileRepositoryImpl implements UserProfileRepository {
   }
 
   @override
-  Future<Result<List<RolePermission>>> getRolesAndPermissions() {
-    return _guard(_remote.getRolesAndPermissions);
+  Future<Result<List<RolePermission>>> getRolesAndPermissions({String? orgId}) {
+    return _guard(() => _remote.getRolesAndPermissions(orgId: orgId));
   }
 
   @override
-  Future<Result<BillingInfo>> getBillingInfo() {
-    return _guard(_remote.getBillingInfo);
+  Future<Result<BillingInfo>> getBillingInfo({String? orgId}) {
+    return _guard(() => _remote.getBillingInfo(orgId: orgId));
   }
 
   Future<Result<T>> _guard<T>(Future<T> Function() operation) async {

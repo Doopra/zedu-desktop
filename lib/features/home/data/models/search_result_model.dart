@@ -12,6 +12,7 @@ class SearchResultModel {
     required this.channelName,
     required this.senderName,
     this.senderAvatarUrl,
+    this.channelType,
     this.createdAt,
   });
 
@@ -19,6 +20,7 @@ class SearchResultModel {
   final String content;
   final String channelId;
   final String channelName;
+  final String? channelType;
   final String senderName;
   final String? senderAvatarUrl;
   final DateTime? createdAt;
@@ -29,6 +31,9 @@ class SearchResultModel {
       content: _asString(json['content'] ?? json['message']),
       channelId: _asString(json['channelId'] ?? json['channel_id']),
       channelName: _asString(json['channelName'] ?? json['channel_name']),
+      channelType: _asNullableString(
+        json['channelType'] ?? json['channel_type'],
+      ),
       senderName: _asString(
         json['senderName'] ?? json['sender_name'] ?? json['user_name'],
       ),
@@ -48,6 +53,7 @@ class SearchResultModel {
     'content': content,
     'channelId': channelId,
     'channelName': channelName,
+    if (channelType != null) 'channelType': channelType,
     'senderName': senderName,
     if (senderAvatarUrl != null) 'senderAvatarUrl': senderAvatarUrl,
     if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),

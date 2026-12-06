@@ -1,0 +1,40 @@
+# Signed out only: the login screen's "Forgot Password?" and "Sign up" links
+# are buttons now (keyboard reachable, #2627). Checks they still look like
+# inline links and still open their screens. Every step is skipped when a
+# session is stored, so it never signs the app out.
+# Run: build\windows\x64\runner\Debug\zedu.exe --guitest test/guitest/auth/login_links.yaml
+steps:
+  - type: wait_for
+    target: app_ready
+  - type: wait_for
+    text: Login to Zedu
+    timeout_ms: 8000
+    when: logged_out
+  - type: screenshot
+    path: output/login_links.png
+    when: logged_out
+  - type: tap
+    text: Forgot Password?
+    when: logged_out
+  - type: wait_for
+    text: Send reset instructions
+    timeout_ms: 8000
+    when: logged_out
+  - type: tap
+    text: Back to login
+    when: logged_out
+  - type: wait_for
+    text: Login to Zedu
+    timeout_ms: 8000
+    when: logged_out
+  - type: tap
+    text: Sign up
+    when: logged_out
+  - type: wait_for
+    text: Login to Zedu
+    gone: true
+    timeout_ms: 8000
+    when: logged_out
+  - type: screenshot
+    path: output/login_links_signup.png
+    when: logged_out

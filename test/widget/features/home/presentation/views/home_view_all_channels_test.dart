@@ -45,8 +45,10 @@ class _FakeUserProfileNotifier extends UserProfileNotifier {
 
 class _EmptyChannelRepository extends Mock implements ChannelRepository {
   @override
-  Future<Result<List<ChannelMessage>>> fetchChannelMessages(String id) async =>
-      const Success(<ChannelMessage>[]);
+  Future<Result<ChannelMessagePage>> fetchChannelMessages(
+    String id, {
+    int page = 1,
+  }) async => const Success(ChannelMessagePage(messages: [], hasMore: false));
 }
 
 class _FakeSecureStorageService extends Fake implements SecureStorageService {
@@ -150,11 +152,20 @@ void main() {
     expect(container.read(activeChatProvider).type, ActiveChatType.channel);
   });
 
-  testWidgets('the menu offers both channel actions, and the old row is gone', (
+  testWidgets('the channels end with View all channels, not Add channel', (
     tester,
   ) async {
     await pumpHome(tester);
-    expect(find.text('View all channels'), findsNothing);
+    expect(find.text('Add channel'), findsNothing);
+
+    await tester.tap(find.text('View all channels'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Channel Directory'), findsOneWidget);
+  });
+
+  testWidgets('the menu offers both channel actions', (tester) async {
+    await pumpHome(tester);
     expect(find.byTooltip('Channel actions'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Channel actions'));
