@@ -1,0 +1,46 @@
+# Signs in if needed, opens DMs from the rail and checks the time labels of
+# the DM list (Ziki #2698): today's rows show a time in the system's 12- or
+# 24-hour format, older rows "Yesterday" or a spelled-out date such as
+# "Mar 5", never the old "5/3/2026".
+# Run: build\windows\x64\runner\Debug\zedu.exe --guitest test/guitest/dms/dm_list_time_labels.yaml
+steps:
+  # Sign in, unless a session is already stored.
+  - type: wait_for
+    text: Login
+    timeout_ms: 8000
+    when: logged_out
+  - type: enter_text
+    field_index: 0
+    secret: EMAIL
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: enter_text
+    field_index: 1
+    secret: PASSWORD
+    credentials_file: D:/Code/zedu-scratch/staging-test-account.env
+    when: logged_out
+  - type: tap
+    text: Remember me
+    when: logged_out
+  - type: tap
+    text: Login
+    when: logged_out
+  - type: wait_for
+    target: logged_in
+    timeout_ms: 30000
+
+  # The DMs list, with its time labels.
+  - type: tap
+    text: DMs
+  - type: wait_for
+    key: dm-sidebar-scroll
+    timeout_ms: 15000
+  - type: wait
+    duration_ms: 3000
+  - type: log_texts
+    under_key: dm-sidebar-scroll
+  - type: screenshot
+    path: output/dm_list_time_labels.png
+  - type: expect_no_text
+    text_contains: /202
+    under_key: dm-sidebar-scroll
