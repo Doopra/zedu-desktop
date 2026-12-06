@@ -229,6 +229,24 @@ void main() {
       expect(service.heldFrom('user-2'), 0);
     });
 
+    test('a presenter gets the banner instead of the OS', () async {
+      final shown = <DesktopBanner>[];
+      final held = <NotificationDecisionReport>[];
+      container.read(notificationServiceProvider)
+        ..presenter = shown.add
+        ..onDecision = held.add;
+      await receive('ch-1');
+      await receive('muted-ch');
+      expect(shown.single.kind, 'channel');
+      expect(shown.single.channelId, 'ch-1');
+      expect(shown.single.orgId, 'org-1');
+      expect(shown.single.body, 'Ada: hello');
+      expect(held.map((r) => r.decision.reason), [
+        NotificationReason.show,
+        NotificationReason.channelMuted,
+      ]);
+    });
+
     test('a reply in your thread shows once, even when sent twice', () async {
       final service = container.read(notificationServiceProvider);
       Future<void> reply() => service.handleIncomingThreadReply(

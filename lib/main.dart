@@ -13,7 +13,10 @@ Future<void> main(List<String> args) async {
   if (ZeduCli.requested(args)) {
     WidgetsFlutterBinding.ensureInitialized();
     await loadAppEnv();
-    setupLocator(apiBaseUrl: ZeduCli.apiOverride(args));
+    setupLocator(
+      apiBaseUrl: ZeduCli.apiOverride(args),
+      session: ZeduCli.session(args),
+    );
     await MessageStoreLocation.register();
     await ZeduCli.runAndExit(args);
     return;

@@ -95,7 +95,8 @@ final Map<String, CliCommandSpec> channelCliCommands = {
   ),
   'channel-reply': CliCommandSpec(
     '--channel-reply <channel id> <thread id> <text>',
-    "Reply in a message's thread; prints the reply's id when it can be found.",
+    "Reply in a message's thread; prints the reply's id when it can be "
+        'found. @username and @channel in the text mention.',
     _reply,
   ),
   'channel-reply-edit': CliCommandSpec(
@@ -348,11 +349,18 @@ Future<Object?> _reply(CliContext context) async {
   final user = await context.signedInUser();
   await context.orgId();
   final repository = _repository(context);
+  final mentions = await cliMentionsIn(
+    context,
+    channelId,
+    text,
+    isChannel: true,
+  );
   await cliResult(
     repository.sendThreadReply(
       channelId: channelId,
       threadId: threadId,
       content: text,
+      mentions: mentions,
     ),
   );
   // The send route returns no id, so read the thread back for it.

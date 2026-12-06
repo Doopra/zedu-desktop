@@ -21,6 +21,13 @@ class SecureStorageService {
     return '$defaultAccessTokenKey@$host';
   }
 
+  /// [key] for the named CLI session (`--cli --session <name>`), so each
+  /// one is signed in on its own; [key] itself without one.
+  static String withSession(String key, String? session) {
+    final name = session?.trim() ?? '';
+    return name.isEmpty ? key : '$key#$name';
+  }
+
   final String _accessTokenKey;
 
   /// Token kept for this run only, never written to disk.

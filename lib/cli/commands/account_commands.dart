@@ -76,6 +76,13 @@ final Map<String, CliCommandSpec> accountCliCommands = {
     "The workspace's AI credit purchases.",
     _creditTransactions,
   ),
+  'workspace-invite': CliCommandSpec(
+    '--workspace-invite <email>[,<email>...] [--role <role name>]',
+    'Invite people to the selected workspace by email, as Invite people '
+        'does (role User unless --role names another). Accepting needs the '
+        "link in the invitation email; the app can't accept one.",
+    _workspaceInvite,
+  ),
   'people': CliCommandSpec(
     '--people [--page <n>] [--search <text>]',
     "A page of the workspace's members, as the People tab lists them.",
@@ -592,5 +599,35 @@ bool? _boolOption(CliContext context, String name) {
       '--$name must be true or false, not "$raw".',
       exitCode: CliExit.usage,
     ),
+  };
+}
+
+Future<Object?> _workspaceInvite(CliContext context) async {
+  final emails = context
+      .required(0, 'an email address')
+      .split(',')
+      .map((e) => e.trim())
+      .where((e) => e.isNotEmpty)
+      .toList();
+  final role = context.args.options['role'] ?? 'User';
+  final orgId = await context.orgId();
+  final errors = await context.container
+      .read(userProfileNotifierProvider.notifier)
+      .inviteMembers(emails: emails, role: role, orgId: orgId);
+  final failed = {
+    for (final entry in errors.entries)
+      if (entry.value != null) entry.key: entry.value,
+  };
+  if (failed.length == emails.length) {
+    throw CliError(failed.values.first ?? 'The invitation failed.');
+  }
+  return {
+    'org_id': orgId,
+    'role': role,
+    'invited': [
+      for (final email in emails)
+        if (!failed.containsKey(email)) email,
+    ],
+    'failed': failed,
   };
 }

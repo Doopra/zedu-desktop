@@ -121,6 +121,14 @@ class CliCommandSpec {
 /// repositories the app's screens use.
 final Map<String, CliCommandSpec> cliCommands = {
   'help': CliCommandSpec('--help', 'List the commands.', _help),
+  'shell': CliCommandSpec(
+    '--shell [--input <file>] [--out <file>] [--session <name>]',
+    'Keep running: read commands one per line (from stdin, or lines added to '
+        '--input), receive notifications through realtime as the app does, '
+        'and print every result, banner and suppressed notification as a '
+        'JSON line. Type help inside it.',
+    _shell,
+  ),
   'auth-status': CliCommandSpec(
     '--auth-status',
     'Whether a session is stored and whose it is.',
@@ -137,9 +145,15 @@ final Map<String, CliCommandSpec> cliCommands = {
     _logout,
   ),
   'workspaces': CliCommandSpec(
-    '--workspaces',
-    'The workspaces, and which one is selected.',
+    '--workspaces [--refresh]',
+    'The workspaces, and which one is selected. --refresh loads the list '
+        'again, e.g. after joining one.',
     _workspaces,
+  ),
+  'workspace-create': CliCommandSpec(
+    '--workspace-create <name> [--type <type>] [--country <country>]',
+    'Create a workspace, as Create organization does, and switch to it.',
+    _workspaceCreate,
   ),
   'channels': CliCommandSpec(
     '--channels [--org <id>]',
@@ -168,12 +182,14 @@ final Map<String, CliCommandSpec> cliCommands = {
   ),
   'send-dm': CliCommandSpec(
     '--send-dm <channel id> <text>',
-    'Send a message to a DM.',
+    'Send a message to a DM. @username in the text mentions that person, '
+        'as the composer does.',
     _sendDm,
   ),
   'send-channel': CliCommandSpec(
     '--send-channel <channel id> <text>',
-    'Post a message in a channel.',
+    'Post a message in a channel. @username and @channel in the text '
+        'mention, as the composer does.',
     _sendChannel,
   ),
   'delete-dm': CliCommandSpec(
@@ -223,6 +239,8 @@ Future<Object?> _help(CliContext context) async => {
     '3': 'not signed in',
   },
 };
+
+Future<Object?> _shell(CliContext context) => CliShell(context).run();
 
 Future<Object?> _authStatus(CliContext context) async {
   final state = await context.session();
@@ -274,10 +292,47 @@ Future<Object?> _logout(CliContext context) async {
 }
 
 Future<Object?> _workspaces(CliContext context) async {
+  if (context.args.options.containsKey('refresh')) {
+    await context.signedInUser();
+    await context.container.read(workspaceProvider.notifier).fetchWorkspaces();
+  }
   final state = await context.workspaces();
   return {
     'selected': state.selectedWorkspace?.id,
     'workspaces': [for (final w in state.workspaces) CliJson.workspace(w)],
+  };
+}
+
+Future<Object?> _workspaceCreate(CliContext context) async {
+  final name = context.required(0, 'a name');
+  await context.workspaces();
+  final notifier = context.container.read(userProfileNotifierProvider.notifier);
+  await notifier.createOrganization(
+    name: name,
+    type: context.args.options['type'] ?? 'company',
+    country: context.args.options['country'] ?? 'Nigeria',
+  );
+  final state = context.container.read(userProfileNotifierProvider);
+  final created = state.organization;
+  if (state.error != null || created == null) {
+    throw CliError(state.error ?? 'The workspace was not created.');
+  }
+  final workspace = context.container
+      .read(workspaceProvider)
+      .workspaces
+      .where((w) => w.id == created.id)
+      .firstOrNull;
+  // The list shows it selected at once; this also moves the session to it.
+  if (workspace != null) {
+    final error = await context.container
+        .read(workspaceProvider.notifier)
+        .switchWorkspace(workspace);
+    if (error != null) throw CliError(error);
+  }
+  return {
+    'org_id': created.id,
+    'name': created.name,
+    'selected': context.container.read(currentOrgIdProvider),
   };
 }
 
@@ -358,12 +413,54 @@ Future<Object?> _send(CliContext context, {required bool isChannel}) async {
   final channelId = context.required(0, 'a channel id');
   final text = context.required(1, 'the message text');
   await context.orgId();
+  final mentions = await cliMentionsIn(
+    context,
+    channelId,
+    text,
+    isChannel: isChannel,
+  );
   final threadId = await cliApi(
     () => context.container
         .read(dmRepositoryProvider)
-        .sendMessage(channelId, text, isChannel: isChannel),
+        .sendMessage(channelId, text, isChannel: isChannel, mentions: mentions),
   );
-  return {'channel_id': channelId, 'thread_id': threadId, 'sent': true};
+  return {
+    'channel_id': channelId,
+    'thread_id': threadId,
+    'sent': true,
+    'mentions': mentions ?? const [],
+  };
+}
+
+/// The mentions [text] carries, worked out as the composer does: each
+/// `@username` of someone in the conversation (the channel's members, or
+/// the DM's participants), and `@channel` in a channel.
+Future<List<Map<String, String>>?> cliMentionsIn(
+  CliContext context,
+  String channelId,
+  String text, {
+  required bool isChannel,
+}) async {
+  if (!text.contains('@')) return null;
+  List<DmParticipant> participants;
+  if (isChannel) {
+    participants = await context.container.read(
+      channelMembersProvider(channelId).future,
+    );
+  } else {
+    final conversations = await context.container.read(dmListProvider.future);
+    participants =
+        conversations
+            .where((c) => c.channelId == channelId)
+            .firstOrNull
+            ?.participants ??
+        const [];
+  }
+  return composerMentionsIn(
+    text,
+    participants: participants,
+    isChannel: isChannel,
+  );
 }
 
 Future<Object?> _deleteDm(CliContext context) async {

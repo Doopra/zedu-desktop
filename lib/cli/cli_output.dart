@@ -43,9 +43,13 @@ class CliOutput {
   /// The file the result or error also goes to, set from `--out`.
   String? outFile;
 
+  /// Leaves out the final result (the shell prints its own lines).
+  bool quiet = false;
+
   static const _encoder = JsonEncoder.withIndent('  ');
 
   void result(Object? json) {
+    if (quiet) return;
     final text = _encoder.convert(json);
     _out.writeln(text);
     _writeOutFile(text);

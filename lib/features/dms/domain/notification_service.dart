@@ -157,24 +157,29 @@ class NotificationService {
     final senderId = (message['user_id'] ?? message['userId']).toString();
     final where = _workspaceOf(orgId);
 
-    Future<void> show(int more) async {
+    Future<void> show(int more) {
       final contentPreview = _previewOf(message);
-      final notification = LocalNotification(
-        title: where.inSelected
-            ? 'New DM from $senderName'
-            : 'New DM from $senderName in ${_workspaceName(where.orgId)}',
-        body: _withMore(contentPreview, more),
+      return _present(
+        DesktopBanner(
+          kind: 'dm',
+          title: where.inSelected
+              ? 'New DM from $senderName'
+              : 'New DM from $senderName in ${_workspaceName(where.orgId)}',
+          body: _withMore(contentPreview, more),
+          orgId: where.orgId,
+          channelId: channelId,
+          senderId: senderId,
+          messageId: _messageIdOf(message),
+          grouped: more,
+          onClick: () => handleNotificationClick(
+            channelId: channelId,
+            senderName: senderName,
+            senderId: senderId,
+            contentPreview: contentPreview,
+            orgId: where.inSelected ? null : where.orgId,
+          ),
+        ),
       );
-      notification.onClick = () => handleNotificationClick(
-        channelId: channelId,
-        senderName: senderName,
-        senderId: senderId,
-        contentPreview: contentPreview,
-        orgId: where.inSelected ? null : where.orgId,
-      );
-      try {
-        await notification.show();
-      } catch (_) {}
     }
 
     if (forceShow) {
@@ -192,6 +197,7 @@ class NotificationService {
         orgId: where.orgId,
         conversationOpen: where.inSelected && selectedChannel == channelId,
       );
+      _report('dm', message, channelId, where.orgId, decision);
       await _deliver(senderId, decision, show, attempt, more);
     }
 
@@ -219,25 +225,30 @@ class NotificationService {
     final senderId = (message['user_id'] ?? message['userId'])?.toString();
     final where = _workspaceOf(orgId);
 
-    Future<void> show(int more) async {
+    Future<void> show(int more) {
       final text = channelNotificationText(
         workspaceName: _workspaceName(where.orgId),
         channelName: channelName,
         senderName: senderName,
         preview: _previewOf(message),
       );
-      final notification = LocalNotification(
-        title: text.title,
-        body: _withMore(text.body, more),
+      return _present(
+        DesktopBanner(
+          kind: 'channel',
+          title: text.title,
+          body: _withMore(text.body, more),
+          orgId: where.orgId,
+          channelId: channelId,
+          senderId: senderId,
+          messageId: _messageIdOf(message),
+          grouped: more,
+          onClick: () => handleChannelNotificationClick(
+            channelId: channelId,
+            channelName: channelName,
+            orgId: where.inSelected ? null : where.orgId,
+          ),
+        ),
       );
-      notification.onClick = () => handleChannelNotificationClick(
-        channelId: channelId,
-        channelName: channelName,
-        orgId: where.inSelected ? null : where.orgId,
-      );
-      try {
-        await notification.show();
-      } catch (_) {}
     }
 
     Future<void> attempt(int more) async {
@@ -248,6 +259,7 @@ class NotificationService {
         orgId: where.orgId,
         conversationOpen: where.inSelected && _channelOnScreen(channelId),
       );
+      _report('channel', message, channelId, where.orgId, decision);
       await _deliver(senderId, decision, show, attempt, more);
     }
 
@@ -278,33 +290,39 @@ class NotificationService {
     final senderId = (message['user_id'] ?? message['userId'])?.toString();
     final where = _workspaceOf(orgId);
 
-    Future<void> show(int more) async {
+    Future<void> show(int more) {
       final workspace = where.inSelected ? '' : _workspaceName(where.orgId);
       final place = isDirect || channelName.trim().isEmpty
           ? 'a thread'
           : '#${channelName.trim()}';
-      final notification = LocalNotification(
-        title: workspace.isEmpty
-            ? 'New reply in $place'
-            : '$workspace - new reply in $place',
-        body: _withMore('$senderName: ${_previewOf(message)}', more),
+      return _present(
+        DesktopBanner(
+          kind: 'thread',
+          title: workspace.isEmpty
+              ? 'New reply in $place'
+              : '$workspace - new reply in $place',
+          body: _withMore('$senderName: ${_previewOf(message)}', more),
+          orgId: where.orgId,
+          channelId: channelId,
+          threadId: threadId,
+          senderId: senderId,
+          messageId: _messageIdOf(message),
+          grouped: more,
+          onClick: isDirect
+              ? () => handleNotificationClick(
+                  channelId: channelId,
+                  senderName: senderName,
+                  senderId: senderId ?? '',
+                  contentPreview: _previewOf(message),
+                  orgId: where.inSelected ? null : where.orgId,
+                )
+              : () => handleChannelNotificationClick(
+                  channelId: channelId,
+                  channelName: channelName,
+                  orgId: where.inSelected ? null : where.orgId,
+                ),
+        ),
       );
-      notification.onClick = isDirect
-          ? () => handleNotificationClick(
-              channelId: channelId,
-              senderName: senderName,
-              senderId: senderId ?? '',
-              contentPreview: _previewOf(message),
-              orgId: where.inSelected ? null : where.orgId,
-            )
-          : () => handleChannelNotificationClick(
-              channelId: channelId,
-              channelName: channelName,
-              orgId: where.inSelected ? null : where.orgId,
-            );
-      try {
-        await notification.show();
-      } catch (_) {}
     }
 
     Future<void> attempt(int more) async {
@@ -321,6 +339,7 @@ class NotificationService {
             openThread.threadId == threadId &&
             _channelOnScreen(openThread.channelId),
       );
+      _report('thread', message, channelId, where.orgId, decision);
       await _deliver(senderId, decision, show, attempt, more);
     }
 
@@ -369,6 +388,56 @@ class NotificationService {
     }
     _held.clear();
   }
+
+  /// Whether the window has the focus, in place of asking the window. The
+  /// CLI shell has no window and sets it from its `focus` command.
+  Future<bool> Function()? focusCheck;
+
+  /// Where banners go: the OS notification by default. The CLI shell sets
+  /// it to print them instead, so it sees exactly the banners the app shows.
+  void Function(DesktopBanner banner)? presenter;
+
+  /// Told every decision, shown or not, with what it was about. The CLI
+  /// shell prints them, so a missing banner comes with its reason.
+  void Function(NotificationDecisionReport report)? onDecision;
+
+  Future<void> _present(DesktopBanner banner) async {
+    final present = presenter;
+    if (present != null) return present(banner);
+    final notification = LocalNotification(
+      title: banner.title,
+      body: banner.body,
+    );
+    final click = banner.onClick;
+    if (click != null) notification.onClick = () => click();
+    try {
+      await notification.show();
+    } catch (_) {}
+  }
+
+  void _report(
+    String kind,
+    Map<String, dynamic> message,
+    String channelId,
+    String orgId,
+    NotificationDecision decision,
+  ) {
+    onDecision?.call(
+      NotificationDecisionReport(
+        kind: kind,
+        orgId: orgId,
+        channelId: channelId,
+        senderId: (message['user_id'] ?? message['userId'] ?? '').toString(),
+        messageId: _messageIdOf(message),
+        text: _previewOf(message),
+        decision: decision,
+      ),
+    );
+  }
+
+  static String _messageIdOf(Map<String, dynamic> message) =>
+      (message['id'] ?? message['message_id'] ?? message['thread_id'] ?? '')
+          .toString();
 
   static String _withMore(String body, int more) =>
       more <= 0 ? body : '$body (+$more more)';
@@ -445,7 +514,10 @@ class NotificationService {
     // message through.
     if (windowFocused == null &&
         (decision.show || decision.reason == NotificationReason.throttled)) {
-      final focused = await (_isFocused?.call() ?? _defaultIsFocused());
+      final focused =
+          await (focusCheck?.call() ??
+              _isFocused?.call() ??
+              _defaultIsFocused());
       facts = factsNow(focused: focused);
       decision = decideNotification(facts);
     }
@@ -574,4 +646,79 @@ class _HeldBanner {
 
   final int count;
   final Timer timer;
+}
+
+/// One desktop notification, as the app would show it.
+class DesktopBanner {
+  const DesktopBanner({
+    required this.kind,
+    required this.title,
+    required this.body,
+    required this.orgId,
+    required this.channelId,
+    this.threadId = '',
+    this.senderId,
+    this.messageId = '',
+    this.grouped = 0,
+    this.onClick,
+  });
+
+  /// `dm`, `channel` or `thread`.
+  final String kind;
+  final String title;
+  final String body;
+  final String orgId;
+  final String channelId;
+  final String threadId;
+  final String? senderId;
+  final String messageId;
+
+  /// How many held-back messages this banner stands for besides its own.
+  final int grouped;
+
+  /// What clicking it does.
+  final Future<void> Function()? onClick;
+
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'title': title,
+    'body': body,
+    'org_id': orgId,
+    'channel_id': channelId,
+    if (threadId.isNotEmpty) 'thread_id': threadId,
+    'sender_id': senderId,
+    'message_id': messageId,
+    'grouped': grouped,
+  };
+}
+
+/// A notification decision, shown or not, for [NotificationService.onDecision].
+class NotificationDecisionReport {
+  const NotificationDecisionReport({
+    required this.kind,
+    required this.orgId,
+    required this.channelId,
+    required this.senderId,
+    required this.messageId,
+    required this.text,
+    required this.decision,
+  });
+
+  final String kind;
+  final String orgId;
+  final String channelId;
+  final String senderId;
+  final String messageId;
+  final String text;
+  final NotificationDecision decision;
+
+  Map<String, Object?> toJson() => {
+    'kind': kind,
+    'org_id': orgId,
+    'channel_id': channelId,
+    'sender_id': senderId,
+    'message_id': messageId,
+    'text': text,
+    'reason': decision.reason.name,
+  };
 }

@@ -117,6 +117,9 @@ Found while building `test/e2e/notifications.ps1` against the local stack. The s
 | Every DM is polled every 10 seconds as a fallback | — | Wasted requests while realtime works. |
 | A grouped banner shows the latest message and a count, but doesn't replace the banner already on screen | 4 | Two banners from one sender can be on screen together, a few seconds apart. |
 | Clicking a thread-reply banner opens the channel, not the thread | 7 | One more click to reach the reply. |
+| Group chats are created on this device only (`group_dm_provider` is a mock) | 1 | No one else is in the chat, so a group message can't notify anyone. |
+| DMs have no thread replies | 1 | A reply in a DM thread can't be sent. |
+| The app can't accept a workspace invite | 6 | An invited user has to accept on the web before the desktop can see the workspace. |
 
 ### Backend (zedu-be)
 
@@ -140,4 +143,5 @@ Found while building `test/e2e/notifications.ps1` against the local stack. The s
 
 - Unit: `test/unit/features/dms/domain/notification_decision_test.dart` covers every reason in `NotificationReason`.
 - CLI end-to-end: `test/e2e/notifications.ps1`. It needs the local stack (`D:\Code\zedu\zedu-stack`, see its README) with two accounts in `test-accounts.env`. It creates a fresh workspace, has Bob send messages through the API, and watches with `zedu.exe --cli --api http://localhost:8080/api/v1/ --notify-watch` what the desktop would do with each event.
+- CLI end-to-end, between accounts: `test/e2e/notifications_multi.ps1`. It starts several `zedu.exe --cli --shell` processes signed in as different accounts, sends every message through the CLI, and reports which banners each shell actually showed.
 - To see the decision for a live account: `zedu.exe --cli --notify-watch --seconds 60 [--open <channel id>] [--focused] [--raw]`.
