@@ -150,6 +150,157 @@ class _HomeViewState extends ConsumerState<HomeView> {
   }
 }
 
+typedef _RecentConversation = ({String id, String name, DmConversation? dm});
+
+final _recentConversationsProvider =
+    NotifierProvider<_RecentConversations, List<_RecentConversation>>(
+      _RecentConversations.new,
+    );
+
+class _RecentConversations extends Notifier<List<_RecentConversation>> {
+  @override
+  List<_RecentConversation> build() {
+    ref.watch(currentOrgIdProvider);
+    ref.watch(authNotifierProvider.select((state) => state.user?.id));
+    ref.listen(activeChatProvider, (_, _) => _rememberOpenConversation());
+    ref.listen(selectedDmProvider, (_, _) => _rememberOpenConversation());
+    ref.listen(homeSidebarProvider, (_, _) => _rememberOpenConversation());
+    ref.listen(channelProvider, (_, _) => _rememberOpenConversation());
+    final current = _openConversation();
+    return [?current];
+  }
+
+  _RecentConversation? _openConversation() {
+    final orgId = ref.read(currentOrgIdProvider);
+    if (orgId.isEmpty) return null;
+    final sidebar = ref.read(homeSidebarProvider);
+    final active = ref.read(activeChatProvider);
+    final homeDm =
+        sidebar == HomeSidebarType.home &&
+        (active.type == ActiveChatType.directMessage ||
+            active.type == ActiveChatType.groupDm);
+    if (sidebar == HomeSidebarType.dms || homeDm) {
+      final dm = ref.read(selectedDmProvider);
+      if (dm == null || dm.channelId.isEmpty) return null;
+      return (id: dm.channelId, name: dm.displayName, dm: dm);
+    }
+    if (sidebar != HomeSidebarType.home) return null;
+    if (active.type != ActiveChatType.channel) return null;
+    final channel = ref.read(channelProvider).value?.where((channel) {
+      if (channel.organisationId.isNotEmpty &&
+          channel.organisationId != orgId) {
+        return false;
+      }
+      return channel.hasAccess &&
+          !channel.archived &&
+          (active.channelId == null
+              ? channel.name == active.id
+              : channel.id == active.channelId);
+    }).firstOrNull;
+    if (channel == null) return null;
+    return (id: channel.id, name: channel.name, dm: null);
+  }
+
+  void _rememberOpenConversation() {
+    final current = _openConversation();
+    if (current == null || (state.isNotEmpty && state.first == current)) {
+      return;
+    }
+    state = [current, ...state.where((item) => item.id != current.id).take(29)];
+  }
+}
+
+class _RecentConversationMenu extends ConsumerWidget {
+  const _RecentConversationMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final recent = ref.watch(_recentConversationsProvider);
+    return PopupMenuButton<_RecentConversation>(
+      tooltip: 'Recent conversations',
+      position: PopupMenuPosition.under,
+      icon: Icon(Icons.history, color: context.colors.onPrimary, size: 20),
+      constraints: const BoxConstraints(
+        minWidth: 200,
+        maxWidth: 320,
+        maxHeight: 340,
+      ),
+      itemBuilder: (_) => [
+        const PopupMenuItem(
+          enabled: false,
+          child: Text('Recent', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        if (recent.isEmpty)
+          const PopupMenuItem(
+            enabled: false,
+            child: Text('No recent conversations'),
+          ),
+        for (final item in recent)
+          PopupMenuItem(
+            value: item,
+            child: Row(
+              children: [
+                Icon(
+                  item.dm == null
+                      ? Icons.tag
+                      : item.dm!.isGroupConversation
+                      ? Icons.group_outlined
+                      : Icons.chat_bubble_outline,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(item.name, overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+          ),
+      ],
+      onSelected: (item) {
+        if (item.dm case final DmConversation previous) {
+          final current = ref
+              .read(dmListProvider)
+              .value
+              ?.where((dm) => dm.channelId == item.id)
+              .firstOrNull;
+          final dm = current ?? previous;
+          ref.read(selectedDmProvider.notifier).select(dm);
+          final active = ref.read(activeChatProvider.notifier);
+          if (dm.isGroupConversation) {
+            active.selectGroupDm(dm.channelId);
+          } else {
+            active.selectDirectMessage(dm.channelId);
+          }
+          ref.read(homeSidebarProvider.notifier).setType(HomeSidebarType.home);
+        } else {
+          final channel = ref
+              .read(channelProvider)
+              .value
+              ?.where(
+                (channel) =>
+                    channel.id == item.id &&
+                    channel.hasAccess &&
+                    !channel.archived,
+              )
+              .firstOrNull;
+          if (channel == null) {
+            ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+              const SnackBar(
+                content: Text('This channel is no longer available.'),
+              ),
+            );
+            return;
+          }
+          ref
+              .read(activeChatProvider.notifier)
+              .selectChannel(channel.name, channelId: channel.id);
+          ref.read(homeSidebarProvider.notifier).setType(HomeSidebarType.home);
+        }
+      },
+    );
+  }
+}
+
 class _HomeAppBar extends ConsumerWidget {
   const _HomeAppBar();
 
@@ -216,6 +367,7 @@ class _HomeAppBar extends ConsumerWidget {
               ),
             ),
           ),
+          const _RecentConversationMenu(),
           const Spacer(),
         ],
       ),

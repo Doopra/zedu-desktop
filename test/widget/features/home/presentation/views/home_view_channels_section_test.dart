@@ -285,4 +285,59 @@ void main() {
     expect(find.byType(WorkspaceNavigationSidebar), findsOneWidget);
     expect(find.byType(ThreadsInboxBody), findsOneWidget);
   });
+  testWidgets('Recent orders visits and opens a group DM from the top bar', (
+    tester,
+  ) async {
+    final container = await pumpHome(tester);
+    final active = container.read(activeChatProvider.notifier);
+    final selected = container.read(selectedDmProvider.notifier);
+    final conversations = container.read(dmListProvider).requireValue;
+
+    selected.select(conversations.first);
+    active.selectDirectMessage(conversations.first.channelId);
+    await tester.pumpAndSettle();
+    final group = conversations.firstWhere((item) => item.isGroupConversation);
+    selected.select(group);
+    active.selectGroupDm(group.channelId);
+    await tester.pumpAndSettle();
+    active.selectChannel('random', channelId: 'c2');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Recent conversations'));
+    await tester.pumpAndSettle();
+    Finder menuItem(String text) => find.ancestor(
+      of: find.text(text),
+      matching: find.byWidgetPredicate((widget) => widget is PopupMenuItem),
+    );
+    final row = menuItem(group.displayName);
+    final channel = menuItem('random');
+    final direct = menuItem(conversations.first.displayName);
+    expect(tester.getTopLeft(channel).dy, lessThan(tester.getTopLeft(row).dy));
+    expect(tester.getTopLeft(row).dy, lessThan(tester.getTopLeft(direct).dy));
+    expect(
+      find.descendant(of: row, matching: find.byIcon(Icons.group_outlined)),
+      findsOneWidget,
+    );
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsNothing);
+    expect(
+      tester.widget<DmChatArea>(find.byType(DmChatArea)).conversation.channelId,
+      group.channelId,
+    );
+    expect(find.byKey(const Key('home-search-messages')), findsOneWidget);
+  });
+  testWidgets('Escape dismisses Recent without changing the conversation', (
+    tester,
+  ) async {
+    final container = await pumpHome(tester);
+    final active = container.read(activeChatProvider);
+    await tester.tap(find.byTooltip('Recent conversations'));
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('Recent'), findsNothing);
+    expect(container.read(activeChatProvider), active);
+  });
 }
